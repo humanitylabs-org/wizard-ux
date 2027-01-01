@@ -545,12 +545,12 @@
   // The phone switcher sheet (wizard-ux#2690, on for everyone): rises from the bottom, every Wizard
   // with a check on the current one (a tap switches, as in the menu), then Add a Wizard: in the Android app it opens
   // the camera at once and a scanned Wizard opens straight away; elsewhere it is the usual Add a Wizard sheet.
-  // Under its button (wizard-ux issue 3434, switch wizard/wizard-menu-drop, off by default): in the phone's AI Chats
+  // Under its button (wizard-ux issue 3434, on for everyone): in the phone's AI Chats
   // header the same picker is a menu right below the button (.is-drop), in the Apps menu's panel (.ap-panel, its look and
   // its pointer from phoneBar.point). Home's button keeps the sheet.
   const DROP_ICONS = { add: ['M12 5v14M5 12h14'], scan: ['M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8'],
     typed: ['M4 20l1-4L16 5l3 3L8 19l-4 1Z'], manage: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5v4M9 15v4'] };
-  const dropsFrom = anchor => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/wizard-menu-drop') && anchor.classList.contains('in-chats'); } catch (_) { return false; } };
+  const dropsFrom = anchor => !!anchor?.classList?.contains?.('in-chats');
   function dropIcon(kind) {
     const tile = el('i', 'wz-workspaces-avatar'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); tile.setAttribute('aria-hidden', 'true');
     for (const d of DROP_ICONS[kind]) { const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d); svg.append(path); }

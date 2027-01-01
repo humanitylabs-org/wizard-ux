@@ -429,19 +429,19 @@ test('always switcher: two Wizards list both with Manage; a tap switches; no cam
   await new Promise(r => setImmediate(r));
   assert.equal(b.nav.length, 1, 'a browser opens the other Wizard'); assert.match(b.nav[0], /^https:\/\/other\.test\//);
 });
-// wizard-ux#3434 (switch wizard/wizard-menu-drop, off by default): in the phone's AI Chats header the same picker hangs
-// under its button. Home, and every place with the switch off, keep the sheet.
-test('switcher under its button: only in AI Chats with the switch on; same rows and actions, and it follows the button', async () => {
-  const at = async (tweaks, chats) => {
-    const b = boot({ shell: 'phone', local: [remote()], tweaks }); b.start(); await b.w.list();
+// wizard-ux#3434 (on for everyone): in the phone's AI Chats header the same picker hangs under its button. Home keeps
+// the sheet.
+test('switcher under its button: only in AI Chats; same rows and actions, and it follows the button', async () => {
+  const at = async chats => {
+    const b = boot({ shell: 'phone', local: [remote()] }); b.start(); await b.w.list();
     const control = b.body.querySelector('button'); control.classList.contains = s => s === 'in-chats' && chats; // (no chat list in this fixture to sit in)
     b.win.WizCore.phoneBar = { point: (panel, tile) => { b.pointed = [panel, tile]; } };
     const make = b.body.append.bind(b.body); // the layer is added to the body: give its panel a style that records
     b.body.append = (...n) => { for (const p of n[0]?.querySelectorAll?.('.wz-workspaces-panel') || []) p.style = { setProperty(k, v) { this[k] = v; } }; make(...n); };
     control.dispatchEvent(new Event('click')); return { b, control, panel: b.body.querySelector('.wz-workspaces-panel') };
   };
-  for (const [tweaks, chats] of [['', true], ['wizard/wizard-menu-drop', false]]) assert.equal((await at(tweaks, chats)).panel.className, 'wz-workspaces-panel is-sheet is-picker');
-  const { b, control, panel } = await at('wizard/done-collapsed wizard/wizard-menu-drop', true);
+  assert.equal((await at(false)).panel.className, 'wz-workspaces-panel is-sheet is-picker');
+  const { b, control, panel } = await at(true);
   assert.match(panel.className, /\bis-drop ap-panel$/); assert.equal(panel.getAttribute('role'), 'dialog');
   assert.deepEqual([panel.style['--drop-x'], panel.style['--drop-y']], ['12px', '56px']); assert.deepEqual(b.pointed, [panel, control]);
   assert.deepEqual(panel.querySelector('.ap-body').querySelectorAll('button').map(words), ['Local Wizard', 'Other Wizard', 'Add a Wizard', 'Manage Wizards']);

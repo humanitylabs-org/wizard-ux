@@ -74,13 +74,13 @@ const tap=(pg,sel)=>pg.locator(sel).first().tap();
   c=await control(pg);report.push({step:'other-app',shown:c.shown,hiddenAttr:await pg.evaluate(()=>document.querySelector('.wz-workspaces-control').hidden)});
   assert.equal(c.shown,false,'hidden while another app is open');
   await toChats(pg);assert.equal((await control(pg)).shown,true,'back in AI Chats: shown again');
-  // 2. Tap: a sheet from the bottom, this Wizard checked, Add a Wizard first under it, typed address second, no Manage.
+  // 2. Tap: in AI Chats a menu under the button (wizard-ux#3434), this Wizard checked, Add a Wizard first under it, typed address second, no Manage.
   await tap(pg,'.wz-workspaces-control');await pg.waitForSelector('.wz-workspaces-panel.is-picker');await pg.waitForTimeout(400);
   let s=await picker(pg);report.push({step:'one-sheet',s});
-  assert.equal(s.bottom,s.vh,'sheet sits on the bottom edge');assert.equal(s.width,s.vw,'full width');assert.equal(s.anim,'wzPickerUp','slides up');
+  assert.ok(s.top>c.y&&s.bottom<s.vh&&s.width<s.vw,'menu under the button');assert.equal(s.anim,'wzPickerDown','reveals downward');
   assert.deepEqual(s.rows.map(r=>r.text),['Studio','Add a Wizard','Enter an address instead']);
   assert.equal(s.rows[0].checked,'true');assert.ok(s.rows[1].pick);
-  for(const r of s.rows)assert.ok(r.h>=56,`row ${r.text} is ${r.h} px tall`);
+  for(const r of s.rows)assert.ok(r.h>=44,`row ${r.text} is ${r.h} px tall`);
   await shot(pg,'on-one-sheet.png');
   // A non-Wizard QR: plain error, nothing added, sheet stays.
   await pg.evaluate(()=>{window.__scan.next='https://login.tailscale.com/a/1a2b3c';});
@@ -102,7 +102,7 @@ const tap=(pg,sel)=>pg.locator(sel).first().tap();
   await tap(pg,'.wz-workspaces-control');await pg.waitForSelector('.wz-workspaces-panel.is-picker');await pg.waitForTimeout(400);
   s=await picker(pg);report.push({step:'two-sheet',s});
   assert.deepEqual(s.rows.map(r=>r.text),['Studio','Studio Mac','Add a Wizard','Enter an address instead','Manage Wizards']);
-  assert.deepEqual(s.rows.slice(0,2).map(r=>r.checked),['true','false']);for(const r of s.rows)assert.ok(r.h>=56,`row ${r.text} is ${r.h} px tall`);
+  assert.deepEqual(s.rows.slice(0,2).map(r=>r.checked),['true','false']);for(const r of s.rows)assert.ok(r.h>=44,`row ${r.text} is ${r.h} px tall`);
   await shot(pg,'on-two-sheet.png');
   await tap(pg,'.is-picker [data-workspace-id="remote-mac"]');await pg.waitForFunction(()=>window.__scan.switched.length>0);
   assert.deepEqual(await pg.evaluate(()=>window.__scan.switched),[MAC]);assert.equal(await pg.$('.is-picker'),null,'sheet closes on switch');

@@ -1,8 +1,8 @@
 'use strict';
-// wizard-ux#3434 (switch wizard/wizard-menu-drop): in the phone's AI Chats, the Wizard's name opens the switcher as a menu
+// wizard-ux#3434 (on for everyone): in the phone's AI Chats, the Wizard's name opens the switcher as a menu
 // right under it: leading edges together, a small gap, a pointer at the button, the Apps menu's panel, the same rows and
-// actions; long lists scroll inside it. Home keeps the bottom sheet, the desktop its menu, and with the switch off
-// nothing changes. Real phone and desktop shells on a synthetic origin. QA_OUT=<dir> keeps screenshots.
+// actions; long lists scroll inside it. Home keeps the bottom sheet and the desktop
+// its menu. Real phone and desktop shells on a synthetic origin. QA_OUT=<dir> keeps screenshots.
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-settings-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
@@ -11,21 +11,21 @@ const out = process.env.QA_OUT || ''; if (out) fs.mkdirSync(out, { recursive: tr
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const MAC = 'https://mac.example.ts.net', DEAD = 'https://old.example.ts.net', DAY = 864e5;
 const wizards = n => [{ id: 'remote-mac', name: 'Studio Mac', url: MAC + '/' }, { id: 'remote-old', name: 'Old laptop', url: DEAD + '/' }, ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => ({ id: 'remote-' + i, name: 'Wizard ' + (i + 1), url: `https://w${i}.example.ts.net/` }))].slice(0, n);
-async function open(browser, { on = true, shell = 'phone', app = false, saved = 0, off = false, W = 390, H = 844, skin = 'nebula', size = '', still = false } = {}) {
+async function open(browser, { shell = 'phone', app = false, saved = 0, off = false, W = 390, H = 844, skin = 'nebula', size = '', still = false } = {}) {
   const phone = shell === 'phone';
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: still ? 'reduce' : 'no-preference', deviceScaleFactor: phone ? 2 : 1 });
   await ctx.routeWebSocket('**/*', ws => ws.close());
-  await ctx.addInitScript(({ shell, on, app, skin, size, MAC, DEAD, DAY }) => {
+  await ctx.addInitScript(({ shell, app, skin, size, MAC, DEAD, DAY }) => {
     if (window !== window.top) return;
     const now = Date.now();
     for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.skin': skin, 'wos.desktop-view.v1': 'classic',
       'wos.workspaces.reach.v1': JSON.stringify({ [MAC]: { ok: now - 3 * DAY }, [DEAD]: { fail: now, down: now - 9 * DAY } }),
-      ...(size ? { 'wos.text-size.v1': size } : {}), ...(on ? { 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/wizard-menu-drop': true } }) } : {}) })) localStorage.setItem(k, v);
+      ...(size ? { 'wos.text-size.v1': size } : {}) })) localStorage.setItem(k, v);
     window.__used = { scans: 0, switched: [], next: null };
     if (!app) return;
     window.WizardOSNative = { insetTop: () => 0, cutoutTop: () => 0, platform: () => 'android:qa', knownWizards: () => '[]', switchWizard: o => { window.__used.switched.push(o); return 'started'; },
       scanWizardQr: () => { window.__used.scans++; const d = window.__used.next; setTimeout(() => window.dispatchEvent(new CustomEvent('wos-wizard-scan', { detail: d || { ok: false, why: 'not-wizard' } })), 50); return 'started'; } };
-  }, { shell, on, app, skin, size, MAC, DEAD, DAY });
+  }, { shell, app, skin, size, MAC, DEAD, DAY });
   const errors = [], box = { savedWizards: wizards(saved), launcher: {}, migrations: { 'launcher-seed-v1': '2026-11-01T00:00:00Z' } };
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname;
@@ -107,12 +107,12 @@ const say = m => console.log('ok', m);
       assert.deepEqual(await w.pg.evaluate(() => window.__used.switched), [MAC]); assert.equal(await w.pg.$('.is-drop'), null); await w.done();
       const s = await open(browser, { app: true }); await toChats(s.pg); await s.pg.evaluate(o => { window.__used.next = { ok: true, origin: o }; }, 'https://new.example.ts.net'); await openMenu(s.pg); await s.pg.locator('.is-drop [data-workspaces-pick-add]').tap(); await s.pg.waitForFunction(() => window.__used.switched.length);
       assert.deepEqual(await s.pg.evaluate(() => window.__used.switched), ['https://new.example.ts.net']); assert.equal(s.box.savedWizards.length, 1); await s.done(); say('actions'); }
-    // Home keeps the sheet; the switch off keeps it in AI Chats too; the desktop keeps its menu (wide and narrow).
-    for (const on of [true, false]) { const v = await open(browser, { on, saved: 2, W: 412, H: 915 }); if (!on) await toChats(v.pg); await v.pg.locator(control).first().tap(); await v.pg.waitForSelector('.wz-workspaces-panel'); await still(v.pg);
+    // Home keeps the sheet; the desktop keeps its menu (wide and narrow).
+    { const v = await open(browser, { saved: 2, W: 412, H: 915 }); await v.pg.locator(control).first().tap(); await v.pg.waitForSelector('.wz-workspaces-panel'); await still(v.pg);
       const r = await v.pg.evaluate(() => { const p = document.querySelector('.wz-workspaces-panel'), b = p.getBoundingClientRect(); return [p.className, b.bottom === innerHeight, b.width === innerWidth]; });
-      assert.deepEqual(r, ['wz-workspaces-panel is-sheet is-picker', true, true], on ? 'Home' : 'switch off'); await shot(v.pg, on ? 'home' : 'off'); await v.done(); }
+      assert.deepEqual(r, ['wz-workspaces-panel is-sheet is-picker', true, true], 'Home'); await shot(v.pg, 'home'); await v.done(); }
     for (const W of [1440, 900]) { const v = await open(browser, { shell: 'desktop', saved: 2, W, H: W === 900 ? 800 : 900 }); await v.pg.evaluate(() => { const b = [...document.querySelectorAll('.wz-workspaces-control')].find(n => n.getClientRects().length); b.click(); }); await v.pg.waitForTimeout(200);
       assert.equal(await v.pg.evaluate(() => document.querySelector('.wz-workspaces-panel').className), 'wz-workspaces-panel'); await shot(v.pg, 'desktop-' + W); await v.done(); }
-    say('Home, switch off, desktop'); console.log('qa-wizard-menu-drop: ok');
+    say('Home, desktop'); console.log('qa-wizard-menu-drop: ok');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
