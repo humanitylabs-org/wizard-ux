@@ -1,4 +1,4 @@
-// Reply to one linked task inside its chat (wizard-ux issue 3378, switch wizard/task-replies, off by default). Runs the
+// Reply to one linked task inside its chat (wizard-ux issue 3378). Runs the
 // real core/chats-tasklinks.js with the real drafts store (core/chat-kit.js). The whole walk in both shells is
 // tests/qa-task-replies.cjs.
 import test from 'node:test';
@@ -14,11 +14,11 @@ const iso = ms => new Date(ms).toISOString(), tick = () => new Promise(r => setT
 const task = (id, title, status, text, replies = [{ reply: 'm4', at: iso(T) }]) => ({ id, title, completed: false, status, replies, work: { now: { status, text, at: iso(T) }, earlier: [] } });
 const turns = [{ u: { text: 'Hi', at: T - 9e5 }, a: { id: 'm2', text: 'Hello', at: T - 8e5 } }, { u: { text: 'Two things', at: T - 5e3 }, a: { id: 'm4', text: 'Line two.', at: T } }];
 
-function box({ on = true, agents = {}, tasks = [task(A, 'Welcome line', 'ready_for_review', 'Which line?'), task(B, 'Setup screen', 'working', 'Trying 150%')] } = {}) {
+function box({ agents = {}, tasks = [task(A, 'Welcome line', 'ready_for_review', 'Which line?'), task(B, 'Setup screen', 'working', 'Trying 150%')] } = {}) {
   const store = {}, st = { status: 200, tasks, asked: [], toasts: [], down: false };
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: () => 1, AbortController, Date, URL, Intl, crypto: globalThis.crypto, WeakSet, Map,
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
-    document: { documentElement: { dataset: { tweaks: on ? 'wizard/projects wizard/task-replies' : 'wizard/projects' } }, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, navigator: {}, location: { href: 'https://box.test/', origin: 'https://box.test' },
+    document: { documentElement: { dataset: { tweaks: 'wizard/projects' } }, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, navigator: {}, location: { href: 'https://box.test/', origin: 'https://box.test' },
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     fetch: async url => { st.asked.push(url); if (st.down) throw new Error('offline'); return { ok: st.status === 200, status: st.status, json: async () => ({ tasks: st.tasks }) }; } });
   ctx.window = ctx.globalThis = ctx; ctx.WizCanOpen = id => id === 'tasks';
@@ -38,10 +38,11 @@ function box({ on = true, agents = {}, tasks = [task(A, 'Welcome line', 'ready_f
 }
 const open = (b, id) => b.tap('[data-tlopen]', { tlopen: id });
 
-test('switch off: nothing is asked, drawn, handed over or targeted', async () => {
-  const b = box({ on: false });
-  assert.equal(await b.show(), null); assert.equal(b.st.asked.length, 0); assert.equal(open(b, A), false);
-  assert.equal(b.TL.take('c1', { key: 'tasks:' + A, title: 'Welcome line' }), false); assert.equal(b.TL.boxKey(b.W.w1), ''); assert.equal(b.TL.reply('c1'), null); assert.equal(b.TL.panel(b.W.w1, null).html, '');
+test('an older Tasks (no links read): no links, and “Reply to task” stays a quoted reply in the chat', async () => {
+  const b = box(); b.st.status = 404; const quote = { key: 'tasks:' + A, title: 'Welcome line', message: 'Which line?' };
+  assert.equal(b.TL.take('c1', quote), true); await tick(); await tick();
+  assert.equal(b.TL.boxKey(b.W.w1), ''); assert.equal(b.TL.reply('c1'), null); assert.equal(b.KIT.drafts.get('direct:c1').reply?.title, 'Welcome line');
+  assert.equal(await b.show(), null); assert.deepEqual(b.st.toasts, []);
 });
 
 test('the links stand on the reply they came from, by its id, named and with their own status', async () => {

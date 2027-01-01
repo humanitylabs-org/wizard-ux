@@ -32,7 +32,6 @@
     "wizard/offline-replies",
     "wizard/compact-settings",
     "wizard/projects",
-    "wizard/task-replies",
     "wizard/quick-file-share",
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
