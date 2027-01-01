@@ -22,9 +22,9 @@ const LIST = `<div class="aad-chan"><div class="ch-list ch-pills ch-ist">
 </div></div>`;
 function world({ shell = 'desktop', layout = 'ai-apps' } = {}) {
   const doc = createDocument();
-  doc.documentElement.setAttribute('id', 'root'); doc.documentElement.setAttribute('data-shell', shell); if (layout) doc.documentElement.setAttribute('data-layout', layout);
+  doc.documentElement.setAttribute('data-shell', shell); if (layout) doc.documentElement.setAttribute('data-layout', layout);
   doc.body.innerHTML = LIST;
-  return (id, prop, opts) => cascade(doc.getElementById(id), SHEETS, opts)[prop]?.value ?? '';
+  return (id, prop, opts) => cascade(id === 'root' ? doc.documentElement : doc.getElementById(id), SHEETS, opts)[prop]?.value ?? '';
 }
 
 test('issue 3040: AI apps desktop: 40 px circles, finer stroke, hairline at the text column, the phone\'s background', () => {
