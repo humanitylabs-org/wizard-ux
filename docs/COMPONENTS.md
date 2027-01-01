@@ -71,7 +71,7 @@ Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share rec
 | Snooze thread/message: relative dates, Someday, Other date last | `WosBoomerang` (`scheduled-reminders.js`) on one scheduler; Settings → Schedules `WosSchedules` +app checks `WosAppChecks` |
 | Thread topic emoji | `WosTopicEmoji` (`chat-topic-emojis.js`, data `WosTopicEmojiData`) |
 | Thread tracker | `WosThreadTracker` (`thread-tracker.js`): Resume stopped (`sendChat`); answered rule ([details](component-contract-details.md)). |
-| Durable send 1 tab/item/lane, Retry/`bulkRetry`/Dismiss,>6h;refused steer;`watchSent`;`updateHold` ([details](component-contract-details.md)) | `WosOutbox`,`WosCarry`,`sendHold` (`web/outbox.js`) |
+| Durable send 1 tab/item/lane,Retry/`bulkRetry`/Dismiss,>6h;refused steer;`watchSent`;`updateHold` ([details](component-contract-details.md)) | `WosOutbox`,`WosCarry`,`sendHold` (`web/outbox.js`) |
 | Cancelled-recording keep | `WosCancelled` (`cancelled.js`) |
 | Send to agent | `WizShareWizard` (`share-wizard.js`); `WizSheetBack` (`sheetback.js`) |
 | Uploads of any size | `WizUploads` (`uploads.js`) |
