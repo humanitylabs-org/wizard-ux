@@ -95,7 +95,7 @@ window.WizCore.chatsParts.send = function ({ AGS, applyLayout, ch, chanDraftKey,
     const w = W[wid], onTask = globalThis.WizCore?.taskLinks?.boxKey(w) || '', here = !!w && !!sid && (onTask || /^task:/.test(box || '')) ? w.thread === sid && (box || '') === onTask : !!w && !!sid && (pinned ? (box ? box === cur : !cur && w.thread === sid) : (w.thread === sid || !!cur)), c = w ? ch(wid) : null;
     const ta = here ? elOf(wid)?.querySelector('.ch-compose textarea') : null;
     const saved = sid ? KIT.drafts.get(boxKey(wid, sid, box)) : { text: '', files: [] };
-    return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : saved.files, reply: /^task:/.test(box || '') ? globalThis.WizCore?.taskLinks.replyOf(box) : saved.reply };
+    return { here, ta, c, text: String(here ? (ta ? ta.value : c.draft || '') : saved.text), all: here ? (c.files || []) : [...saved.files, ...(globalThis.WizCore?.draftUploads?.of(boxKey(wid, sid, box)) || [])], reply: /^task:/.test(box || '') ? globalThis.WizCore?.taskLinks.replyOf(box) : saved.reply };
   }
   // A photo or file in that composer is still uploading: the voice send waits for it, like a typed send.
   const composerBusy = (wid, sid, box) => peekComposer(wid, sid, box).all.some(f => f && f.uploading);

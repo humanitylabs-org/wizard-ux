@@ -37,8 +37,8 @@ window.WizCore.chatsParts.agentrows = function ({ agentName, AGS, ch, CH, chanEl
       const last = dailyLast(n.daily.id), from = n.from || (last && last !== sid ? 'direct:' + last : '');
       const to = sid === '__new__' ? '' : 'direct:' + sid;
       if (from && to && from !== to) {
-        const a = KIT.drafts.get(from), b = KIT.drafts.get(to);
-        if (hasContent(a.text, a.files) && !hasContent(b.text, b.files)) { KIT.drafts.set(to, a.text, a.files); KIT.drafts.clear(from); loadDraft(w); }
+        const a = KIT.drafts.get(from), b = KIT.drafts.get(to), ups = globalThis.WizCore?.draftUploads;
+        if ((hasContent(a.text, a.files) || ups?.of(from).length) && !hasContent(b.text, b.files)) { KIT.drafts.set(to, a.text, a.files); KIT.drafts.clear(from); ups?.moved(from, to); loadDraft(w); }
       }
       if (sid !== '__new__') dailyLast(n.daily.id, sid);
       save();

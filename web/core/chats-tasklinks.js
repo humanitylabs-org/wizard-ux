@@ -91,19 +91,14 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     const message = [task?.status && `${WORDS[task.status]}${now?.text ? `: ${now.text}` : ''}`, now?.detail, ...(now?.items || []).map((x, i) => `${i + 1}. ${x}`), `Task id: ${t.id}`].filter(Boolean).join('\n');
     return { key: 'task:' + t.id, title: missing ? 'Task' : task?.title || t.title || 'Task', message, task: true, gone: missing };
   }
-  // A photo still uploading belongs to the box it was added to: its live tray waits in chanTrays, as a channel's does.
+  // A photo still uploading belongs to the box it was added to (draftUploads, core/chats-attach.js).
   function point(sid, t) {
-    const from = box(sid), all = windowsOn(sid);
+    const all = windowsOn(sid);
     if ((t?.id || '') === (target(sid)?.id || '')) { if (t) TARGETS.set(sid, { ...TARGETS.get(sid), ...t }); return; }
-    for (const w of all) { saveDraft(w.id); const c = ch(w.id); if ((c.files || []).some(f => f?.uploading)) (c.chanTrays || (c.chanTrays = new Map())).set(from, c.files); }
+    for (const w of all) saveDraft(w.id);
     if (t) TARGETS.set(sid, t); else TARGETS.delete(sid);
     keepTargets();
-    const to = box(sid);
-    for (const w of all) {
-      const c = ch(w.id), live = c.chanTrays?.get(to); loadDraft(w); if (!live) continue;
-      c.chanTrays.delete(to); if (!live.some(f => f?.uploading)) continue; // done meanwhile: the saved draft has it
-      live.push(...c.files.filter(f => !live.some(x => x.id && x.id === f.id))); c.files = live; saveDraft(w.id);
-    }
+    for (const w of all) loadDraft(w);
   }
   function pick(w, id) { const t = taskOf(w.thread, id); if (t) point(w.thread, { id: t.id, title: t.title }); }
   // A voice take into this chat goes where the box was when it started: until it is sent or cancelled the box stays there,

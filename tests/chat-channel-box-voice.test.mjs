@@ -164,22 +164,22 @@ test('a box-mic take resumed after a reload (no tap pin left) still files into t
   assert.equal(sends.length, 1); assert.deepEqual([sends[0][0], sends[0][1], sends[0].at(-1)], ['win', '__new__', 'launch'], 'filed into the channel carried by the take');
 });
 
-// The real addFiles from core/chats.js: an upload that finishes after another channel opened is saved with its own
-// channel (its parked tray), and a failed one leaves that tray; the box in front is never written with it.
-test('an upload finishing in a parked channel tray is saved to that channel; a failed one leaves it', async () => {
+// The real addFiles: an upload that finishes after another channel opened is saved with its own channel, a failed one
+// says so; the box in front is never written with it.
+test('an upload finishing after another channel opened is saved to its own channel; a failed one says so', async () => {
   const a = chats.indexOf('  async function addFiles(wid, list) {'), b = chats.indexOf('  const UPLOAD_ABORT = new Map();');
-  const d = {}, c = { files: [], chanTrays: new Map() }, saves = [];
+  const d = {}, c = { files: [], draftFor: 'chan:hermes:launch' }, toasts = [];
   let release; const gate = new Promise(r => { release = r; });
-  const ctx = { INC: null, PEND: null, PREVIEW: {}, ch: () => c, refreshCompose() {}, paintUpload() {}, toast() {}, saveDraft: () => saves.push('front'), AbortController, URL: { createObjectURL: () => 'blob:x' },
+  const ctx = { WizCore: {}, CH: { win: c }, INC: null, PEND: null, PREVIEW: {}, ch: () => c, refreshCompose() {}, paintUpload() {}, toast: (_, t) => toasts.push(t), saveDraft() { assert.fail('the box in front is never written'); }, AbortController, URL: { createObjectURL: () => 'blob:x' },
     UPLOAD_ABORT: new Map(), KIT: { drafts: { get: k => d[k] || { text: '', files: [] }, set: (k, text, files = []) => { d[k] = { text, files: files.filter(f => f.id && !f.uploading) }; } } },
     uploadFile: async file => { await gate; if (file.name === 'bad.png') throw new Error('nope'); return { id: 'up-' + file.name, name: file.name, mime: file.type, bytes: 1 }; } };
-  vm.createContext(ctx); vm.runInContext(chats.slice(a, b) + ';this.addFiles=addFiles;', ctx);
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(readFileSync(new URL('../web/core/chats-attach.js', import.meta.url), 'utf8'), ctx); vm.runInContext(chats.slice(a, b) + ';this.addFiles=addFiles;', ctx);
   d['chan:hermes:launch'] = { text: 'launch words', files: [] };
   const run = ctx.addFiles('win', [{ name: 'ok.png', type: 'image/png', size: 1 }, { name: 'bad.png', type: 'image/png', size: 1 }]);
-  const parked = c.files; c.chanTrays.set('chan:hermes:launch', parked); c.files = []; // # Voice opened meanwhile
+  c.files = []; c.draftFor = 'chan:hermes:voice'; // # Voice opened meanwhile
   release(); await run;
-  assert.deepEqual(d['chan:hermes:launch'].files.map(f => f.id), ['up-ok.png'], 'saved with # Launch, the failed one gone');
+  assert.equal(d['chan:hermes:launch'].files.map(f => f.id).join(), 'up-ok.png', 'saved with # Launch, the failed one gone');
   assert.equal(d['chan:hermes:launch'].text, 'launch words');
-  assert.deepEqual(parked.map(f => f.name), ['ok.png'], 'the failed upload left the parked tray');
+  assert.equal(toasts.length, 1, 'the failed one is said');
   assert.equal(c.files.length, 0, 'the box in front never got it');
 });

@@ -7,7 +7,21 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draftKey, draftsLate, elOf, esc, fileRef, INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent }) {
+/* A file still uploading belongs to the message box it was added to, named by that box's draft key (a new chat, a reply,
+ * a channel, a linked task), never to the window: it is not in the saved draft yet, so a window that shows another box
+ * would lose it (wizard-ux issue 3441). of(key): the rows a box still waits for. moved: that draft got another key. */
+window.WizCore.draftUploads = window.WizCore.draftUploads || (() => {
+  const home = new Map(); // row → the draft key it is for
+  return {
+    add: (key, rows) => { for (const r of rows) home.set(r, key); },
+    of: key => [...home].filter(([r, k]) => k === key && r.uploading && !r.handedOff).map(([r]) => r),
+    moved: (from, to) => { for (const [r, k] of home) if (k === from) home.set(r, to); },
+    // The row is done (uploaded, failed, taken off): the draft it was for, '' when a send took it or it was taken off.
+    end: row => { const key = home.get(row) || ''; home.delete(row); return row.handedOff ? '' : key; },
+    busy: () => [...home.keys()].some(r => r.uploading && !r.handedOff),
+  };
+})();
+window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, draftKey, draftsLate, elOf, esc, fileRef, INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent }) {
   let PW; // late-bound: chats.js declares these after the call, see bindLate
   /* ---- attachments: Wizard Files + the wizard_file_ids contract Wizard uses ----
    * Every attachment goes through the resumable /wizard/v1/uploads API when the box offers it (core/uploads.js):
@@ -56,8 +70,11 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     const picked = [...list];
     const locals = picked.map(file => ({ file, key: Math.random().toString(36).slice(2), name: file.name, mime: file.type, bytes: file.size, uploading: true, sent: 0, total: file.size, upState: 'uploading', preview: /^image\//.test(file.type) ? URL.createObjectURL(file) : '' }));
     if (!locals.length) return;
+    const key = c.draftFor || draftKey(W[wid]);
+    UPS.add(key, locals);
     c.files.push(...locals); refreshCompose(wid);
-    const tray = c.files; // a channel's tray can be parked while this uploads (chanComposer); it settles there
+    // Another window on the same message shows them too, so a send from there takes them.
+    for (const id of Object.keys(CH)) if (CH[id] !== c && CH[id].draftFor === key && !INC?.active(id)) { CH[id].files = [...(CH[id].files || []), ...locals]; refreshCompose(id); }
     await Promise.all(locals.map(async local => {
       const { file } = local; delete local.file;
       const abort = new AbortController(); UPLOAD_ABORT.set(local.key, abort);
@@ -70,15 +87,29 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
       // Sending never waits for this: a send while it runs takes a placeholder (WizUploads.pending) and the outbox
       // collects the receipt from here, or re-uploads the kept bytes if this upload dies.
       const settle = PEND ? PEND.track(local, file) : null;
-      try { const f = await uploadFile(file, { signal: abort.signal, onProgress }); Object.assign(local, f, { uploading: false }); settle?.ok(f); if (local.preview) PREVIEW[local.id] = local.preview; }
-      catch (e) { settle?.fail(e); c.files = c.files.filter(x => x !== local); if (tray !== c.files && tray.includes(local)) tray.splice(tray.indexOf(local), 1); if (!abort.signal.aborted && !local.handedOff) toast('!', e.user ? e.message : 'Upload failed · not attached', 3200); }
+      try { const f = await uploadFile(file, { signal: abort.signal, onProgress }); Object.assign(local, f, { uploading: false }); settle?.ok(f); if (local.preview) PREVIEW[local.id] = local.preview; uploaded(local); }
+      catch (e) { settle?.fail(e); dropUpload(local); if (!abort.signal.aborted && !local.handedOff) toast('!', e.user ? e.message : 'Upload failed · not attached', 3200); }
       finally { UPLOAD_ABORT.delete(local.key); }
-      refreshCompose(wid);
     }));
-    // Parked with its channel (another channel opened meanwhile): save it there, never into the box in front.
-    for (const [k, t] of c.chanTrays || []) if (t === tray && tray !== c.files) KIT.drafts.set(k, KIT.drafts.get(k).text, t);
-    saveDraft(wid);
   }
+  const UPS = window.WizCore.draftUploads;
+  const holding = row => Object.keys(CH).filter(id => (CH[id].files || []).includes(row));
+  // Uploaded: saved with the message it was added to, by the window that shows it, else straight into its draft.
+  function uploaded(row) {
+    const key = UPS.end(row);
+    if (key) {
+      for (const id of Object.keys(CH)) if (CH[id].draftFor === key && !INC?.active(id)) { if (!CH[id].files?.includes(row)) (CH[id].files ||= []).push(row); saveDraft(id); }
+      const d = KIT.drafts.get(key); if (!d.files.some(f => f.id === row.id)) KIT.drafts.set(key, d.text, [...d.files, row]);
+    }
+    for (const id of holding(row)) refreshCompose(id);
+  }
+  // Failed or taken off: it leaves every window that shows it.
+  function dropUpload(row) {
+    UPS.end(row);
+    for (const id of holding(row)) { CH[id].files = CH[id].files.filter(f => f !== row); refreshCompose(id); }
+  }
+  // An unsent message thrown away takes its uploads with it.
+  function dropUploads(key) { for (const row of UPS.of(key)) { UPLOAD_ABORT.get(row.key)?.abort(); dropUpload(row); } }
   const UPLOAD_ABORT = new Map();
   // Photos and screenshots stage as big thumbnails only; other files keep a name chip.
   // The tray's chips are Wizard's one attachment chip (core/attach-chip.js), shared with every app's chat box.
@@ -409,5 +440,5 @@ window.WizCore.chatsParts.attach = function ({ ch, CHEV_SVG, clip, COG_SVG, draf
     return found;
   }
   const turnAt = tn => [tn.u?.at, tn.a?.at, tn.mediaAt].find(v => isFinite(v));
-  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
+  return { addFiles, attachTray, CHECK_SVG, CLIP_SVG, dropUpload, dropUploads, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: v => { if ('PW' in v) PW = v.PW; } };
 };

@@ -782,12 +782,14 @@ test('a photo still uploading stays with the channel it was attached in when ano
   const f = fixture(); f.openChannel(f.w, 'launch');
   f.chanComposer(f.w, f.chanOpen(f.w));
   const local = { key: 'k1', name: 'shot.png', mime: 'image/png', uploading: true, preview: 'blob:shot' };
-  f.env.ch('w').files = [local];
+  vm.runInContext(readFileSync(new URL('../web/core/chats-attach.js', import.meta.url), 'utf8'), f.env); const ups = (f.env.WizCore = f.env.window.WizCore).draftUploads;
+  f.env.ch('w').files = [local]; ups.add('chan:hermes:launch', [local]);
   f.openChannel(f.w, 'voice'); f.chanComposer(f.w, f.chanOpen(f.w));
   assert.equal(f.env.ch('w').files.length, 0, '# Voice has its own (empty) tray');
-  Object.assign(local, { id: 'up1', bytes: 9, uploading: false }); // the upload finishes while # Voice is open
+  f.openChannel(f.w, 'launch'); f.chanComposer(f.w, f.chanOpen(f.w)); assert.equal(f.env.ch('w').files[0], local, 'the same live attachment is back in # Launch');
+  f.openChannel(f.w, 'voice'); f.chanComposer(f.w, f.chanOpen(f.w));
+  Object.assign(local, { id: 'up1', bytes: 9, uploading: false }); f.env.KIT.drafts.set(ups.end(local), '', [local]); // it finishes while # Voice is open (chats-attach.js saves it)
   f.openChannel(f.w, 'launch'); const html = f.chanComposer(f.w, f.chanOpen(f.w));
-  assert.equal(f.env.ch('w').files[0], local, 'the same live attachment is back in # Launch');
   assert.match(html, /data-f="up1"/); assert.equal(f.env.KIT.drafts.get('chan:hermes:launch').files[0]?.id, 'up1', 'and saved with that channel');
 });
 

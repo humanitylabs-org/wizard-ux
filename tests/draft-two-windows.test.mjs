@@ -16,17 +16,17 @@ function shell(windows) {
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     navigator: {}, document: { addEventListener() {}, querySelector: () => null, createElement: () => ({ style: {} }) },
     addEventListener: bus.addEventListener.bind(bus), dispatchEvent: bus.dispatchEvent.bind(bus), setTimeout, clearTimeout, console, URL, Intl, Date };
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(kitSrc, ctx);
-  const KIT = ctx.WosChat, W = {}, CH = {}, els = {};
+  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(kitSrc, ctx); vm.runInContext(readFileSync(new URL('../web/core/chats-attach.js', import.meta.url), 'utf8'), ctx);
+  const KIT = ctx.WosChat, UPS = ctx.WizCore.draftUploads, W = {}, CH = {}, els = {};
   for (const [id, w] of Object.entries(windows)) { W[id] = { id, thread: '__new__', ...w }; CH[id] = {}; els[id] = { dataset: {} }; }
   const winAgent = w => w.agent || null, draftKey = w => w.thread === '__new__' ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : 'direct:' + w.thread;
   Object.assign(ctx, { KIT, W, CH, INC: null, SAVED_NEW: /^new(:[a-z0-9]{4,40})?$/, elOf: id => els[id],
     renderChats: w => { painted.push(w.id); if (CH[w.id].draftFor !== draftKey(w)) load(w.id); els[w.id].dataset.draftFor = CH[w.id].draftFor; }, loadDraft: w => load(w.id), refreshReply: id => cards.push(id) });
-  const load = id => { const k = draftKey(W[id]), d = KIT.drafts.get(k); Object.assign(CH[id], { draftFor: k, draft: d.text, files: d.files }); els[id].dataset.draftFor = k; };
+  const load = id => { const k = draftKey(W[id]), d = KIT.drafts.get(k); Object.assign(CH[id], { draftFor: k, draft: d.text, files: [...d.files, ...UPS.of(k)] }); els[id].dataset.draftFor = k; };
   vm.runInContext(cut('  function untouchedNotif', '  // Remove legacy saved slots') + cut('  let liveBy = ', '  // Chats lists show new chats still') + ';this.rotateNew=rotateNew', ctx);
   const save = (id, text, files = CH[id].files) => { CH[id].draft = text; CH[id].files = files; KIT.drafts.set(draftKey(W[id]), text, files); };
   const see = id => [CH[id].draft, KIT.drafts.get(draftKey(W[id])).reply?.title || ''];
-  return { ctx, KIT, W, CH, painted, cards, load, save, see };
+  return { ctx, KIT, UPS, W, CH, painted, cards, load, save, see };
 }
 const card = id => ({ key: 'tasks:' + id, title: 'Card ' + id, message: 'about ' + id });
 const put = (f, slot, id) => { f.KIT.drafts.set(slot, 'Words ' + id, []); f.KIT.drafts.setReply(slot, card(id)); };
@@ -56,12 +56,12 @@ test('typing and sending in one window reach the other; the one typed in is neve
 test('a file still uploading in one window stays there when the words are edited in the other', async () => {
   const f = shell({ chats: {}, app: {} });
   put(f, 'new', 'B'); f.load('chats'); f.load('app'); await settle();
-  const up = { key: 'k', uploading: true }; f.CH.chats.files.push(up);
+  const up = { key: 'k', uploading: true }; f.CH.chats.files.push(up); f.UPS.add('new', [up]);
   f.save('app', 'Words B, more'); await settle();
   assert.equal(f.CH.chats.draft, 'Words B, more'); assert.equal(f.CH.chats.files[0], up, 'the same object the upload finishes on');
   Object.assign(up, { id: 'photo-1', uploading: false }); f.save('chats', f.CH.chats.draft); await settle();
   assert.equal(f.CH.app.files.map(x => x.id).join(), 'photo-1', 'once uploaded it shows in both');
-  put(f, 'new:cccc', 'C'); f.CH.chats.files.push({ key: 'k2', uploading: true }); f.ctx.rotateNew('new:cccc', 'app'); await settle();
+  put(f, 'new:cccc', 'C'); const up2 = { key: 'k2', uploading: true }; f.CH.chats.files.push(up2); f.UPS.add('new', [up2]); f.ctx.rotateNew('new:cccc', 'app'); await settle();
   assert.equal(f.CH.chats.files.length, 0, 'never moved to another draft');
 });
 test('the same words with another card, and a card removed in one window, show in the other', async () => {
