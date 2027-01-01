@@ -208,14 +208,15 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   }
   // Rotate one storage write: the live new-chat slot → a saved slot, the chosen saved slot → the live one.
   function untouchedNotif(d) { return !!d && !(d.text || '').trim() && !(d.files || []).length && /^notifications:/.test(d.reply?.key || ''); }
-  function rotateNew(resume) {
+  function rotateNew(resume, wid) {
     const all = KIT.drafts.all(), cur = all.new;
     if (resume === 'new') return true;
     const resumed = resume ? all[resume] : null;
     if (resume && !resumed) return false;
     if (cur && ((cur.text || '').trim() || (cur.files || []).length || (cur.reply && !untouchedNotif(cur)))) all['new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)] = cur;
     if (resumed) { all.new = { ...resumed, at: Date.now() }; delete all[resume]; } else delete all.new;
-    try { localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(all)); return true; } catch (e) { return false; }
+    try { localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(all)); } catch (e) { return false; }
+    KIT.drafts.turned?.(wid); return true;
   }
   // Remove legacy saved slots created just by opening a notification; preserve the live composer.
   function dropOpenedNotifications() {
@@ -228,7 +229,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     if (w.thread) saveDraft(wid);
     const c = ch(wid); c.draft = ''; c.files = []; c.draftFor = ''; c.newModel = null;
     w.thread = null; // so openChat doesn't save the old slot over the rotated one
-    if (!winAgent(w) && !rotateNew(resume || '')) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }
+    if (!winAgent(w) && !rotateNew(resume || '', wid)) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
     openChat(wid, '__new__');
   }

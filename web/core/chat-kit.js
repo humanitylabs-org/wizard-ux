@@ -745,8 +745,19 @@
       if (raw !== keysRaw) { keysRaw = raw; keysSet = draftKeys(this.all()); }
       return keysSet;
     },
+    turned(wid) { liveMoved(this.all(), wid); },
   };
-  let keysRaw = null, keysSet = new Set(), keysSig = null;
+  let keysRaw = null, keysSet = new Set(), keysSig = null, liveSig = null;
+  // The live new chat ('new') is one draft that several windows can show at once (AI Chats and an app's own window). Its
+  // words, files or card changed: wos:draft-live, so the other windows read it again (wizard-ux issue 3412). `by`: the
+  // window that put another draft in its place ('' for an edit of the same one).
+  const sigOf = d => d ? JSON.stringify([d.text || '', (d.files || []).map(f => f?.id), d.reply?.key || '']) : '';
+  function liveMoved(all, by = '') {
+    const sig = sigOf(all.new);
+    if (sig === liveSig && !by) return;
+    liveSig = sig;
+    try { window.dispatchEvent(new CustomEvent('wos:draft-live', { detail: { by } })); } catch (_) {}
+  }
   function draftKeys(all) {
     const out = new Set();
     for (const k of Object.keys(all || {})) {
@@ -772,7 +783,7 @@
   let unsavedAt = 0;
   function write(all) {
     if (keysSig === null) keysMoved(drafts.all()); // the state before this first write
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(all)); keysMoved(all); return true; }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(all)); keysMoved(all); liveMoved(all); return true; }
     catch (e) {
       const now = Date.now();
       if (now - unsavedAt > 60000) { unsavedAt = now; try { window.dispatchEvent(new CustomEvent('wos:drafts-unsaved', { detail: { reason: String(e?.name || 'error') } })); } catch (_) {} }
