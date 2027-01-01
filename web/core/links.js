@@ -290,12 +290,18 @@
     // An installed app's page as a pop-up over the current screen (wizard-os#796): it skips the shell's own route for
     // app links (the app's desk, window or Android window), so the page it was tapped in stays exactly as it was.
     // The app keeps its services here (theme, Back, the browser boundary channel) until the sheet closes.
-    let popDetach = null;
-    function unpop() { const d = popDetach; popDetach = null; try { d?.(); } catch (_) {} }
+    let popDetach = null, popApp = null; // popApp: the app whose services the frame has now
+    function unpop() { const d = popDetach; popDetach = popApp = null; try { d?.(); } catch (_) {} }
     // original: the other site's link this page stands in for (wizard-ux issue 3037): ↗ opens that site.
     function popup(href, app, { shell = false, original = '' } = {}) {
       const u = abs(href); if (!u || !inApp(u) || !app?.id || !app?.url || !allowURL(u)) return false;
-      unpop();
+      const orig = original ? abs(original) : null;
+      stack.push({ url: u.href, title: String(app.name || ''), app, shell, ...(orig && !inApp(orig) && /^https?:$/.test(orig.protocol) ? { original: orig.href } : {}) });
+      place(u, app, shell);
+      return true;
+    }
+    function place(u, app, shell) {
+      unpop(); popApp = app;
       // A fresh frame that starts at the app's page: the shell's app services check a window by its frame's own src
       // (inside the app's path), and a first load adds no browser history entry, so Back stays the shell's.
       // shell: one of the shell's own pages (the App Store panel, wizard-ux issue 2234), which stays same-origin under
@@ -308,8 +314,7 @@
       fresh.src = u.href;
       frame.removeEventListener('load', onLoad); fresh.addEventListener('load', onLoad);
       frame.replaceWith(fresh); frame = fresh;
-      const orig = original ? abs(original) : null;
-      stack.push({ url: u.href, title: String(app.name || ''), ...(orig && !inApp(orig) && /^https?:$/.test(orig.protocol) ? { original: orig.href } : {}) }); paint(); show(); el.classList.add('loading');
+      paint(); show(); el.classList.add('loading');
       const off = window.WizAppServices?.attach?.(frame, { appId: app.id, path: app.url, isFront: () => open, isVisible: () => open, back: () => back() }) || null;
       // Under the browser boundary the page is sandboxed: its Esc only comes across as a message (no window owns
       // this frame, so nobody else steps back for it).
@@ -317,11 +322,15 @@
       const stopKeys = B?.enabled && typeof B.onInput === 'function'
         ? B.onInput((f, ev) => { if (f === shown && open && ev?.kind === 'key' && ev.type === 'keydown' && ev.key === 'Escape') back(); }) : null;
       popDetach = () => { try { stopKeys?.(); } catch (_) {} off?.(); };
-      return true;
     }
     function back() {
       probing++; if (!open) return false;
-      if (stack.length > 1) { stack.pop(); popping = true; paint(); load(cur().url); return true; }
+      if (stack.length > 1) {
+        stack.pop(); popping = true; paint();
+        // Back to another app's pop-up: a frame of its own again, or it would run with the closed app's services.
+        const c = cur(); if (c.app && c.app.id !== popApp?.id) place(abs(c.url), c.app, c.shell); else load(c.url);
+        return true;
+      }
       return close();
     }
 
@@ -466,7 +475,7 @@
     if (toBrowser) { browse(u); return true; }
     if (inApp(u) && isImage(u) && viewImage(u)) return true;
     if (isFile(u)) return download(u);
-    const sheet = primary;
+    const sheet = primary || popHost; // an app's own window has only its pop-up sheet (wizard-ux issue 3410)
     if (!sheet) { if (inApp(u)) return false; outside(u); return true; }
     if (!inApp(u)) { let from = ''; try { from = frame?.getAttribute?.('src') || ''; } catch (_) {} return sheet.open(u.href, null, null, from) !== false; }
     if (window.WizAndroidRelay?.appLink?.(u.href)) return true; // a Wizard app's own Android window (wizard-os issue 650)
