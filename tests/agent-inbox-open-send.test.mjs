@@ -1,6 +1,6 @@
-// Open / Send to inbox (switch wizard/agent-inbox, wizard-ux issue 1570): the live.js pieces cut out of the file and
-// run against a fake box, and the chats.js rules for where the buttons show. Box half: wizard-agent-service
-// (POST /wizard/v1/agent-inbox/open|send, route examples for the orb router).
+// Open (wizard-ux issue 1570): the live.js pieces cut out of the file and run against a fake box, and the chats.js rules
+// for where Open and Send to inbox (from Sent, issue 3383; tests/background-in-lists.test.mjs) show. Box half:
+// wizard-agent-service (POST /wizard/v1/agent-inbox/open, route examples for the orb router).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,17 +27,14 @@ function inboxReader(answer) {
   return { inbox: ctx.agentInbox({ req, emit: () => {} }), calls };
 }
 
-test('move() posts the thread to open or send, and asks for the running list again', async () => {
-  const f = inboxReader(path => ({ json: path.includes('agent-inbox/') && !path.includes('?') ? { record: { id: 'inbox_' + 'a'.repeat(24) }, hidden: path.endsWith('send') } : { records: [] } }));
-  const sent = await f.inbox.move('send', 'wizard_visible_1', { title: '  Lisbon   flights ', utterance: 'Research flights to Lisbon' });
-  assert.equal(sent.hidden, true);
+test('move() posts the thread to open, and asks for the running list again; nothing is sent to be hidden', async () => {
+  const f = inboxReader(path => ({ json: path.includes('agent-inbox/') && !path.includes('?') ? { record: { id: 'inbox_' + 'a'.repeat(24) }, hidden: false } : { records: [] } }));
+  await f.inbox.move('open', 'wizard_worker_1', { title: '  Lisbon   flights ', utterance: 'Research flights to Lisbon' });
   assert.deepEqual(clone(f.calls.slice(0, 2)), [
-    { path: '/wizard/v1/agent-inbox/send', method: 'POST', body: { thread_id: 'wizard_visible_1', title: 'Lisbon flights', utterance: 'Research flights to Lisbon' } },
+    { path: '/wizard/v1/agent-inbox/open', method: 'POST', body: { thread_id: 'wizard_worker_1', title: 'Lisbon flights', utterance: 'Research flights to Lisbon' } },
     { path: '/wizard/v1/agent-inbox?state=running,stale&limit=200', method: 'GET', body: null },
   ]);
-  await f.inbox.move('open', 'wizard_worker_1');
-  assert.deepEqual(clone(f.calls.find(c => c.path.endsWith('/open')).body), { thread_id: 'wizard_worker_1' });
-  await assert.rejects(f.inbox.move('archive', 'wizard_worker_1'), /invalid/);
+  await assert.rejects(f.inbox.move('send', 'wizard_worker_1'), /invalid/);
   await assert.rejects(f.inbox.move('open', '../etc'), /invalid/);
 });
 
@@ -53,7 +50,7 @@ function liveMove({ fail = null, rows = [], detail = [], privateDefault = '' } =
     ownerOf: s => s.agent && s.agent !== 'hermes' ? s.agent : '',
     emit() { emits.push(this.sessions.filter(x => !x.hidden).map(x => x.id).join(',')); },
     refresh() { this.refreshes++; },
-    agentInbox: { privateDefault: () => privateDefault, move: async (kind, id, opts) => { moves.push([kind, id, opts]); if (fail) throw Object.assign(new Error('no'), { status: fail }); return { hidden: kind === 'send' }; } },
+    agentInbox: { privateDefault: () => privateDefault, move: async (kind, id, opts) => { moves.push([kind, id, opts]); if (fail) throw Object.assign(new Error('no'), { status: fail }); return { hidden: false }; } },
     inboxMove: ctx.m.inboxMove };
   return { L, moves, emits };
 }
@@ -71,19 +68,14 @@ test('Open lists a hidden thread on the tap frame (also one only read by id, or 
   assert.deepEqual(clone(g.L.sessions.map(x => [x.id, x.title, x.hidden])), [['wizard_worker_2', 'Porto plan', false]], 'a Running row with no loaded thread gets a row from its record');
 });
 
-test('Send to inbox drops the row at once; a refused move puts it back and throws', async () => {
-  const row = { id: 'wizard_visible_1', title: 'Lisbon flights' };
-  const f = liveMove({ rows: [row], fail: 409 });
-  const p = f.L.inboxMove('send', 'wizard_visible_1', { title: 'Lisbon flights' });
-  assert.deepEqual(f.emits[0], '', 'gone from the list on the tap frame');
-  await assert.rejects(p, e => e.status === 409);
-  assert.equal(row.hidden, false, 'refused: back in the list');
+test('a refused Open puts the row back and throws', async () => {
   const kept = { id: 'wizard_worker_1', title: 'x', hidden: true };
   const g = liveMove({ detail: [kept], fail: 503 });
   await assert.rejects(g.L.inboxMove('open', 'wizard_worker_1'));
   assert.deepEqual(g.L.sessions, [], 'a failed Open takes the row out again');
   assert.equal(g.L.session('wizard_worker_1'), kept, 'and the thread read by id is still found (back in the detail cache)');
   assert.equal(kept.hidden, true);
+  await assert.rejects(liveMove({ rows: [{ id: 'wizard_a', title: 'A' }] }).L.inboxMove('send', 'wizard_a'), /unavailable/, 'no move hides a chat');
 });
 
 test('Open resolves the main agent\'s thread even when a routed thread shares its id', async () => {
@@ -99,21 +91,20 @@ test('Open resolves the main agent\'s thread even when a routed thread shares it
 test('main versus routed: only the main agent\'s threads move (host-profile, container, restricted refused)', async () => {
   for (const agent of ['host-ops', 'box', 'locked']) {
     const f = liveMove({ rows: [{ id: 'wizard_same', title: 'x', agent }] });
-    await assert.rejects(f.L.inboxMove('send', 'wizard_same'), e => e.status === 409, agent);
+    await assert.rejects(f.L.inboxMove('open', 'wizard_same'), e => e.status === 409, agent);
     assert.deepEqual(f.moves, [], `${agent}: nothing sent to the box`);
   }
 });
 
 // The chats.js rules: where Open and Send to inbox show.
-function rules({ gone = false, routedWin = false, pins = [], recs = [], sessions = [], stay = [], channels = null, daily = false, privateDefault = '', agentSessions = {} } = {}) {
+function rules({ gone = false, routedWin = false, recs = [], sessions = [], stay = [], channels = null, daily = false, privateDefault = '', agentSessions = {}, sent = true, inInbox = [] } = {}) {
   const ctx = {
     LIVE: { sessions, agentSessions, agentInbox: { stays: id => stay.includes(id), state: () => ({ ok: true, gone }), privateDefault: () => privateDefault }, ownerOf: s => s.agent && s.agent !== 'hermes' ? s.agent : '' },
-    chanStore: () => channels ? { channels } : null,
-    W: { w1: daily ? { id: 'w1', daily: { id: 'daily', sid: 'wizard_visible_1' } } : { id: 'w1' } }, winAgent: () => routedWin === true ? 'host-ops' : routedWin || '', runningRecs: () => recs,
-    PIN: { has: id => pins.includes(id) }, esc: v => String(v),
+    chanStore: () => channels ? { channels } : null, ch: () => ({ sent }), window: { WizCore: { inboxIds: () => new Set(inInbox) } },
+    W: { w1: daily ? { id: 'w1', daily: { id: 'daily', sid: 'wizard_visible_1' } } : { id: 'w1' } }, winAgent: () => routedWin === true ? 'host-ops' : routedWin || '', runningRecs: () => recs, esc: v => String(v),
   };
   vm.createContext(ctx);
-  vm.runInContext(slice(running, '  function inboxListed(id) {', '  function inboxRepaint(id) {') + '\nthis.api = { inboxListed, inboxHidden, inboxHeadHtml, inboxCanSend };', ctx);
+  vm.runInContext(slice(running, '  function inboxListed(id) {', '  function inboxRepaint(id) {') + slice(running, '  function inboxCanSend(wid, s) {', '  async function bgPlace(id, s) {') + '\nthis.api = { inboxListed, inboxHidden, inboxHeadHtml, inboxCanSend };', ctx);
   return ctx.api;
 }
 
@@ -127,12 +118,12 @@ test('a hidden thread\'s header shows Open; a listed one or a routed one shows n
   assert.equal(rules().inboxHeadHtml({ id: 'w1' }, { id: 'wizard_plain' }), '', 'a thread that was never hidden');
 });
 
-test('Send to inbox is in a visible main thread\'s menu, never for a pinned, archived, routed or hidden one', () => {
+test('Send to inbox is in a finished Sent chat\'s menu, never in Inbox\'s or on an archived or hidden one', () => {
   const s = { id: 'wizard_visible_1' };
   assert.equal(rules().inboxCanSend('w1', s), true);
-  assert.equal(rules({ pins: ['wizard_visible_1'] }).inboxCanSend('w1', s), false, 'a pinned (collaborative) thread stays');
-  for (const extra of [{ archived: true }, { hidden: true }, { optimistic: true }, { agent: 'host-ops' }, { agent: 'box' }, { agent: 'locked' }]) assert.equal(rules().inboxCanSend('w1', { ...s, ...extra }), false, JSON.stringify(extra));
-  assert.equal(rules({ routedWin: true }).inboxCanSend('w1', s), false, 'a routed agent window');
+  assert.equal(rules({ sent: false }).inboxCanSend('w1', s), false, 'Inbox');
+  assert.equal(rules({ inInbox: ['wizard_visible_1'] }).inboxCanSend('w1', s), false, 'already in Inbox');
+  for (const extra of [{ archived: true }, { hidden: true }, { optimistic: true }, { synthetic: true }]) assert.equal(rules().inboxCanSend('w1', { ...s, ...extra }), false, JSON.stringify(extra));
   assert.equal(rules({ gone: true }).inboxCanSend('w1', s), false, 'a box without the agent inbox (404: WIZARD_AGENT_INBOX=0, an older Service): no item');
   assert.equal(rules({ gone: true }).inboxHeadHtml({ id: 'w1' }, { id: 'wizard_worker_1', hidden: true }), '', 'and no Open');
 });
@@ -208,33 +199,22 @@ test('a private default agent named by the box: its threads move, with their age
   assert.equal(f.inbox.privateDefault(), '', 'nothing before the first read');
   await f.inbox.read();
   assert.equal(f.inbox.privateDefault(), 'private-ai');
-  await f.inbox.move('send', 'wizard_p1', { agent: 'private-ai' });
-  await f.inbox.move('send', 'wizard_p2', { agent: 'host-ops' });
+  await f.inbox.move('open', 'wizard_p1', { agent: 'private-ai' });
+  await f.inbox.move('open', 'wizard_p2', { agent: 'host-ops' });
   assert.deepEqual(clone(f.calls.filter(c => c.method === 'POST').map(c => c.body)), [{ thread_id: 'wizard_p1', agent: 'private-ai' }, { thread_id: 'wizard_p2' }], 'only the private default is named');
   const g = inboxReader(() => ({ json: { records: [], private_default: 'Bad Id!' } }));
   await g.inbox.read();
   assert.equal(g.inbox.privateDefault(), '', 'an invalid id is dropped');
 
-  const row = { id: 'wizard_p1', title: 'Rent', agent: 'private-ai' };
-  const m = liveMove({ rows: [row], privateDefault: 'private-ai' });
-  await m.L.inboxMove('send', 'wizard_p1', { title: 'Rent' });
-  assert.deepEqual(clone(m.moves), [['send', 'wizard_p1', { title: 'Rent', agent: 'private-ai' }]]);
   const hidden = { id: 'wizard_p3', title: 'Bills', agent: 'private-ai', hidden: true };
   const n = liveMove({ privateDefault: 'private-ai' }); n.L.agentSessions['private-ai'] = [hidden];
   await n.L.inboxMove('open', 'wizard_p3', { agent: 'private-ai' });
   assert.equal(hidden.hidden, false, 'its own hidden row is listed on the tap frame');
   assert.deepEqual(clone(n.moves), [['open', 'wizard_p3', { agent: 'private-ai' }]]);
   const o = liveMove({ rows: [{ id: 'wizard_x', title: 'x', agent: 'host-ops' }], privateDefault: 'private-ai' });
-  await assert.rejects(o.L.inboxMove('send', 'wizard_x'), e => e.status === 409, 'another routed agent is still refused');
-  const off = liveMove({ rows: [{ id: 'wizard_p1', title: 'x', agent: 'private-ai' }] });
-  await assert.rejects(off.L.inboxMove('send', 'wizard_p1'), e => e.status === 409, 'switch off on the box: refused as before');
+  await assert.rejects(o.L.inboxMove('open', 'wizard_x'), e => e.status === 409, 'another routed agent is still refused');
 
   const s = { id: 'wizard_p1', agent: 'private-ai' };
-  assert.equal(rules({ privateDefault: 'private-ai' }).inboxCanSend('w1', s), true, 'Send to inbox in the private default agent\u2019s menu');
-  assert.equal(rules({ privateDefault: 'private-ai', routedWin: 'private-ai' }).inboxCanSend('w1', { id: 'wizard_p1' }), true, 'and in its own window');
-  assert.equal(rules({ privateDefault: 'private-ai' }).inboxCanSend('w1', { id: 'wizard_x', agent: 'host-ops' }), false);
-  assert.equal(rules().inboxCanSend('w1', s), false, 'nothing named: as before');
-  assert.equal(rules({ privateDefault: 'private-ai', stay: ['wizard_p1'] }).inboxCanSend('w1', s), false, 'its Daily stays');
   const head = rules({ privateDefault: 'private-ai' }).inboxHeadHtml({ id: 'w1' }, { ...s, hidden: true });
   assert.match(head, /data-chinboxopen="wizard_p1" data-agent="private-ai"[^>]*>Open</);
   assert.equal(rules({ privateDefault: 'private-ai', agentSessions: { 'private-ai': [{ id: 'wizard_p1' }] } }).inboxHeadHtml({ id: 'w1' }, { ...s, hidden: true }), '', 'already listed for that agent');

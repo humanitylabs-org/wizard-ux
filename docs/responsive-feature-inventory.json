@@ -644,7 +644,7 @@
         "phone",
         "desktop"
       ],
-      "note": "Reply to one linked task inside its chat (issue 3378, switch wizard/task-replies); called by createChats"
+      "note": "Reply to one linked task inside its chat (issue 3378); called by createChats"
     },
     "core/chats-threadacts.js": {
       "loadedBy": [
@@ -2049,6 +2049,7 @@
     "core/status.js",
     "core/swipe-away.css",
     "core/swipe-away.js",
+    "core/task-links.css",
     "core/text-size.css",
     "core/thread-swipe-back.js",
     "core/thread-tracker.css",
