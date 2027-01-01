@@ -82,7 +82,7 @@
     const value = new TextEncoder().encode(field.value.trim());
     if (!value.length) { say('Type it first.'); field.focus({ preventScroll: true }); return; }
     if (value.length > MAX_BYTES) return say('That is too long. 32 KB at most.');
-    c.busy = true; c.turn++; c.tell = null; say('');
+    c.busy = true; c.turn++; say('');
     // The agent's turn ended with the card; a message from the owner is what lets it go on. The key name only.
     const tell = async () => { try { if (!(await ctx?.send?.(`I submitted ${d.key}.`))) throw Error('unsent'); } catch (_) { ctx?.toast?.('!', `Submitted. Tell ${d.requester} to go on.`); } };
     let sent = false, left = false; // left: the ciphertext was on its way
@@ -92,11 +92,11 @@
       const { enc, ct } = H.seal(H.b64uDecode(d.public_key), new TextEncoder().encode(d.info), value);
       left = true;
       c.doc = await ask(id, { version: 1, suite: d.suite, enc: H.b64uEncode(enc), ct: H.b64uEncode(ct) });
-      sent = true;
+      sent = true; c.tell = null;
     } catch (e) {
       const lost = left && !WHY[e.status] && e.status !== 409;
       if (lost) c.tell = tell;
-      c.err = e.status === 409 ? '' : lost ? LOST : WHY[e.status] || 'It wasn’t sent. Check the connection and try again.';
+      c.err = e.status === 409 ? '' : lost || (c.tell && e.status !== 429) ? LOST : WHY[e.status] || 'It wasn’t sent. Check the connection and try again.';
       if (e.status === 409) c.at = 0; // another device, or it ended meanwhile: read what happened
     }
     value.fill(0); c.busy = false; c.turn++;
@@ -105,7 +105,7 @@
     if (!sent) { if (!c.err || c.tell) void Promise.resolve(c.reading).then(() => read(id, true)); return; }
     await tell();
   }
-  function tap(act, id, ctx, card) { if (act === 'sr-submit') void submit(id, card.querySelector('input.sr-value'), ctx); }
+  function tap(act, id, toast, ctx, card) { if (act === 'sr-submit') void submit(id, card.querySelector('input.sr-value'), { ...ctx, toast }); }
   try {
     document.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.isComposing || !e.target?.matches?.('input.sr-value')) return;

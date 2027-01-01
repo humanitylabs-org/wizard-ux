@@ -166,7 +166,7 @@
     const card = btn?.closest?.('[data-action-card]'), key = card?.dataset.actionCard, act = btn?.dataset?.act;
     if (!card || !KEY.test(String(key)) || !act || btn.disabled) return false;
     const mine = own(KEY.exec(key)), id = KEY.exec(key)[2];
-    if (mine) { if (mine === window.WosSecretRequest) mine.tap(act, id, { ...ctx, toast }, card); else mine.tap(act, id, toast); return true; }
+    if (mine) { mine.tap(act, id, toast, ctx, card); return true; }
     const c = cardOf(key);
     if (act === 'open') openIn(key, toast);
     else if (act === 'approve' || act === 'reject') void decide(key, act, toast);

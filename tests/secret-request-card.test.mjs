@@ -106,6 +106,15 @@ test('a lost answer is not called unsent: the card finds out and tells the agent
   }
 });
 
+test('a retry after a lost answer still tells the agent when the first value had arrived', async () => {
+  for (const retry of [{ status: 409, answer: { error: 'submitted' } }, { status: 503, answer: { error: 'secret_drop_unavailable' } }]) {
+    const s = shell(); await s.card(); s.state.reply = { down: true }; assert.match(await s.submit(SECRET), /may have arrived/);
+    s.state.reply = retry; if (retry.status === 503) assert.match(await s.submit(SECRET), /may have arrived/, 'still not called unsent');
+    s.state.answer = pending({ status: 'submitted', submitted_at: 5 }); await s.submit(SECRET); await wait();
+    assert.match(s.html(), /✓ Submitted/); assert.deepEqual(s.sent, ['I submitted DUMMY_API_KEY.']);
+  }
+});
+
 test('expired or used elsewhere while typing: the card reads what happened', async () => {
   const s = shell(); await s.card();
   s.state.reply = { status: 409, answer: { error: 'expired' } }; s.state.answer = pending({ status: 'expired' });
