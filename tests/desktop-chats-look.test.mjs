@@ -60,3 +60,27 @@ test('issue 3040: the phone, or the Classic desktop: nothing changes', () => {
     assert.notEqual(w('inbox', 'background-color'), 'var(--dcl-on)');
   }
 });
+
+// humanitylabs-org/wizard-ux#3385 (Robert's approved mockup): one barely-there glow, the same for a tag's row, an untagged
+// row and a project card, on the phone and both desktops; drawn for dark skins only, and never on the disc.
+test('issue 3385: every outlined chat and project icon has the same one-pass glow', () => {
+  const projects = css('tweaks/wizard/projects/tweak.css');
+  const AV = (id, kind) => `<span class="ch-ib-av ${kind}" id="${id}-av"><svg class="ch-ti-ic ch-wos-ic" id="${id}" viewBox="0 0 24 24"></svg></span>`;
+  for (const [shell, layout] of [['phone', ''], ['desktop', 'ai-apps'], ['desktop', 'classic']]) {
+    const doc = createDocument(), where = `${shell} ${layout}`;
+    for (const [k, v] of Object.entries({ shell, layout, tweaks: 'wizard/projects' })) doc.documentElement.setAttribute('data-' + k, v);
+    doc.body.innerHTML = `<div class="aad-chan"><div class="ch-list">
+      <div class="ch-ib-wrap ch-ib-slim ch-ti ch-ti-1"><button class="ch-row ch-ib-row">${AV('tag', 'ch-ib-ti')}</button></div>
+      <div class="ch-ib-wrap ch-ib-slim ch-ti ch-ti-wos"><button class="ch-row ch-ib-row">${AV('wos', 'ch-ib-ti')}</button></div>
+      <div class="ch-ib-wrap ch-ib-slim"><button class="ch-row ch-ib-row">${AV('plain', 'ch-ib-subj')}</button></div>
+      <div class="ch-ib-wrap ch-ib-slim ch-pjw ch-ti ch-ti-1"><button class="ch-row ch-ib-row ch-pjc">${AV('pinned', 'ch-ib-ti')}</button></div>
+      <div class="ch-pjcs"><button class="ch-pjc"><span class="ch-pj-ic ch-ti ch-ti-1">${AV('card', 'ch-ib-ti')}</span></button></div></div></div>
+      <div class="ch-pj-hello"><span class="ch-pj-ic ch-ti ch-ti-1">${AV('hello', 'ch-ib-ti')}</span></div>`;
+    const filter = id => cascade(doc.getElementById(id), [...SHEETS, projects]).filter?.value ?? '';
+    for (const id of ['tag', 'wos', 'plain', 'pinned', 'card']) {
+      assert.equal(filter(id), 'drop-shadow(0 0 1.25px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint, var(--ch-ti)) 13%, transparent)))', `${where}: ${id}`);
+      assert.equal(filter(id + '-av'), '', `${where}: ${id} no glow on the disc`);
+    }
+    assert.equal(filter('hello'), '', `${where}: other project icons are left alone`);
+  }
+});
