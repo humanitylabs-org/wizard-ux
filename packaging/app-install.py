@@ -26,7 +26,9 @@ BACKGROUND = '#110d1b'
 # Forward the request's real identity, never mint owner/loopback proof.
 AUTH_HEADERS = ('Host', 'Authorization', 'Cookie', 'Tailscale-User-Login', 'Tailscale-User-Name',
                 'Tailscale-User-Profile-Pic', 'X-Forwarded-For', 'X-Forwarded-Host',
-                'X-Forwarded-Proto', 'Cf-Access-Jwt-Assertion')
+                # The gateway's proof that this is the owner: the Agent Service refuses a caller without a key
+                # (wizard-agent-service#1083).
+                'X-Forwarded-Proto', 'Cf-Access-Jwt-Assertion', 'X-Wizard-Owner-Proof')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
