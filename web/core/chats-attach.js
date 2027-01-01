@@ -32,7 +32,7 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
   const OLD_ROUTE_MAX = 64 * 1024 * 1024;
   const PEND = window.WizUploads?.pending || null;
   // A placeholder for a file still uploading (sent before it finished) shows its local thumbnail until it lands.
-  const pendRef = f => { const r = PEND ? PEND.ref(f) : (f && f.id && !f.uploading ? fileRef(f) : null); if (r && PEND?.isPending(r.id) && f.preview) PREVIEW[r.id] = f.preview; if (f?.handedOff) leaveTrays(f); return r; };
+  const pendRef = f => { const r = PEND ? PEND.ref(f) : (f && f.id && !f.uploading ? fileRef(f) : null); if (r && PEND?.isPending(r.id) && f.preview) PREVIEW[r.id] = f.preview; if (r) leaveTrays(f); return r; };
   const holding = row => Object.keys(CH).filter(id => (CH[id].files || []).includes(row));
   // Sent, failed or taken off: no window shows the row any more, so no other window on the same chat sends it again.
   function leaveTrays(row) { for (const id of holding(row)) { CH[id].files = CH[id].files.filter(f => f !== row); refreshCompose(id); } }

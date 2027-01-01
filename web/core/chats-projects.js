@@ -105,7 +105,7 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
       if (m.sent || showing(sid)) continue; // (open in a window: when he leaves it)
       const d = KIT.drafts.get('direct:' + sid), to = m.a ? 'agentnew:' + m.a : `new:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       if (!left(sid) || (m.a && KIT.drafts.all()[to])) continue;
-      KIT.drafts.set(to, d.text, d.files); KIT.drafts.clear('direct:' + sid); keep(sid, null);
+      KIT.drafts.set(to, d.text, d.files); KIT.drafts.clear('direct:' + sid); globalThis.WizCore?.draftUploads?.moved('direct:' + sid, to); keep(sid, null);
     }
   }
 

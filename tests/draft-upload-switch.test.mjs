@@ -65,8 +65,8 @@ test('an unsent chat thrown away never comes back with its photo; a sent one nev
 test('two windows on one thread: the upload never puts one window\'s old words over the other\'s, and is sent once', async () => {
   const f = shell({ a: { thread: 't1' }, b: { thread: 't1' } }); f.type('a', 'Reply'); let run = f.add('a'); f.uploads[0].ok('photo'); await run;
   assert.deepEqual(f.saved('direct:t1'), ['Reply', 'photo']); assert.deepEqual([f.tray('a'), f.tray('b')], ['photo', 'photo']);
-  f.CH.a.files = []; f.CH.b.files = []; f.ctx.KIT.drafts.clear('direct:t1');
-  f.ctx.PEND = { ref: r => { r.handedOff = true; return { id: 'pending:1' }; }, isPending: () => true, track: () => null }; vm.runInContext(pend + ';this.pendRef=pendRef', f.ctx);
+  f.ctx.PEND = { ref: r => { if (r.id) return { id: r.id }; r.handedOff = true; return { id: 'pending:1' }; }, isPending: id => /^pending/.test(id), track: () => null }; vm.runInContext(pend + ';this.pendRef=pendRef', f.ctx);
+  assert.equal(f.ctx.pendRef(f.CH.a.files[0]).id, 'photo'); assert.deepEqual([f.tray('a'), f.tray('b')], ['', ''], 'an uploaded one, sent from one window, is gone from both'); f.ctx.KIT.drafts.clear('direct:t1');
   run = f.add('a'); assert.equal(f.ctx.pendRef(f.CH.a.files[0]).id, 'pending:1'); assert.deepEqual([f.tray('a'), f.tray('b')], ['', ''], 'sent from one window: gone from both');
   f.uploads[1].ok('photo-2'); await run; assert.deepEqual([f.tray('a'), f.tray('b')], ['', '']); assert.deepEqual(f.saved('direct:t1'), ['', '']);
 });
