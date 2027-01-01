@@ -389,6 +389,30 @@ test('#3317 sent from there: listed as Running until the box lists it, one row a
   assert.deepEqual(JSON.parse(t.kept['wos.projects.new.v1']), {}, 'nothing to remember'); delete MEMBERS.n1;
 });
 
+test('#3382 the desktop\'s Project line is text that says whether its menu is open; the phone keeps its pill; every agent\'s window, main, host-profile, container and restricted', () => {
+  for (const agent of ['', ...['ops', 'boxed', 'locked'].map(id => SPACES[id].agent)]) {
+    const line = shell => { const t = projects({ shell, agent }); t.W.w.thread = '__new__'; return [t, t.P.newPick(t.W.w)]; }, [t, shut] = line('desktop');
+    assert.match(shut, /aria-expanded="false" aria-label="Project: None\. Change"><span>Project:<\/span><b>None<\/b>/, agent);
+    t.chatVars.spacePicker = { pick: 'w' }; assert.match(t.P.newPick(t.W.w), /aria-expanded="true"/, 'painted again while open'); t.chatVars.spacePicker = { pick: 'w2' }; assert.match(t.P.newPick(t.W.w), /aria-expanded="false"/, 'another window\'s menu');
+    const phone = line('phone')[1]; assert.match(phone, /<span>Project<\/span>/); assert.doesNotMatch(phone, /aria-expanded/);
+  }
+});
+
+test('#3382 the menu stands over its line inside the pane, follows it, turns into its choices alone when there is little room, and goes with it', () => {
+  const src = read('web/core/chats-projects.js'), a = src.indexOf('  function standOver('), b = src.indexOf('\n  }\n', a) + 4; let shut = 0, heard = null;
+  const rect = r => ({ getBoundingClientRect: () => ({ ...r, width: r.right - r.left }) }), low = new Set();
+  const g = { line: { left: 556, top: 738, right: 677 }, pane: { left: 440, top: 92, right: 1440 } }, row = { left: 556, top: 738, right: 1324 };
+  const pane = { getBoundingClientRect: () => rect(g.pane).getBoundingClientRect(), querySelector: s => (s === '[data-pjpick]' && g.line ? { ...rect(g.line), parentElement: rect(row) } : null) };
+  const chatVars = {}, p = {}, card = { style: {} }, wrap = { firstElementChild: card, classList: { toggle: (c, on) => { if (on) low.add(c); else low.delete(c); } } }; chatVars.spacePicker = p;
+  const ctx = vm.createContext({ chatVars, elOf: () => pane, closeSpacePicker: () => { shut++; }, innerHeight: 900, addEventListener: (k, f) => { heard = f; }, removeEventListener: (k, f) => { if (heard === f) heard = null; } }); ctx.window = ctx;
+  vm.runInContext(src.slice(a, b) + ';this.f = standOver;', ctx); ctx.f({ id: 'w' }, p, wrap);
+  assert.deepEqual({ ...card.style }, { left: '556px', bottom: '168px', maxWidth: '768px', maxHeight: '632px' }); assert.equal(low.size, 0);
+  ctx.innerHeight = 340; g.line = { left: 556, top: 178, right: 677 }; heard();
+  assert.deepEqual([card.style.bottom, card.style.maxHeight, low.has('ch-pjs-low')], ['168px', '72px', true], 'a short window');
+  g.line.top = 110; heard(); assert.deepEqual([card.style.bottom, card.style.maxHeight], ['188px', '52px'], 'never over the pane\'s top');
+  g.line = null; heard(); assert.equal(shut, 1, 'the line is gone'); p.off(); assert.equal(heard, null, 'nothing left listening');
+});
+
 test('#3317 picking a project over a new chat moves its words, files and model there; None moves them back; another project moves them on', async () => {
   const t = projects({ chans: [CHAN('trip', { coordinator: 'coord' }), { ...CHAN('trip'), id: 'home', name: 'Home' }] }), f = [{ id: 'f1', name: 'a.png' }]; t.openIt('w', '__new__'); t.type('Plan it', f); t.CH.w.newModel = { model: 'm', provider: 'p' };
   assert.match(t.P.newPick(t.W.w), /<b>None<\/b>/); await choose(t, 'trip');
