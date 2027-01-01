@@ -13,17 +13,18 @@ const paint = fs.readFileSync(new URL('../web/core/chats-threadpaint.js', import
 const work = fs.readFileSync(new URL('../web/core/chat-work.js', import.meta.url), 'utf8');
 const cut = (from, to, src = paint) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > -1 && b > a, `${from} … ${to}`); return src.slice(a, b); };
 const fn = cut('  const PEND_ON =', '  function renderThread(');
-const flag = cut('      const pendWork =', '\n');
+const flag = cut('      const going =', '\n');
 const endSending = "'Sending'}</summary></details>` : '')";
 const tail = cut('        + approvalHtml(c, s)', endSending) + endSending;
 
-function thread({ pend, s = null, working = false, held = false, isNew = false, shown = [], withWork = true }) {
+function thread({ pend, s = null, working = false, held = false, isNew = false, shown = [], withWork = true, updating = false }) {
   const ctx = vm.createContext({ window: {}, Date, Math, Number, approvalHtml: () => '', STI: { held: '' },
     pendingHtml: p => `<div class="msg u pending ${p.state}"><div class="bub">${p.text}</div></div>` });
   if (withWork) { vm.runInContext(work, ctx); const WK = ctx.window.WosWork;
     ctx.PW = { workHtml: (c, tn, live, helperStatus) => WK.html(tn, { live, helperStatus, md: String, esc: String, clip: t => t, key: 'k', now: tn.u.at + 1200 }) }; }
   // tapWait: no reply-button taps waiting here (their pending line, issue 2149).
   Object.assign(ctx, { c: { media: [] }, pend, s, working, held, isNew, shown, tapWait: '' }); if (!withWork) ctx.PW = undefined; // late-bound, not bound yet
+  if (updating) ctx.WosOutbox = { updateHold: p => ['queued', 'waiting'].includes(p.state) ? 'Waiting while WizardOS updates' : '' };
   vm.runInContext(fn, ctx);
   return vm.runInContext(`${flag}; '' ${tail}`, ctx);
 }
@@ -88,4 +89,11 @@ test('a long orb recording: no clock while it is on its way, then the clock coun
   }
   // A typed message on its way still counts from the tap (issue 2150), voice note or not beside it.
   assert.deepEqual(at([{ ...sending, createdAt: sentAt - 2e3 }, { ...rec, state: 'sending' }], sentAt), ['Working… 2s']);
+});
+
+test('held while WizardOS updates (wizard-ux issue 3393): no Working or Sending row; the bubble says what it waits for', () => {
+  const held = { ...sending, state: 'queued' };
+  for (const at of [{ isNew: true }, {}, { s: { status: 'submitting' }, working: true }, { s: { status: 'completed' }, shown: [{}] }])
+    assert.deepEqual(row(thread({ pend: [held], updating: true, ...at })), []);
+  assert.equal(row(thread({ pend: [held], isNew: true })).length, 1, 'no update: as before');
 });

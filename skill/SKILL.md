@@ -181,22 +181,23 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Answers to your questions in Inbox**: Once, with the verdict.
 - **Ask AI checks notes**: Notes, chats.
 - **Box status**: Read-only box_* tools.
-- **Chat beside Inbox and Sent**: One chat with your agent.
+- **Chat beside Inbox and Sent**: One agent chat.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
-- **Ignored offers stop asking**: Ignored offers lapse.
+- **Done chats in one line**: Tap to open.
+- **Ignored offers stop asking**: They lapse.
 - **Installed app files lock**: Can the agent edit app files. Where: Settings › Privacy.
-- **Keep chats on this device**: Saves chats for offline. Where: Settings › Chats & app screens › Keep chats on this device.
+- **Keep chats on this device**: For offline. Where: Settings › Chats & app screens › Keep chats on this device.
 - **Keep the disk from filling up**: Clears caches, warns.
 - **Links open in apps**: X posts in Social.
-- **Looks**: Whole-window Looks.
+- **Looks**: Whole windows.
 - **Phone steps in Devices**: Tailscale, app, pair.
-- **Projects**: Projects come first.
+- **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
 - **Scheduled app checks**: Reads one thing from one app on a timer, no agent run. Only the owner can approve one. Where: Settings › Schedules › App checks.
 - **Secure credential cards**: Keys by card.
-- **Send chat files in fewer taps**: Share on file cards; Messages + takes chat files.
+- **Send chat files in fewer taps**: Share on file cards; Messages + too.
 - **Set up an external drive**: Photos to USB.
-- **USB phone**: usb_phone_* tools for the main agent.
+- **USB phone**: usb_phone_* tools.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 

@@ -375,7 +375,7 @@
       "where": "Settings › Try new features › Box status"
     },
     "wizard/usb-phone": {
-      "help": "usb_phone_* tools for the main agent.",
+      "help": "usb_phone_* tools.",
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
@@ -419,7 +419,7 @@
       "where": "Settings › Try new features › Ask AI checks notes"
     },
     "wizard/keep-chats-offline": {
-      "help": "Saves chats for offline.",
+      "help": "For offline.",
       "where": "Settings › Chats & app screens › Keep chats on this device"
     },
     "wizard/smart-inbox": {
@@ -427,19 +427,23 @@
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
     "wizard/projects": {
-      "help": "Projects come first.",
+      "help": "They come first.",
       "where": "Settings › Try new features › Projects"
     },
     "wizard/quick-file-share": {
-      "help": "Share on file cards; Messages + takes chat files.",
+      "help": "Share on file cards; Messages + too.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
+    },
+    "wizard/done-collapsed": {
+      "help": "Tap to open.",
+      "where": "Settings › Try new features › Done chats in one line"
     },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
     "wizard/chat-tab": {
-      "help": "One chat with your agent.",
+      "help": "One agent chat.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
@@ -447,7 +451,7 @@
       "where": "Settings › Try new features › Answers to your questions in Inbox"
     },
     "wizard/offers-lapse": {
-      "help": "Ignored offers lapse.",
+      "help": "They lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
     },
     "wizard/chat-secret-requests": {
@@ -491,7 +495,7 @@
       "where": "Settings › Try new features › Links open in apps"
     },
     "wizard/looks": {
-      "help": "Whole-window Looks.",
+      "help": "Whole windows.",
       "where": "Settings › Try new features › Looks"
     },
     "wizard/compact-settings": {

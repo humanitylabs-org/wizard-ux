@@ -144,8 +144,8 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     // decide which rows are eligible first.
     const split = n ? { pinned: [], rest: hit } : PIN.partition(hit, s => !s.archived && !(snoozeLast() && deferredOf(s))), pinnedRows = split.pinned;
     const groups = LIVE.workGroups(split.rest);
-    // Sends a graceful restart holds get their own Saved heading, never counted as Working (wizard-ux issue 1362).
-    const heldRow = s => !!globalThis.WizReach?.restartHeld?.(s);
+    // Sends a graceful restart or a WizardOS update (issue 3393) holds get their own Saved heading, never counted as Working (wizard-ux issue 1362).
+    const heldRow = s => !!globalThis.WizReach?.restartHeld?.(s) || !!globalThis.WizChatsListModel?.updateHeld?.(s);
     if (groups.working?.some(heldRow)) { groups.saved = groups.working.filter(heldRow); groups.working = groups.working.filter(s => !heldRow(s)); }
     // Search hits list newest first by the row's card clock (chat-search.js rank, wizard-ux issue 2446); Archive/pins are neutral.
     const ranked = n ? BS.rank(hit, n, LIVE.cardAt, snips) : [];
@@ -193,8 +193,8 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     // Wizard takes them. Local recovery is independent of list/search/server availability.
     const outNew = OUTBOX ? OUTBOX.unsent().filter(it => OUTBOX.isMessage(it) && (it.agent || '') === AGID && (it.kind === 'new' || it.kind === 'reply') && (typeof appL === 'undefined' || !appL || window.WosAppChats.appOf(it.sessionId) === appL)) : [];
     // A message still leaving the phone already shows as its thread's "Sending…" row in Working; the pill is only
-    // for trouble (offline / not sent) or a thread that isn't in the list.
-    const pill = sendPill(outNew.filter(it => ['failed', 'waiting', 'unconfirmed'].includes(it.state) || (it.state === 'held' && it.lateHeld) || OUTBOX?.quarantined(it.id) || !LIVE.session(it.sessionId)), w);
+    // for trouble (offline / not sent), a thread that isn't in the list, or a send held while WizardOS updates (issue 3393).
+    const pill = sendPill(outNew.filter(it => ['failed', 'waiting', 'unconfirmed'].includes(it.state) || (it.state === 'held' && it.lateHeld) || OUTBOX?.quarantined(it.id) || OUTBOX?.updateHold?.(it) || !LIVE.session(it.sessionId)), w);
     // Everything else still on the phone (orb commands and dictation, held takes, side-button takes): one row at the
     // top, the only Chats-side sign of something that could be lost. It replaces the old notifications panel's Unsent.
     const others = !AGID && !appL && H.openUnsent && window.WosSettings?.unsentAll ? window.WosSettings.unsentAll({ outbox: OUTBOX }).filter(it => !(it.origin === 'app' && (it.kind === 'new' || it.kind === 'reply'))) : [];

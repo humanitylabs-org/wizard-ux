@@ -25,8 +25,8 @@ test('a held send: the message box shows neither Stop nor Steer, a running chat 
   const stop = chats.match(/const canStop = [^\n]+/)[0];
   assert.match(stop, /working && !held && /, 'Stop only for a chat that really runs');
   assert.match(chats, /: working && !held \? `Steer \$\{esc\(agentName\(TAG\)\)\}…` : `Message \$\{esc\(agentName\(TAG\)\)\}`/);
-  // held is the one rule (WizReach.restartHeld), computed before both lines.
-  const at = chats.indexOf('held = working && !!globalThis.WizReach?.restartHeld?.(s)');
+  // held is the one rule (WizReach.restartHeld, or a WizardOS update, issue 3393), computed before both lines.
+  const at = chats.indexOf('held = working && (!!globalThis.WizReach?.restartHeld?.(s) || !!globalThis.WizChatsListModel?.updateHeld?.(s))');
   assert.ok(at > 0 && at < chats.indexOf('const canStop = '));
 });
 

@@ -102,7 +102,7 @@ test('real chat row keeps the amber ask (tracker off) with no helper badge, for 
   const c = harness([]);
   Object.assign(c, { LIVE: { isNew: () => true, cardAt: () => at }, esc: s => String(s), clip: s => s, workLabel: () => 'Working', ago: () => 'now',
     topicOn: () => false, privRow: () => false, PIN: { has: () => false, on: () => false }, BOOM: () => null,
-    STI: { needs: '!', working: '~' }, STI_TIP: {}, STI_LAB: { needs: 'Needs you' },
+    STI: { needs: '!', working: '~' }, stiTip: () => '', STI_LAB: { needs: 'Needs you' },
     ATT: { needs_you: { cls: 'needs', label: 'Needs you' } }, stiKind: s => s.status === 'running' ? 'working' : 'needs' });
   vm.runInContext(block(chats, '  function chatRow(', '  /* Agent inbox:') + '\nthis.renderRow = chatRow;', c);
   for (const status of ['completed', 'running']) {

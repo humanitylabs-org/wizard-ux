@@ -100,6 +100,9 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // for the connection says "Waiting to send" with a clock, and can be edited or deleted before it goes.
     const offline = OUTBOX?.offlineReplies?.() ? offlineState(p, s) : '';
     if (offline) return offline;
+    // Held while WizardOS updates (issue 3393): it goes by itself afterwards, so no Retry.
+    const updateHold = OUTBOX?.updateHold?.(p);
+    if (updateHold) return `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(updateHold)}</span>`;
     // The phone has no network (issue 3140): a message on its way waits calmly, with no retry or Troubleshooter; it
     // sends by itself the moment the device is back online (outbox.js holds it meanwhile).
     if (['waiting', 'queued'].includes(p.state) && !OUTBOX?.voiceWait?.(p) && window.WizReach?.offline?.()) return `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(window.WizReach.savedOffline)}</span>`;
@@ -138,7 +141,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const recover = H.recoverUnsent && (p.audio || p.audioFile || p.body) ? `<button type="button" class="pbtn ghost" data-obrecover="${id}">Recover</button>` : '';
     if (p.state === 'failed') return p.offlineQueued ? `<span class="pst fail">Couldn’t send · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${id}">Retry</button>` : ''}${edit}${recover}${del || `<button type="button" class="pbtn ghost" data-obdismissfailed="${id}">Dismiss</button>`}` : '';
     if (!OUTBOX.offlineWaiting(p)) return '';
-    const label = `<span class="pst wait ob-waiting">${CLOCK_SVG}Waiting to send</span>`;
+    const label = `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(OUTBOX.updateHold?.(p) || 'Waiting to send')}</span>`;
     return p.state === 'waiting' ? label + edit + del : label;
   }
   function pendingHtml(p, c, s) {

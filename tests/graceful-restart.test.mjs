@@ -385,7 +385,7 @@ test('the row icon, header and list label use the one rule: a new chat and a hel
   assert.match(chats, /if \(globalThis\.WizReach\?\.restartHeld\?\.\(s\)\) return 'Saved · sends after Wizard restarts';/);
 });
 test('the open thread draws no Working timer for a held send: its last turn is not live, one quiet saved line', () => {
-  assert.match(chats, /const state = threadState\(s, TAG\), working = state\.working, held = working && !!globalThis\.WizReach\?\.restartHeld\?\.\(s\);/);
+  assert.match(chats, /const state = threadState\(s, TAG\), working = state\.working, held = working && \(!!globalThis\.WizReach\?\.restartHeld\?\.\(s\) \|\| !!globalThis\.WizChatsListModel\?\.updateHeld\?\.\(s\)\);/);
   assert.match(chats, /c\.restartHeld = held;/);
   // The real turnHtml: the last turn of a working thread is live (Working line) unless the restart holds its send.
   const i = chats.indexOf('\n  function turnHtml('), j = chats.indexOf('\n  }\n', i);
@@ -395,7 +395,7 @@ test('the open thread draws no Working timer for a held send: its last turn is n
   const tn = { u: { text: 'Add sandwiches', at: 1 }, a: null, media: [], notes: [], steers: [] };
   assert.match(ctx.turnHtml({ texts: [], media: [] }, tn, true, true), /Working · 3s/);
   assert.doesNotMatch(ctx.turnHtml({ texts: [], media: [], restartHeld: true }, tn, true, true), /Working/);
-  assert.match(chats, /\(held \? `<div class="ch-held-line" role="status" data-restart-held>\$\{STI\.held\}<span>Saved · sends after Wizard restarts<\/span><\/div>` : ''\)/);
+  assert.match(chats, /\(held && !s\.pendUpdate \? `<div class="ch-held-line" role="status" data-restart-held>\$\{STI\.held\}<span>Saved · sends after Wizard restarts<\/span><\/div>` : ''\)/);
   assert.match(read('core/graceful-restart.css'), /^html:root \.ch-held-line \{/m);
 });
 test('Chats list: held sends sit under their own Saved heading, never counted under Working', async () => {
