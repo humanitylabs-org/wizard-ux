@@ -23,6 +23,7 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
     // between) is caught too, including at Home.
     ensureGuard(true);
   });
+  window.WizEdgeBack?.install({ back: onBack }); // the iPhone's edge swipe (wizard-ux issue 3404)
   // Every touch is a user activation: refresh the watchers and the guard then.
   // (Touch only grants activation on pointerup/click, so listen to all three.)
   for (const ev of ['pointerdown', 'pointerup', 'click']) addEventListener(ev, () => { { armBack(); rearmFrames(); } }, true);

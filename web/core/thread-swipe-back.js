@@ -1,5 +1,5 @@
 /* Thread swipe-back (Miguel's gesture, every skin since James, 23 Oct 2026): inside an open chat thread, swipe right
- * from anywhere (not the OS edge strip) to go back one step. The thread follows the finger a little and fades;
+ * from anywhere (not the OS edge strip; on an iPhone also from there, edge-back.js) to go back one step. The thread follows the finger a little and fades;
  * an intentional swipe (swipe-intent.js: long drag or deliberate level flick) runs the shell's own Back step (linked thread -> parent, thread -> list).
  * It never leaves or exits the app. Code blocks, tables, the composer, sliders, inputs and selected text keep their
  * own horizontal gestures. Runs as a WosSkinHost built-in, so it gets the skin hook API's guards and cleanup.
@@ -137,17 +137,21 @@ import { engages, commits, COMMIT_PX } from './swipe-intent.js';
         if ((view !== 'thread' && view !== 'list') || e.touches.length !== 1) return;
         if (how.listOnly && view !== 'list') return; // a separate list pane: only its own pages and feed, never the thread's Back
         const t0 = e.touches[0];
-        if (t0.clientX < api.env.edgeInset || skip(e.target) || String(window.getSelection ? window.getSelection() : '')) return;
+        const edge = !!window.WizEdgeBack?.on, atEdge = t0.clientX < (edge ? window.WizEdgeBack.EDGE : api.env.edgeInset);
+        if ((atEdge && !edge) || skip(e.target) || String(window.getSelection ? window.getSelection() : '')) return;
         if (view === 'thread') {
           const th = thread(); if (!th) return;
           sw = { mode: 'thread', dir: 1, x: t0.clientX, y: t0.clientY, t: performance.now(), th, on: false, dx: 0 };
+          if (atEdge) window.WizEdgeBack.follow();
           return;
         }
         const st = listState(e.target); if (!st || !st.th) return;
+        if (atEdge && st.mode !== 'feed') return; // from the edge it is always Back, never the page or list beside this one
         st.win = e.target.closest('[data-chats]') || root;
         if (st.list.querySelector('.ch-row-wrap.swiped') || e.target.closest('.ch-swipe-acts')) return; // an open row tray is the row's
         if (root.ownerDocument?.querySelector('.ch-sheet')) return; // a row or channel sheet is open: it closes first
-        sw = { ...st, x: t0.clientX, y: t0.clientY, t: performance.now(), on: false, dx: 0, target: e.target, sc: scroller(e.target, root) };
+        sw = { ...st, x: t0.clientX, y: t0.clientY, t: performance.now(), on: false, dx: 0, target: e.target, sc: atEdge ? null : scroller(e.target, root) };
+        if (atEdge) window.WizEdgeBack.follow();
       }, { passive: true });
       api.listen(root, 'touchmove', e => {
         if (!sw) return;

@@ -1327,11 +1327,13 @@
       if (!armed && navigator.userActivation?.isActive) { history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true; }
       if (!watcher && 'CloseWatcher' in window) { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; consume(); setTimeout(arm, 0); }; }
     }
+    window.WizEdgeBack?.install({ back: consume });
     rootArm = arm; document.addEventListener('pointerdown', arm, true);
     addEventListener('popstate', e => {
       if (e.state?.__wizardApp?.version === VERSION) return;
       armed = false;
-      consume(); history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true;
+      if (!window.WizEdgeBack?.lately()) consume(); // not a second step for the edge swipe edge-back.js already took
+      history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true;
     });
   }
   // Only a trusted installed catalog capability admits app voice input.

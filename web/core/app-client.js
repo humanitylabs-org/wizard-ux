@@ -1462,6 +1462,13 @@
     composerModule().then(m => { if (!dead && m) off = m.bind(root, opts); });
     return () => { dead = true; if (off) { off(); off = null; } };
   }
+  // The iPhone's left-edge back swipe inside Wizard (core/edge-back.js, wizard-ux issue 3404): a finger on this page is
+  // this document's, so the page takes it: its own Back step, and at its first view the shell's next one.
+  if (framed && /iPhone|iPad|iPod|Macintosh/.test(window.navigator?.userAgent || '')) {
+    const s = document.createElement('script'); s.src = '/wizard-os-home/core/edge-back.js';
+    s.onload = () => window.WizEdgeBack?.install({ back: () => { let did = false; try { did = back(); } catch (e) { console.warn('WizardApp back', e); } if (!did) window.WizardApp.nav.back(); } });
+    (document.head || document.documentElement).appendChild(s);
+  }
   // Esc in an app opened on its own (not inside Wizard, which routes Esc to Back itself): close the topmost
   // overlay from anywhere; leave a nested view only when the key is not typed into a field.
   if (!framed) addEventListener('keydown', e => {
