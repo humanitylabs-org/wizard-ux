@@ -75,7 +75,7 @@ test('the viewer falls back to a browser download and saves on Share where files
       V: { el: null }, directShareDepth: 0, macShell: () => false, native: () => null, privateMedia: () => false, window: {},
       fileName: it => it.name, saveFile: async () => { ctx.reads++; throw new Error('read failed'); }, reads: 0,
       asFile: async it => { ctx.reads++; if (read === 'fails') throw new Error('read failed'); return { name: it.name, type: 'image/jpeg' }; },
-      shareFileOpen: async () => 'unsupported', saveBlob: f => { ctx.calls.push(['saveBlob', f.name]); return 'saved'; } };
+      shareFileOpen: async () => 'unsupported', saveBlob: f => { ctx.calls.push(['saveBlob', f.name]); return 'requested'; } };
     runRecording(viewer + '\nglobalThis.api = { save, share };', ctx);
     const said = () => ctx.calls.filter(c => c[0] === 'K.notify').map(c => c[2]);
     const downloads = () => ctx.calls.filter(c => c[0] === 'download').map(c => c.slice(1));
@@ -85,15 +85,15 @@ test('the viewer falls back to a browser download and saves on Share where files
   // Save: the read fails, the browser's own download takes the address
   const s1 = world(); await s1.api.save(it);
   assert.deepEqual(s1.downloads(), [['https://box.test/wizard-os-home/api/media/7', 'beach.jpg']]);
-  assert.deepEqual(s1.said(), ['Saving to Downloads']);
+  assert.deepEqual(s1.said(), ['Download requested · check Downloads']);
   // Share where files cannot be shared, read failed: straight to the browser download, no second read
   const s2 = world(); await s2.api.share(it);
   assert.equal(s2.ctx.reads, 1, 'the bytes are read once');
   assert.deepEqual(s2.downloads(), [['https://box.test/wizard-os-home/api/media/7', 'beach.jpg']]);
-  assert.deepEqual(s2.said(), ['Sharing isn’t available here · saved to Downloads instead']);
+  assert.deepEqual(s2.said(), ['Sharing isn’t available here · download requested instead']);
   // Share where files cannot be shared, read worked: those bytes are saved
   const s3 = world({ read: 'works' }); await s3.api.share(it);
   assert.deepEqual(s3.ctx.calls.filter(c => c[0] === 'saveBlob'), [['saveBlob', 'beach.jpg']]);
   assert.deepEqual(s3.downloads(), []);
-  assert.deepEqual(s3.said(), ['Sharing isn’t available here · saved to Downloads instead']);
+  assert.deepEqual(s3.said(), ['Sharing isn’t available here · download requested instead']);
 });

@@ -65,7 +65,7 @@ test('a private Wizard file link is never shared as text (issue 1621)', async ()
 });
 test('media viewer never falls back to sharing a private file link', async () => {
   // The viewer's Share on a Wizard file whose bytes cannot be read (offline, expired) in a browser without file
-  // sharing: the file is saved to Downloads instead; the link itself never reaches the Wizard sheet or the native one.
+  // sharing: the browser is asked to download the file instead; the link itself never reaches the Wizard sheet or the native one.
   const doc = createDocument({ url: 'https://wizard.test/wizard-os-home/' }), sheet = [], downloads = [], notes = [];
   const window = { WosShareSheet: { show: p => { sheet.push(p); return 'shared'; }, prime() {}, handoffs: () => 0 } };
   const realCreate = doc.createElement.bind(doc);
@@ -80,7 +80,7 @@ test('media viewer never falls back to sharing a private file link', async () =>
     for (let i = 0; i < 30; i++) await new Promise(r => setImmediate(r));
     assert.deepEqual(sheet, [], 'the link never reaches the Wizard sheet');
     assert.equal(downloads.at(-1)[0], new URL(url, 'https://wizard.test/').href, 'the file goes to Downloads instead');
-    assert.match(notes.at(-1), /saved to Downloads instead/);
+    assert.match(notes.at(-1), /download requested instead/);
     kit.viewer.close();
   }
 });

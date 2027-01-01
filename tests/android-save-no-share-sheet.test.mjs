@@ -75,9 +75,9 @@ test('a picture too big for the Save port fails before its bytes are read', asyn
   assert.deepEqual(port.posts, [], 'nothing crosses to the app');
 });
 
-test('desktop browser Save is unchanged: the bytes are read and saved under their name', async () => {
+test('desktop browser Save of a picture: the bytes are read and downloaded under their name, never claimed as saved (issue 3387)', async () => {
   const w = kitWorld();
-  assert.equal(await w.KIT.saveFile({ ...photo, download: 'https://box.test/messenger/api/unified/media/%24p1' }), 'saved');
+  assert.equal(await w.KIT.saveFile({ ...photo, download: 'https://box.test/messenger/api/unified/media/%24p1' }), 'requested');
   assert.deepEqual(w.fetches, ['blob:https://box.test/view-copy']);
   assert.deepEqual(w.clicks, [{ href: 'blob:https://box.test/made', download: 'IMG_2519.jpg' }]);
 });

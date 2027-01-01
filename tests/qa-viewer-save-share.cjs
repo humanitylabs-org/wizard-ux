@@ -81,7 +81,7 @@ const fails = [], ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'ok  
         ok(/Saving/.test(during) || after.toasts.length > 0, `the tap shows at once that it is working (button said ${JSON.stringify(during)})`);
       } else {
         ok(downloads.length === 1 && finished[0] === 'complete', `refused read: Save still saves the file through the browser's downloads (downloads ${JSON.stringify(downloads)} ${JSON.stringify(finished)}, toasts ${JSON.stringify(after.toasts)})`);
-        ok(after.toasts.some(t => /Saving to Downloads|Saved/.test(t)), `refused read: the owner is told it is saving (${JSON.stringify(after.toasts)})`);
+        ok(after.toasts.some(t => /Download requested/.test(t)), `refused read: the owner is told the download was requested (${JSON.stringify(after.toasts)})`);
       }
       await context.close();
     }
@@ -98,7 +98,7 @@ const fails = [], ok = (c, m) => { if (!c) fails.push(m); console.log((c ? 'ok  
     const st = await page.evaluate(async () => ({ toasts: window.__toasts.slice(), clip: await navigator.clipboard?.readText?.().catch(() => '') || '' }));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'share.png') });
     ok(downloads.length === 1 && downloads[0] === 'IMG-20261120-WA0003.png', `Share without file sharing saves the photo instead (downloads ${JSON.stringify(downloads)})`);
-    ok(st.toasts.some(t => /saved to Downloads instead/.test(t)), `Share says what happened (${JSON.stringify(st.toasts)}; button ${JSON.stringify(label)})`);
+    ok(st.toasts.some(t => /download requested instead/.test(t)), `Share says what happened (${JSON.stringify(st.toasts)}; button ${JSON.stringify(label)})`);
     ok(!st.toasts.some(t => /Link copied/.test(t)), 'Share never copies the private photo link instead');
     // An app's own picture handed over as bytes (a shell blob: address), and a refused read: Share saves them too,
     // reading the bytes once (no second wait for a read that already failed).

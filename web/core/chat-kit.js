@@ -1177,8 +1177,12 @@
     // A Mac app without files.save (0.8.2 and older, wizard-agent-service issue 586) drops a download that starts after
     // the fetch, so this Wizard's own file is downloaded from the tap itself, before any wait, where every Mac app keeps
     // it. That is also the path while app.info has not answered yet: only a known files.save fetches first.
-    const own = macShell() && !macSaveKnown && !/^(blob|data):/i.test(href) ? ownAddress(href) : '';
-    if (own) { download(own, item.name); return 'downloading'; }
+    // A browser gets every file but a picture the same way (wizard-ux issue 3387): a client may silently drop a download
+    // that starts after the click. A picture keeps the copy already on screen (wizard-os issue 747).
+    const picture = item.kind === 'image' || /^image\//i.test(item.mime || '');
+    const fromTap = macShell() ? !macSaveKnown : !n && !savePort && !picture;
+    const own = fromTap && !/^(blob|data):/i.test(href) ? ownAddress(href) : '';
+    if (own) { download(own, item.name); return 'requested'; }
     const mac = macSaver();
     const file = await asFile(item);
     if (savePort) {
@@ -1189,7 +1193,7 @@
       if (r === 'unsupported') return 'unsupported'; // this phone's Android (9) can't write into Downloads this way
       throw new Error('not saved');
     }
-    if (n && typeof n.saveFile === 'function') { n.saveFile(await b64(file), file.name, file.type); return 'saved'; }
+    if (n && typeof n.saveFile === 'function') { n.saveFile(await b64(file), file.name, file.type); return 'requested'; } // no receipt
     if (n && androidApp()) return 'update-app'; // an Android app without the Save port: never the share sheet (ux#2519)
     if (n) { const r = await shareFileOpen(item, { direct: true }); return r === 'opened' ? 'shared' : r; } // old app: the share sheet saves
     const saver = await mac;
@@ -1198,13 +1202,13 @@
       if (r?.status === 'saved') return 'saved-downloads';
       throw new Error(r?.error || 'not saved');
     }
-    saveBlob(file);
-    return macShell() ? 'downloading' : 'saved'; // an older Mac app may drop this download: no false 'Saved'
+    return saveBlob(file);
   }
-  // Bytes already in hand go to the browser's downloads under their own name.
+  // Bytes already in hand go to the browser's downloads under their own name. A page never hears whether the browser
+  // kept a download, so this is 'requested', never 'saved' (wizard-ux issue 3387).
   function saveBlob(file) {
     const u = URL.createObjectURL(file); download(u, file.name); setTimeout(() => URL.revokeObjectURL(u), 60000);
-    return 'saved';
+    return 'requested';
   }
 
   /* ================= media viewer: images (pinch, pan, swipe), video, audio, files ================= */
@@ -1427,7 +1431,8 @@
   }
   // This Wizard's own address (http/https on this origin): the browser can fetch it as a download by itself.
   const ownAddress = href => { try { const u = new URL(String(href), location.href); return /^https?:$/.test(u.protocol) && u.origin === location.origin ? u.href : ''; } catch (_) { return ''; } };
-  const saidSaved = { saved: 'Saved', 'saved-downloads': 'Saved to Downloads', shared: 'Choose where to save', cancelled: 'Not saved', downloading: 'Saving to Downloads', 'update-app': 'Update the Wizard app to save this here' };
+  // Only 'saved-downloads' is the client's own receipt; 'requested' is a download nobody confirmed.
+  const saidSaved = { requested: 'Download requested · check Downloads', 'saved-downloads': 'Saved to Downloads', shared: 'Choose where to save', cancelled: 'Not saved', downloading: 'Saving to Downloads', 'update-app': 'Update the Wizard app to save this here' };
   // `failed`: the bytes could already not be read (Share tried first), so no second wait for the same read.
   async function saveNow(it, failed) {
     try { if (failed) throw failed; return await saveFile(it); } catch (e) {
@@ -1437,7 +1442,7 @@
       const href = ownAddress(it.download || it.url);
       if (!href || native()) throw e;
       download(href, fileName(it, it.mime || '', ''));
-      return 'downloading';
+      return 'requested';
     }
   }
   /* Copy image (wizard-ux issue 3077): the viewer's own menu replaced the browser's, which had Copy image. The picture
@@ -1479,7 +1484,7 @@
     try {
       const r = await saveNow(it);
       K.notify(r === 'unsupported' || r === 'update-app' ? '!' : '⤓', saidSaved[r] || 'Saving isn’t available here');
-      done(r === 'saved' || r === 'saved-downloads' || r === 'downloading' ? 'Saved ✓' : r === 'cancelled' ? 'Not saved' : r === 'shared' ? '' : 'Can’t save');
+      done(r === 'saved-downloads' ? 'Saved ✓' : r === 'requested' ? 'Requested' : r === 'downloading' ? 'Downloading…' : r === 'cancelled' ? 'Not saved' : r === 'shared' ? '' : 'Can’t save');
     } catch (_) { K.notify('!', 'Couldn’t save this file'); done('Couldn’t save'); }
   });
   const share = it => { const direct = directShareDepth > 0; return once('share', it, async () => {
@@ -1500,7 +1505,8 @@
         // so the owner can send it from Downloads, and say so (wizard-os issue 747).
         if (file || ownAddress(it.url) || privateMedia(it.url)) {
           const r = await (file && !native() ? Promise.resolve(saveBlob(file)) : saveNow(it, failed)).catch(() => 'failed');
-          if (r === 'saved' || r === 'downloading') { K.notify('⤓', 'Sharing isn’t available here · saved to Downloads instead'); said = 'Saved ✓'; }
+          if (r === 'saved-downloads') { K.notify('⤓', 'Sharing isn’t available here · saved to Downloads instead'); said = 'Saved ✓'; }
+          else if (r === 'requested' || r === 'downloading') { K.notify('⤓', 'Sharing isn’t available here · download requested instead'); said = 'Requested'; }
           else { K.notify('!', 'Couldn’t share this file from here. Download it, then send it.'); said = 'Can’t share'; }
           return;
         }
