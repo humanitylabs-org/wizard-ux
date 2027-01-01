@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Reads one thing from one app on a timer, no agent run. Only the owner can approve one.",
+      "help": "Reads one app on a timer, no agent run. Only the owner can approve one.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
@@ -433,6 +433,10 @@
     "wizard/quick-file-share": {
       "help": "Share on file cards; Messages + too.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
+    },
+    "wizard/open-chat-bar": {
+      "help": "Desktop.",
+      "where": "Settings › Try new features › Clearer open chat in the list"
     },
     "wizard/done-collapsed": {
       "help": "Tap to open.",

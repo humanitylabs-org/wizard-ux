@@ -10,6 +10,7 @@
 // Selected (desktop) and Draft rows stay distinct from both fills; Needs you keeps its status dot.
 // Unchanged controls: Sent still shows its running row; Inbox in obsidian-light and grove, and Nebula with a worn
 // Look, never paint the Nebula fills. QA_OUT keeps screenshots + report.json.
+// QA_PART=open-chat checks only the switch wizard/open-chat-bar (wizard-ux#3424), see openChatPart below.
 // QA_PLAYWRIGHT=<playwright> node tests/qa-nebula-inbox-surfaces.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -41,15 +42,15 @@ const SENT = [{ id: 'sent_' + 'b'.repeat(24), at: now - 300 * M, source: 'orb', 
 const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-async function open(browser, { shell, W, H, skin, look, alerts }) {
+async function open(browser, { shell, W, H, skin, look, alerts, view = 'ai-apps', mix, first = 't6' }) {
   const phone = shell === 'phone';
   const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await context.routeWebSocket('**/*', w => w.close());
-  await context.addInitScript(({ skin, phone, now }) => {
+  await context.addInitScript(({ skin, phone, now, view, mix }) => {
     if (window !== top || sessionStorage.getItem('qa.seeded')) return; sessionStorage.setItem('qa.seeded', '1');
-    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
+    for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': view, ...(mix ? { 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) } : {}), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
       'wos.chat.drafts.v1': JSON.stringify({ 'new:qa3146': { text: 'Ideas for the next review', files: [], at: now } }) })) localStorage.setItem(k, v);
-  }, { skin, phone, now });
+  }, { skin, phone, now, view, mix });
   const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] };
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -98,7 +99,8 @@ async function open(browser, { shell, W, H, skin, look, alerts }) {
   await page.waitForFunction(() => (window.__wux || window.__wos) && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 20000 });
   await page.waitForFunction(() => window.WizLive?.ok && WizLive.sessions.length >= 5, null, { timeout: 15000 });
   if (phone) await page.evaluate(() => __wos.openSheet('inbox'));
-  await page.waitForFunction(() => document.querySelector('.ch-list [data-chopen="t6"]'), null, { timeout: 15000 });
+  else if (view === 'classic') await page.evaluate(() => __wux.openChatsList());
+  await page.waitForFunction(id => document.querySelector(`.ch-list [data-chopen="${id}"]`), first, { timeout: 15000 });
   await page.evaluate(() => document.fonts.ready); await nap(1200);
   await page.mouse.move(W - 4, H / 2); await nap(300);
   return { context, page, errors };
@@ -151,11 +153,95 @@ async function toFolder(page, phone) {
   await page.waitForFunction(() => document.querySelector('.ch-list .ch-sec.ch-ib-tag [data-chopen="t2"]'), null, { timeout: 8000 });
   await page.mouse.move(5, 890); await nap(400);
 }
+/* The switch wizard/open-chat-bar (wizard-ux#3424), at 1440 and 900 px in the AI apps layout and in Desks. Measured as
+ * painted, against the same page without the switch: the open row, and no other, has the bar (2 x 22 px, 4 px in, centred),
+ * the stronger fill and a lighter icon rim; it follows the open chat through a click, never hover or keyboard focus; it is
+ * there in Inbox, a folder, Sent, search and on an open draft; every other pixel of the list, and the phone, is the same. */
+const OCB = 'wizard/open-chat-bar', rgb = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
+const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+async function shots(page) {
+  // one page, the switch's styles on and off: its rules only apply under this attribute
+  const set = on => page.evaluate(([id, on]) => { const d = document.documentElement.dataset, t = new Set((d.tweaks || '').split(' ')); on ? t.add(id) : t.delete(id); d.tweaks = [...t].join(' ').trim(); }, [OCB, on]);
+  const shot = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  const on = await shot(); await set(false); await nap(350); const off = await shot(); await set(true); await nap(350);
+  return { on, off };
+}
+async function openRow(page) {
+  const { on, off } = await shots(page);
+  return page.evaluate(async ({ on, off }) => {
+    const px = async b64 => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height); return { w: c.width, h: c.height, at: (i, j) => [...d.data.slice((Math.round(j) * d.width + Math.round(i)) * 4, (Math.round(j) * d.width + Math.round(i)) * 4 + 3)] }; };
+    const A = await px(on), B = await px(off), same = (a, b, by = 1) => a.every((v, i) => Math.abs(v - b[i]) <= by);
+    const wraps = [...document.querySelectorAll('.ch-list :is(.ch-row-wrap, .ch-draft)')].filter(n => n.getClientRects().length), bars = wraps.filter(n => getComputedStyle(n, '::after').width === '2px');
+    const idOf = n => n.querySelector('[data-chopen], [data-chsentthread], [data-chdraft]')?.dataset, ids = bars.map(n => { const d = idOf(n); return d?.chopen || d?.chsentthread || d?.chdraft || '?'; });
+    const r = bars[0]?.getBoundingClientRect(), all = wraps.map(n => n.getBoundingClientRect()); let outside = 0; const where = [];
+    for (let j = Math.floor(Math.min(...all.map(q => q.top))); j < Math.min(A.h, Math.max(...all.map(q => q.bottom))); j++) for (let i = Math.floor(all[0].left); i < all[0].right; i++) { if (r && i >= Math.floor(r.left) && i < Math.ceil(r.right) && j >= Math.floor(r.top) && j < Math.ceil(r.bottom)) continue; if (!same(A.at(i, j), B.at(i, j), 8)) { /* (8: a repaint's own noise on round edges) */ outside++; if (where.length < 6) where.push([i, j, ...A.at(i, j), ...B.at(i, j)]); } }
+    if (!r) return { ids, outside, where };
+    const cy = Math.round(r.top + r.height / 2), fill = A.at(r.left + 7, cy), bar = A.at(r.left + 4, cy);
+    const xs = [], ys = []; for (let i = 0; i < 12; i++) if (same(A.at(r.left + i, cy), bar)) xs.push(i);
+    for (let j = 8; j < r.height - 8; j++) if (!same(A.at(r.left + 4, r.top + j), fill)) ys.push(j);
+    const av = bars[0].querySelector('.ch-ib-av'), a = av?.getBoundingClientRect();
+    const row = bars[0].querySelector(':scope > .ch-row');
+    return { ids, outside, where, fill, offFill: B.at(r.left + 7, cy), bar, xs, ys, h: r.height, rim: a && A.at(a.left, a.top + a.height / 2), offRim: a && B.at(a.left, a.top + a.height / 2),
+      dots: bars[0].querySelectorAll('.ch-ib-mk .ch-chan-dot').length, time: (c => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); })(getComputedStyle(row.querySelector('time')).color), others: wraps.filter(n => n !== bars[0]).map(n => { const q = n.getBoundingClientRect(); return { u: n.classList.contains('ch-ib-cu'), px: A.at(q.right - 24, q.bottom - 6) }; }) };
+  }, { on, off });
+}
+async function openChatPart(browser) {
+  const report = [], skins = (process.env.QA_SKINS || 'nebula,obsidian-light,grove').split(',');
+  const vis = (page, sel) => page.locator('.ch-list ' + sel).filter({ visible: true }).first(), hx = c => hex(c);
+  for (const view of ['ai-apps', 'classic']) for (const [W, H] of [[1440, 900], [900, 800]]) for (const skin of skins) {
+    const stem = `open-chat-${view}-${W}-${skin}`; if (process.env.QA_ONLY && !stem.includes(process.env.QA_ONLY)) continue;
+    const e = { stem }; report.push(e); let ctx;
+    try {
+      const { context, page, errors } = await open(browser, { shell: 'desktop', W, H, skin, view, mix: { [OCB]: true } }); ctx = context;
+      const away = async () => { await page.mouse.move(W - 4, H / 2); await nap(400); };
+      const go = async id => { await vis(page, `:is([data-chopen="${id}"], [data-chsentthread="${id}"])`).click(); await page.waitForFunction(id => [...document.querySelectorAll(`.ch-list .cur > :is([data-chopen="${id}"], [data-chsentthread="${id}"])`)].some(n => n.getClientRects().length), id, { timeout: 8000 }); await nap(700); await away(); };
+      const check = async (id, where) => {
+        const m = await openRow(page); (e.seen ||= {})[where] = { ids: m.ids, fill: m.fill && hx(m.fill), was: m.offFill && hx(m.offFill), bar: m.bar && hx(m.bar), rim: m.rim && hx(m.rim), rimWas: m.offRim && hx(m.offRim) };
+        await page.screenshot({ path: path.join(out, `${stem}-${where}.png`) });
+        assert.deepEqual(m.ids, [id], where + ': only the open chat has the bar'); assert.equal(m.outside, 0, where + ': no pixel outside the open row changed ' + JSON.stringify(m.where));
+        assert.deepEqual(m.xs, [4, 5], where + ': 2 px wide, 4 px in'); assert.equal(m.ys.length, 22, where + ': 22 px high'); assert.ok(Math.abs((m.ys[0] + m.ys.at(-1) + 1) / 2 - m.h / 2) <= .5, where + ': centred ' + JSON.stringify([m.ys[0], m.ys.at(-1), m.h]));
+        assert.ok(contrast(m.bar, m.fill) >= 3, where + ': the bar reads on its fill ' + contrast(m.bar, m.fill));
+        if (where !== 'draft') assert.ok(contrast(m.time, m.fill) >= 4, where + ': the time still reads ' + contrast(m.time, m.fill));
+        return m;
+      };
+      await page.screenshot({ path: path.join(out, `${stem}-none.png`) });
+      await go('t4'); const a = await check('t4', 'inbox');
+      for (const o of a.others.filter(o => o.u)) assert.ok(dist(a.fill, o.px) >= 24, 'the open fill is clear of the unread one: ' + hx(a.fill) + ' / ' + hx(o.px));
+      if (skin === 'nebula') { assert.ok(dist(a.bar, rgb('#b99bff')) <= 2, 'lavender ' + hx(a.bar)); assert.ok(dist(a.fill, rgb('#312451')) <= 2, 'plum ' + hx(a.fill)); }
+      if (view === 'ai-apps') assert.ok(dist(a.rim, a.fill) > dist(a.offRim, a.offFill), 'the rim stands out a little more');
+      // hover and keyboard focus on another row leave the bar where it is
+      await vis(page, '[data-chopen="t5"]').hover(); await vis(page, '[data-chopen="t6"]').focus(); await nap(300);
+      assert.deepEqual((await openRow(page)).ids, ['t4'], 'hover and focus do not move it'); await page.evaluate(() => document.activeElement.blur()); await away();
+      await go('t1'); await check('t1', 'moved');
+      await go('t3'); assert.equal((await check('t3', 'needs-you')).dots, 1, 'the yellow decision dot stays');
+      await vis(page, '[data-chtbsearch]').click(); await vis(page, '[data-chsearch]').fill('Menu'); await nap(900); await go('t6'); await check('t6', 'search');
+      if (view === 'ai-apps') { // a new chat that is open is its draft's row
+        await vis(page, '[data-chsclear]').click(); await vis(page, '[data-chtbsearch]').click(); await page.locator('[aria-label="New chat"]').filter({ visible: true }).last().click(); await nap(700);
+        await page.locator('.pane-main textarea').filter({ visible: true }).first().fill('Packing list for the weekend'); await vis(page, '.ch-draft.cur').waitFor({ timeout: 8000 }); await away(); await check('new', 'draft');
+      }
+      assert.deepEqual(errors, [], 'no page errors'); e.pass = true;
+    } catch (err) { e.fail = String(err && err.stack || err); await ctx?.pages()[0]?.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); } finally { await ctx?.close(); }
+  }
+  // Smart inbox keeps read chats in Sent: the same rows there
+  const t = { stem: 'open-chat-sent' }; report.push(t);
+  try { const { context, page } = await open(browser, { shell: 'desktop', W: 1440, H: 900, skin: 'nebula', mix: { [OCB]: true, 'wizard/smart-inbox': true }, first: 't3' });
+    await tapAt(page, false, '.ch-list [data-chpill="sent"]'); await vis(page, '[data-chopen="t4"]').click(); await nap(900); await page.mouse.move(1436, 450); await nap(300);
+    const m = await openRow(page); await page.screenshot({ path: path.join(out, 'open-chat-sent.png') }); await context.close(); assert.deepEqual(m.ids, ['t4']); assert.equal(hx(m.fill), '#312451'); t.pass = true; } catch (err) { t.fail = String(err && err.stack || err); }
+  const e = { stem: 'open-chat-phone' }; report.push(e);
+  try { const { context, page } = await open(browser, { shell: 'phone', W: 393, H: 852, skin: 'nebula', mix: { [OCB]: true } }); const m = await openRow(page); await context.close(); assert.deepEqual(m, { ids: [], outside: 0, where: [] }, 'the phone is the same'); e.pass = true; } catch (err) { e.fail = String(err && err.stack || err); }
+  return report;
+}
 const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];
 const ROLES = ['#100b21', '#201a34'];
 
 (async () => {
   const browser = await chromium.launch(), report = [];
+  if (process.env.QA_PART === 'open-chat') {
+    const rows = await openChatPart(browser).finally(() => browser.close()); fs.writeFileSync(path.join(out, 'open-chat.json'), JSON.stringify(rows, null, 2));
+    for (const e of rows) console.log((e.pass ? 'PASS ' : 'FAIL ') + e.stem + ' ' + JSON.stringify(e.seen || {}) + (e.fail ? '\n  ' + e.fail.split('\n').slice(0, 3).join('\n  ') : ''));
+    process.exitCode = rows.every(e => e.pass) ? 0 : 1; return;
+  }
   const run = async (stem, opts, fn) => {
     if (process.env.QA_ONLY && !stem.includes(process.env.QA_ONLY)) return;
     const entry = { stem, ...opts }; report.push(entry);
