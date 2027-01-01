@@ -383,9 +383,10 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
   function threadList(c, v, list) {
     const by = { needs: [], running: [], draft: [], done: [] };
     for (const s of list) by[stateOf(s)].push(s);
-    // On the phone a hold opens the chat's own actions menu, as in Inbox (wizard-ux issue 3350; ROW_MENU, core/chats-rowacts.js).
+    // A hold on the phone, a right-click or Shift+F10 on the desktop opens the chat's own actions menu, as in Inbox
+    // (wizard-ux issues 3350, 3384; ROW_MENU, core/chats-rowacts.js).
     // One the box does not list yet (`pj`: a draft, or being sent) has none.
-    const menu = s => (!s.pj && document.documentElement.dataset.shell === 'phone' ? ' data-pjhold aria-haspopup="dialog"' : '');
+    const menu = s => (!s.pj ? ' data-pjhold aria-haspopup="dialog"' : '');
     const row = (s, k) => `<button type="button" class="ch-pjr" data-pjthread="${esc(s.id)}"${menu(s)} data-morph-key="pjr:${esc(s.id)}" data-pjstate="${k}"><i aria-hidden="true"></i><span><b>${esc(s.title || 'New chat')}</b><small>${esc(clip(lineOf(s, k), 120))}</small></span><time>${esc(ago(chanAt(s)))}</time></button>`;
     const done = v.pjAll === c.id ? by.done : by.done.slice(0, DONE_SHOWN);
     return `<section class="ch-pjt" data-pjpart="threads"><header><h3>Threads</h3><button type="button" data-pjchat aria-label="New chat in this project">${PLUS}<span>New chat</span></button></header>`
@@ -398,7 +399,7 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
   /* The page around the coordinator's thread, or null when `w` shows no project: `head` / `bar` its tabs (one column), `side` its
    * panel, `empty` the first-open line, `cls` / `attr` for the thread, `name` for the header and the message box. */
   function page(w, el) { const p = pageOf(w, el); if (p) ch(w.id).pjSide = p.side; return p; }
-  /* The phone's live changes (web/app-deskbar.js) re-read an open thread, not the project around it: a chat moved,
+  /* A shell's live changes (web/app-deskbar.js, desktop/desktop-pickany.js) re-read an open thread, not the project around it: a chat moved,
    * archived or snoozed from its menu left Threads only at the next list read (wizard-ux issue 3350). Painted again when
    * what the page lists has changed, never under a finger or an open menu. */
   function live(w) {

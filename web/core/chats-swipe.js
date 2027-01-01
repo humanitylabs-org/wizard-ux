@@ -82,6 +82,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     root.addEventListener('pointerdown', e => {
       const row = e.target.closest(ROW_MENU); if (!row || e.button > 0) return;
       const sid = row.dataset.chopen || row.dataset.pjthread, pj = !!row.dataset.pjthread; if (sid) LIVE.warm?.(sid);
+      if (pj && e.pointerType === 'mouse' && document.documentElement.dataset.shell === 'desktop') return; // there a left press, however slow, opens the chat; its menu is the right-click (issue 3384)
       const wid = idOf(row);
       const wrap = row.closest('.ch-row-wrap');
       // A touch on another row (or the open one) first closes an open swipe, like Gmail.
