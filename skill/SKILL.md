@@ -182,6 +182,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Ask AI checks notes**: Notes, chats.
 - **Box status**: Read-only box_* tools.
 - **Chat beside Inbox and Sent**: One agent chat.
+- **Clearer open chat in the list**: Desktop.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
 - **Done chats in one line**: Tap to open.
 - **Ignored offers stop asking**: They lapse.
@@ -193,7 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
-- **Scheduled app checks**: Reads one thing from one app on a timer, no agent run. Only the owner can approve one. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Reads one app on a timer, no agent run. Only the owner can approve one. Where: Settings › Schedules › App checks.
 - **Secure credential cards**: Keys by card.
 - **Send chat files in fewer taps**: Share on file cards; Messages + too.
 - **Set up an external drive**: Photos to USB.

@@ -1,0 +1,26 @@
+/* The open chat stands out from unread chats (wizard-ux#3424). Desktop only, in the AI apps pane and the Desks list: the
+ * row the list marks as open (`.cur`, core/chats-listpaint.js rowCur; in Drafts the draft that is open) wears a bar,
+ * 2 x 22 px and 4 px from its left edge, over a fill clearly stronger than the unread one. Nebula has its own two
+ * colours; every other skin, and a worn Look, uses its accent. */
+html[data-shell="desktop"][data-tweaks~="wizard/open-chat-bar"] .ch-list {
+  --ocb-bar: var(--wz-accent, var(--violet-2));
+  --ocb-fill: color-mix(in srgb, var(--ocb-bar) 20%, transparent);
+  --ocb-time: color-mix(in srgb, var(--wz-text) 50%, var(--wz-text-muted));
+}
+html[data-shell="desktop"][data-tweaks~="wizard/open-chat-bar"][data-skin="nebula"]:not([data-look]) .ch-list {
+  --ocb-bar: color(srgb 0.7255 0.6078 1);
+  --ocb-fill: color(srgb 0.1922 0.1412 0.3176);
+  --ocb-time: color-mix(in srgb, var(--wz-text) 25%, var(--wz-text-muted));
+}
+html[data-shell="desktop"][data-tweaks~="wizard/open-chat-bar"] .ch-list .ch-row-wrap.cur > .ch-row:not(#_):not(#_) { background: var(--ocb-fill); border-radius: 12px; }
+html[data-shell="desktop"][data-tweaks~="wizard/open-chat-bar"] .ch-list :is(.ch-row-wrap, .ch-draft).cur { position: relative; }
+html[data-shell="desktop"][data-tweaks~="wizard/open-chat-bar"] .ch-list :is(.ch-row-wrap, .ch-draft).cur::after {
+  content: ""; position: absolute; z-index: 1; left: 4px; top: calc(50% - 11px); width: 2px; height: 22px; border-radius: 1px;
+  background: var(--ocb-bar); pointer-events: none;
+}
+/* The icon circle's rim where the row has one (layouts/ai-apps/desktop.css): the same tint, 14% -> 24%. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-tweaks~="wizard/open-chat-bar"] .aad-chan .ch-list .ch-ib-wrap.cur .ch-ib-av:is(.ch-ib-ti, .ch-ib-subj):not(#_):not(#_):not(#_) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-ib-tint, var(--ch-ti)) 24%, transparent);
+}
+/* The quiet time keeps its contrast on the stronger fill (as the mockup has it); an unread row's accent time is left alone. */
+html[data-shell="desktop"][data-tweaks~="wizard/open-chat-bar"] .ch-list .ch-row-wrap.cur > .ch-row:not(.unread) time:not(#_):not(#_) { color: var(--ocb-time); }

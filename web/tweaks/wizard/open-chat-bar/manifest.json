@@ -1,0 +1,17 @@
+{
+  "id": "wizard/open-chat-bar",
+  "name": "Clearer open chat in the list",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3424"
+  ],
+  "filed_by": "Wizard team",
+  "description": "Desktop only. Off (the default), the open chat's row in the AI Chats list has almost the same background as an unread chat. On, the open chat has a small bar at its left edge and a stronger fill in your skin's colour, so you can see at a glance which chat you are in. Unread chats, decision dots, drafts and the phone stay as they are."
+}
