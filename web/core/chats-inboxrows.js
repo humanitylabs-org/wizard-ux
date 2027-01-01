@@ -652,7 +652,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     try {
       const T = window.WizCore?.attentionTriage;
       if (!T?.on?.()) return null;
-      return T.plan(inbox, { agent: winAgent(w) || '', alive: ibAlive, peek }) || null;
+      const p = T.plan(inbox, { agent: winAgent(w) || '', alive: ibAlive, peek }) || null, gone = window.WizCore.autoArchived;
+      // (a finished chat auto-archive took is in Archived, not in the quiet feed too, humanitylabs-org/wizard-ux#3395)
+      return p && gone ? { ...p, feed: p.feed.filter(f => !gone(LIVE.session?.(f.thread))) } : p;
     } catch (_) { return null; }
   }
   // The chats the main Inbox draws, from its Ready rows: all of them, or with Attention triage on its ranked list. The
@@ -748,7 +750,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * list's agent) as the same thread rows as Inbox and Sent, newest first, all of them (the list scrolls). Tapping a row
    * opens its chat; hold, swipe or the context menu offers Restore (issue 2225: no row button). */
   function archivedRowsBody(w, rows) {
-    const list = ibModel().activitySort((rows || []).filter(s => s && s.archived && !s.hidden), 'newest', { at: chanAt });
+    const list = ibModel().activitySort((rows || []).filter(s => s && !s.hidden && (s.archived || window.WizCore?.autoArchived?.(s))), 'newest', { at: chanAt });
     if (!list.length) return '<div class="ch-empty ch-ib-empty"><b>Nothing archived</b><span>Chats you archive land here.</span></div>';
     return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-archived open" data-sec="archived-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0)).join('')}</div></section>`;
   }
@@ -761,7 +763,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   // Snoozed fold), else Sent. `ids` the Inbox's ids, read once per paint.
   function ibPlaceWord(s, ids) {
     if (!s) return '';
-    if (s.archived) return 'Archived';
+    if (s.archived || globalThis.WizCore?.autoArchived?.(s)) return 'Archived';
     // A routed agent's chat (host-profile, container, restricted): only the main agent's list splits Inbox and Sent (the
     // Sent log is the main agent's sends), so a chat a routed agent holds, Working or done, is in its list: Inbox.
     try { const a = typeof rowAgent === 'function' ? rowAgent(s) : ''; if (a && a !== (AGS?.()?.defaultId?.() || 'hermes')) return 'Inbox'; } catch (_) {}

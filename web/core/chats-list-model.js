@@ -574,7 +574,7 @@ const sentKey = r => typeof r?.thread === 'string' && r.thread ? (typeof r.agent
  * (".", "…"). `now` the clock in ms. Pure. */
 const SENT_STRAY_MS = 10 * 60e3;
 const sentStray = (g, now) => !g.thread && !g.record && (!/[\p{L}\p{N}]/u.test(String(g.sends[0]?.text || '')) || now - (Number(g.sends[0]?.at) || 0) > SENT_STRAY_MS);
-function sentThreads(rows, inboxIds, { session = () => null, working = () => false, live = () => false, at = () => 0, main = () => true, owner = null, now = Date.now() } = {}) {
+function sentThreads(rows, inboxIds, { session = () => null, working = () => false, live = () => false, at = () => 0, main = () => true, owner = null, aged = () => false, now = Date.now() } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
@@ -588,7 +588,7 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
   for (const g of by.values()) {
     if ((g.thread && inboxIds?.has(g.thread)) || (g.record && inboxIds?.has(g.record))) continue;
     const s = g.thread ? session(g.thread, g.agent) || null : null;
-    if (s && (s.archived || deferred(s))) continue;
+    if (s && (s.archived || deferred(s) || aged(s))) continue; // (aged: auto-archived, issue 3395)
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
     if (sentStray(g, now)) continue;
     // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
@@ -609,13 +609,25 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
 /** Smart inbox (wizard-ux issue 1883): the threads with no Sent row that are in Sent all the same (agent-started, older
  * than the log), as sentThreads groups with no sends: every listed thread not hidden, archived, snoozed, held, in Inbox
  * or already a group (`taken`), so the two lists hold every thread once. Pure. */
-function sentRest(sessions, inboxIds, taken, { working = () => false, at = () => 0, held = () => false } = {}) {
+function sentRest(sessions, inboxIds, taken, { working = () => false, at = () => 0, held = () => false, aged = () => false } = {}) {
   const out = [];
   for (const s of sessions || []) {
-    if (!s || typeof s.id !== 'string' || s.hidden || s.archived || deferred(s) || held(s) || inboxIds?.has(s.id) || taken?.has(s.id)) continue;
+    if (!s || typeof s.id !== 'string' || s.hidden || s.archived || deferred(s) || held(s) || aged(s) || inboxIds?.has(s.id) || taken?.has(s.id)) continue;
     out.push({ key: s.id, thread: s.id, record: null, sends: [], session: s, at: Number(at(s)) || 0, working: !!working(s) });
   }
   return out;
+}
+/* Auto-archive after, with Smart inbox on (humanitylabs-org/wizard-ux#3395; Miguel, 31 Dec 2026). Since Inbox until
+ * archived (issue 1810) age alone moves nothing; with Smart inbox on the owner's "Auto-archive after" counts again: a
+ * finished chat older than it is in Archived, never in Inbox or Sent. Nothing is written on the box, so Never brings every
+ * one back. `old(s)` is the shell's age rule (LIVE.inArchive), `state` its open status line (attOf). Not finished: it
+ * needs him, asks his call, runs, failed, or his last send into it failed. Kept: pinned, marked unread, put in Inbox by
+ * him (Send to inbox, Should've notified me), or `keeps(s)` (the shell's other reasons). Pure. */
+function autoArchived(s, rows, { smart = false, old = () => false, needs = () => false, state = () => '', keeps = () => false, pinned = () => false, vote = () => '', kept = () => '', placed = () => false, waits = () => false } = {}) {
+  if (!smart || !s || s.archived || s.hidden || !old(s)) return false;
+  if (inboxFailed(s) || s.status === 'queued' || isListWorking(s) || needs(s) || !['', 'done', 'fyi'].includes(state(s) || '')) return false;
+  if (Array.isArray(rows) && rows.length && newestRow(rows)?.state === 'failed') return false;
+  return !(keeps(s) || pinned(s) || placed(s) || waits(s) || vote(s) === 'inbox' || kept(s) === 'inbox');
 }
 /* The open chat stays put (Jan and Miguel, 11 Dec 2026: "the disappearing first chat each time I prompt it feels like
  * something is broken"). `stay(s)` is the shell's fact for a chat the owner has open from Inbox (core/chats-ready.js
@@ -645,9 +657,11 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
   const work = [], snz = [...(groups.deferred || [])], rest = [], asks = [];
   for (const s of groups.working || []) { if (!s) continue; if (held(s)) work.push(s); else if (snoozed(s)) snz.push(s); else if (kept(s)) asks.push(s); else if (place?.smart && helperAsk(s, needs) && inInbox(s)) asks.push(s); else if (inInbox(s)) work.push(s); else rest.push(s); }
   const working = activitySort(work, order === 'priority' ? 'newest' : order, { at });
-  // A thread only aged past "archive after" (not archived by the owner) stays in Inbox too.
-  const aged = (groups.archive || []).filter(s => !s.archived), live = [...(groups.errors || []), ...(groups.ready || []), ...(groups.yesterday || []), ...(groups.pastWeek || []), ...aged];
-  const archive = activitySort((groups.archive || []).filter(s => s.archived), 'newest', { at });
+  // A thread only aged past "archive after" (not archived by the owner) stays in Inbox too, unless Smart inbox's own
+  // auto-archive takes it (autoArchived above, issue 3395): then it is in Archived.
+  const gone = s => s.archived || !!place?.aged?.(s);
+  const aged = (groups.archive || []).filter(s => !gone(s)), live = [...(groups.errors || []), ...(groups.ready || []), ...(groups.yesterday || []), ...(groups.pastWeek || []), ...aged];
+  const archive = activitySort((groups.archive || []).filter(gone), 'newest', { at });
   // Inbox rows (issue 1779): inbox = { quiet(s), pin(s) → 0 or its pin rank }. Ready is the Inbox: what inboxWants keeps
   // and placeOf puts in Inbox, pinned rows first. No Recent.
   if (inbox) {
@@ -709,5 +723,5 @@ const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => i
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
 root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking, followUpWaiting, updateHeld,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, readableAt, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, noteFolds, noteSource, foldNotes, unreadNoteRows, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, readableAt, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, autoArchived, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, noteFolds, noteSource, foldNotes, unreadNoteRows, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

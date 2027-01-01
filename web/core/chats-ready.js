@@ -96,8 +96,22 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const st = L?.sentLog?.state?.();
     // Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox): placeOf's smart rule (only what blocks him is Inbox).
     let smart = false; try { smart = !!M.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) {}
-    return { sent: M.sentIndex(st?.ok ? st.rows : []), quiet: s => !!L?.quietReply?.(s), held: s => !!globalThis.WizReach?.restartHeld?.(s), ...(window.WizCore.backgroundLists?.facts?.() || {}), ...(smart ? { smart, answers: (() => { try { return !!M.answersInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })(), pinned: s => s?.hermesPinned === true || s?.pinned === true || !!window.WosChatPins?.has?.(s?.id), vote: s => window.WizCore.attentionVotes?.placeVote?.(s) || '', learned: (s, last) => window.WizCore.attentionVotes?.learned?.(s, last) || '', kept: s => window.WizCore.attentionVotes?.keptVote?.(s) || '', started: s => !!window.WizCore.projectStarted?.(s), recap: s => !!window.WizCore.projectRecap?.(s) } : {}) }; // pinned: issue 1927; vote: issue 2182; learned: issue 2340; kept: issue 2377; started, recap: issue 3349
+    return { sent: M.sentIndex(st?.ok ? st.rows : []), quiet: s => !!L?.quietReply?.(s), held: s => !!globalThis.WizReach?.restartHeld?.(s), ...(window.WizCore.backgroundLists?.facts?.() || {}), ...(smart ? { smart, answers: (() => { try { return !!M.answersInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })(), pinned: s => s?.hermesPinned === true || s?.pinned === true || !!window.WosChatPins?.has?.(s?.id), vote: s => window.WizCore.attentionVotes?.placeVote?.(s) || '', learned: (s, last) => window.WizCore.attentionVotes?.learned?.(s, last) || '', kept: s => window.WizCore.attentionVotes?.keptVote?.(s) || '', started: s => !!window.WizCore.projectStarted?.(s), recap: s => !!window.WizCore.projectRecap?.(s), aged: s => autoArchived(s, L) } : {}) }; // pinned: issue 1927; vote: issue 2182; learned: issue 2340; kept: issue 2377; started, recap: issue 3349
   }
+  /* Auto-archive after, with Smart inbox on (humanitylabs-org/wizard-ux#3395): whether a finished chat is in Archived for
+   * its age alone (the rule: WizChatsListModel.autoArchived). Inbox, Sent, the Archived lists, the place words and the
+   * row actions all ask this one. False for every chat while Smart inbox is off. The place facts are read once per task. */
+  let agedFacts = null;
+  function autoArchived(s, live) {
+    const L = live || LIVE, M = window.WizChatsListModel;
+    if (!s || s.archived || !smartOn() || !M?.autoArchived || !L?.inArchive?.(s)) return false;
+    if (!agedFacts) { agedFacts = { place: inboxPlace(L), pin: window.WizCore.inboxRowsFacts?.()?.pin, ranked: new Set(window.WizCore.attentionTriage?.active?.() ? window.WizCore.attentionTriage.listedIds() : []) }; queueMicrotask(() => { agedFacts = null; }); }
+    const { place, pin, ranked } = agedFacts;
+    if (!place) return false;
+    return M.autoArchived(s, place.sent.get(s.id), { ...place, old: x => L.inArchive(x), needs: actNeeds, state: x => (L.handled?.(x) ? '' : x.attention?.state),
+      keeps: x => !!L.markedUnread?.(x) || Number(pin?.(x)) > 0 || ranked.has(x.id) || !!chatStay(x) });
+  }
+  window.WizCore.autoArchived = s => autoArchived(s);
   /* What the Inbox shows right now: its thread ids plus, with Inbox rows, the waiting background tasks (thread and record
    * ids). The Sent tab leaves those out (WizChatsListModel.sentShown), so the two lists can't disagree. */
   function inboxIds(live) {
