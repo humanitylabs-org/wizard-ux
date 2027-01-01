@@ -67,6 +67,16 @@ test('one tap picks; a refusal says why and changes nothing', async () => {
   assert.deepEqual(picked(h), ['app-access:claude', 'no-app-access:chatgpt']); assert.match(row(h, 'app-access'), /role="alert">Your assistant uses an AI address set in Hermes/);
 });
 
+test('an answer asked for before a pick never undoes it', async () => {
+  const late = []; let slow = false;
+  const s = shell({ answer: r => r.method === 'POST' ? { body: state({ levels: state().levels.map(l => l.level === r.body.level ? { ...l, ai: GPT } : l) }) } : { body: state() } });
+  const real = s.ctx.fetch; s.ctx.fetch = (url, init = {}) => slow && !init.method ? new Promise(r => late.push(() => r(real(url, init)))) : real(url, init);
+  await s.page(); slow = true; vm.runInContext('const was = Date.now; Date.now = () => was() + 60000', s.ctx);
+  s.feature.html(); await wait(); assert.equal(late.length, 1, 'a refresh is under way');
+  await s.tap('app-access:chatgpt'); assert.deepEqual(picked(s.feature.html()), ['app-access:chatgpt']);
+  late[0](); await wait(); assert.deepEqual(picked(s.feature.html()), ['app-access:chatgpt']);
+});
+
 test('an older box, and one that does not answer, say so', async () => {
   assert.match(await shell({ answer: () => ({ body: { on: false } }) }).page(), /Update this Wizard/);
   assert.match(await shell({ answer: () => null }).page(), /isn’t answering/);

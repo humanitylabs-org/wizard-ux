@@ -19,7 +19,7 @@ const AIS = { claude: { id: 'claude', name: 'Claude', private: false }, chatgpt:
 const APPS = Object.values(AIS).map(a => ({ id: 'wizard-' + a.id, name: a.name, url: `/wizard-${a.id}/`, kind: 'wizard', source: 'apps.json', status: 'running' }));
 const SLUG = { claude: 'anthropic', chatgpt: 'openai-codex', tinfoil: 'wizard-tinfoil' };
 let box;
-const fresh = (on, ready) => ({ on, signed: new Set(ready ? Object.keys(AIS) : []), ai: { 'app-access': ready ? 'claude' : '', 'no-app-access': '', 'machine-access': '' }, asked: [], picks: [] });
+const fresh = (on, ready) => ({ on, signed: new Set(ready ? Object.keys(AIS) : []), ai: { 'app-access': ready ? 'claude' : '', 'no-app-access': '', 'machine-access': '' }, asked: [], picks: [], refuse: 0 });
 const levels = () => ({ schema: 'wizard.access-levels/1', on: true, separate_accounts: false, private_agents: [], levels: Object.entries(box.ai).map(([level, ai]) => ({ level, agent: ai ? (level === 'app-access' ? 'hermes' : level) : null, label: level,
   ai: AIS[ai] || null, model: 'm-1', ...(ai ? {} : { starts_with: AIS[box.ai['app-access']] || null }), choices: [...box.signed].map(x => AIS[x]), kept_by: level === 'app-access' ? 'shared' : 'container', status: 'running' })) });
 const server = http.createServer((req, res) => {
@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
     if (p === '/wizard/v1/access-levels') {
       box.asked.push(req.method); if (req.method === 'POST') box.picks.push(JSON.parse(body));
       if (BOX && box.signed.size) { const r = await fetch(BOX + p, { method: req.method, headers: { 'content-type': 'application/json' }, body: body || undefined }); return json(r.status, await r.json()); }
-      if (req.method === 'POST') { const { level, ai } = JSON.parse(body); if (!box.signed.has(ai)) return json(409, { error: 'ai_not_connected' }); box.ai[level] = ai; }
+      if (req.method === 'POST') { const { level, ai } = JSON.parse(body); if (box.refuse-- > 0) return json(409, { error: 'ai_set_in_hermes' }); if (!box.signed.has(ai)) return json(409, { error: 'ai_not_connected' }); box.ai[level] = ai; }
       return json(200, levels());
     }
     if (APPS.some(a => a.url === p)) { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><h1>Stand-in sign-in</h1>'); }
@@ -89,7 +89,9 @@ const server = http.createServer((req, res) => {
       if (!on) { assert.equal(await title(), 'Connect your AI'); assert.deepEqual(choices, ['wizard-claude', 'wizard-chatgpt']); assert.deepEqual(box.asked, []); await ctx.close(); continue; }
       assert.equal(await title(), 'Which AI should be your assistant?'); assert.deepEqual(choices, ['wizard-tinfoil', 'wizard-claude', 'wizard-chatgpt']);
       await fits(page, '.wl-choice, .wl-head p');
-      await page.locator('[data-wl="provider"][data-app="wizard-claude"]').click(); await page.waitForSelector('.wl-frame iframe'); box.signed.add('claude');
+      await page.locator('[data-wl="provider"][data-app="wizard-claude"]').click(); await page.waitForSelector('.wl-frame iframe'); box.refuse = 1; box.signed.add('claude');
+      await page.locator('.wl-card [role="alert"]').filter({ hasText: 'set in Hermes' }).waitFor({ timeout: 15000 }); assert.equal(await title(), 'Which AI should be your assistant?', 'a refusal keeps the question');
+      box.picks = []; await page.locator('[data-wl="provider"][data-app="wizard-claude"]').click();
       await page.waitForFunction(() => document.querySelector('.wl-card h2')?.textContent === 'Pick a skin', null, { timeout: 15000 });
       assert.deepEqual(box.picks, [{ level: 'app-access', ai: 'claude' }], 'one question, one answer'); await ctx.close();
     }

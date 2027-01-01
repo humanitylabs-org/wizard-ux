@@ -533,10 +533,17 @@
         const M = window.WosModels; if (M?.load) M.load(true).then(() => window.dispatchEvent?.(new Event('wos:models'))).catch(() => {});
         // Reconnect: this Wizard is set up already, so connected is the end; it closes by itself a moment later.
         if (reconnect) { connected = true; write('done'); log('reconnected'); paint(false); setTimeout(() => { if (el === mine && step === 'ai' && provider === chosen) close(); }, 1200); return; }
-        connected = true; if (!solo) write('ai'); linked.add(chosen); log('connected'); paint(false);
-        // Access levels: the AI just picked is the assistant's. A private agent of its own (private first) stays as it is.
+        // Access levels: the AI just picked becomes the assistant's before the Welcome goes on; when the box refuses, the
+        // question is back with why. A private agent of its own (private first) stays as it is.
         const L = at === 'ai' && !priv ? levels() : null;
-        if (L) L.pick('app-access', levelAi({ app: chosen }).id).then(() => log('assistant:' + chosen), e => log('assistant:' + (e?.code || 'failed')));
+        if (L) {
+          connected = true; paint(false);
+          let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); } catch (e) { failed = e || {}; }
+          if (!el || el !== mine || step !== at || provider !== chosen) return;
+          log('assistant:' + (failed ? failed.code || 'failed' : chosen));
+          if (failed) { connected = false; provider = null; installError = L.why(failed); paint(); return; }
+        }
+        connected = true; if (!solo) write('ai'); linked.add(chosen); log('connected'); paint(false);
         // Standard first's Set up private AI: the private agent is ready, so the Welcome goes on (Settings: it closes).
         if (at === 'private') { setTimeout(() => { if (el === mine && step === at && provider === chosen) offerDone(); }, 1200); return; }
 

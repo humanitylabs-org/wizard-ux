@@ -37,13 +37,14 @@
   const sees = (level, ai) => !LEVELS[level] || !ai ? '' : ai.id === 'local' ? 'This AI runs on your Wizard, so nothing leaves it.' : (ai.private ? LEVELS[level].sealed : LEVELS[level].sees)(ai.name);
 
   /* ---- Settings › AI ---- */
-  const S = { doc: null, at: 0, reading: null, busy: '', err: {}, down: false, timer: 0 };
+  const S = { doc: null, at: 0, reading: null, busy: '', err: {}, down: false, timer: 0, turn: 0 }; // turn: an answer asked for before a pick never draws over it
   const repaint = () => window.WosSettings?.refresh?.();
   const shown = () => { try { return document.visibilityState === 'visible' && !!document.querySelector('[data-al-levels]'); } catch (_) { return false; } };
   function read(force) {
     if (S.reading || S.busy || (!force && S.at && Date.now() - S.at < (S.doc ? FRESH_MS : LIVE_MS))) return S.reading;
     S.at = Date.now();
-    return S.reading = ask(STATE).then(d => { S.doc = d; S.down = false; }, () => { S.down = true; }).finally(() => { S.reading = null; S.at = Date.now(); follow(); repaint(); });
+    const turn = S.turn;
+    return S.reading = ask(STATE).then(d => { if (S.turn !== turn) return; S.doc = d; S.down = false; }, () => { if (S.turn === turn) S.down = true; }).finally(() => { S.reading = null; S.at = Date.now(); follow(); repaint(); });
   }
   // An agent that is starting, or a box that did not answer: asked again while the page is open.
   function follow() {
@@ -53,7 +54,8 @@
   const WHY = { ai_set_in_hermes: 'Your assistant uses an AI address set in Hermes. Change it there first.', ai_not_connected: 'That AI isn’t connected any more.', runtime_unavailable: 'This Wizard can’t start another agent yet. Update it, then try again.' };
   const why = e => WHY[e?.code] || 'That didn’t work. Your AI is as it was. Try again.';
   async function pick(level, ai) {
-    const d = await ask(STATE, { level, ai }, WAIT_MS);
+    S.turn++;
+    const d = await ask(STATE, { level, ai }, WAIT_MS).finally(() => { S.turn++; });
     S.doc = d; S.at = Date.now(); S.down = false;
     // The chat's model list and the agents list were read before this.
     try { void window.WosModels?.load?.(true)?.then?.(() => window.dispatchEvent(new Event('wos:models')))?.catch?.(() => {}); void window.WosAgents?.load?.(true)?.catch?.(() => {}); } catch (_) {}
@@ -141,5 +143,5 @@
     document.addEventListener('visibilitychange', () => { if (!on()) return; if (shown()) void read(true); for (const id of cards.keys()) if (onScreen(id)) readCard(id, true); });
     addEventListener('wos:tweak-choice', () => setTimeout(() => { repaint(); paint(); }, 0));
   } catch (e) { console.error(e); }
-  window.WosAccessLevels = Object.freeze({ on, sees, pick, html, card, get state() { return S.doc; } });
+  window.WosAccessLevels = Object.freeze({ on, sees, pick, why, html, card, get state() { return S.doc; } });
 })();
