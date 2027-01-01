@@ -426,10 +426,6 @@
       "help": "Projects come first.",
       "where": "Settings › Try new features › Projects"
     },
-    "wizard/task-replies": {
-      "help": "Answer just one task.",
-      "where": "Settings › Try new features › Reply to one task"
-    },
     "wizard/quick-file-share": {
       "help": "Share on file cards; Messages + takes chat files.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
@@ -681,6 +677,7 @@
   },
   "retired": {
     "Background chats listed": "on for all.",
+    "Reply to one task": "on for all.",
     "Apps beside AI Chats": "on for all.",
     "Softer unread rows": "on for all.",
     "Rail AI usage": "on for all.",

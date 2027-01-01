@@ -1,7 +1,8 @@
 'use strict';
-// Reply to one linked task inside its chat (humanitylabs-org/wizard-ux#3378, switch wizard/task-replies, off by default).
+// Reply to one linked task inside its chat (humanitylabs-org/wizard-ux#3378).
 // Real Chromium, disposable synthetic box only: phone 412x915, desktop 1440x900 (task beside the chat) and a narrow split
-// (desktop 900x800: the task in front of the chat). QA_SHELLS=phone,desktop,narrow; QA_SWITCH=on (default) or off.
+// (desktop 900x800: the task in front of the chat). QA_SHELLS=phone,desktop,narrow.
+// QA_STAGE=baseline is an older Tasks (no links read, 404): no links and no task view, the chat as it always was.
 // QA_TASKS=<url of a running Tasks app> reads the links from the real app instead of the fixture's own copy.
 // The walk is the issue's own: "Keep 2, but name the call." for the welcome line, over to the setup check and back; the
 // first words come back whole and only there; sent once; × returns to the general chat with its own words.
@@ -14,7 +15,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://task-replies-3378.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(require('node:os').tmpdir(), 'task-replies-3378');
-const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',').filter(Boolean), ON = process.env.QA_SWITCH !== 'off', LIVE_TASKS = process.env.QA_TASKS || '';
+const SHELLS = (process.env.QA_SHELLS || 'phone,desktop,narrow').split(',').filter(Boolean), OLD = process.env.QA_STAGE === 'baseline', LIVE_TASKS = process.env.QA_TASKS || '';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3;
 const SID = 'qa-mac', WELCOME = '11111111-1111-4111-8111-111111111111', SETUP = '22222222-2222-4222-8222-222222222222';
@@ -41,23 +42,24 @@ const farLinks = () => [[FARA, 'Name the first call', 5], [FARB, 'Test the bigge
   try {
     for (const shell of SHELLS) {
       const phone = shell === 'phone', entry = { shell, errors: [], refused: [], runs: [], steers: 0, writes: [], linkReads: 0 }, st = { far: farLinks(), tasks: links(), mode: 'ok', msgs: chat(), status: 'completed' };
-      const stem = `${shell}${ON ? '' : '-off'}`;
+      const stem = `${shell}${OLD ? '-baseline' : ''}`;
       const raw = () => ({ id: SID, title: 'Mac onboarding', runtime: 'direct', status: st.status, ...(st.status === 'running' ? { runId: 'run-live', run_id: 'run-live' } : {}), message_count: st.msgs.length, messageCount: st.msgs.length, lastUserAt: iso(T0 + 6000e3), last_active: (st.at || now - 5 * M) / 1000, last_assistant_at: iso(st.at || now - 5 * M), updated_at: iso(st.at || now - 5 * M), updatedAt: iso(st.at || now - 5 * M), createdAt: iso(T0), model: 'synthetic-main', provider: 'openai-codex', preview: 'I’d use the second line.' });
       const other = { ...raw(), id: 'qa-plain', title: 'Garden plan', status: 'completed', runId: undefined, run_id: undefined }, far = { ...other, id: FAR, title: 'Long setup' };
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : shell === 'narrow' ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', permissions: ['microphone'],
         ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ shell, on }) => {
+        await context.addInitScript(({ shell }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/task-replies': true } : {} }), 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.after-actions.v1': 'stay' })) localStorage.setItem(k, v);
-        }, { shell: phone ? 'phone' : 'desktop', on: ON });
+          for (const [k, v] of Object.entries({ 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }), 'wos.shell': shell, 'wux.shell': shell, 'wos.desktop-view.v1': 'ai-apps', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.after-actions.v1': 'stay' })) localStorage.setItem(k, v);
+        }, { shell: phone ? 'phone' : 'desktop' });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push({ method, url: q.url() }); return r.abort(); }
           if (p === '/tasks/api/tasks/links') {
             entry.linkReads++;
+            if (OLD) return r.fulfill({ status: 404, json: { error: 'Not found.' } });
             if (st.mode === 'gone') return r.fulfill({ status: 403, json: { error: 'no' } });
             if (st.mode === 'down') return r.abort('internetdisconnected');
             if (LIVE_TASKS) { const a = await fetch(LIVE_TASKS + '/api/tasks/links' + u.search); return r.fulfill({ status: a.status, json: await a.json() }); }
@@ -110,8 +112,8 @@ const farLinks = () => [[FARA, 'Name the first call', 5], [FARB, 'Test the bigge
         const openThread = async id => { await openList(); await tap(`.ch-list [data-chopen="${id}"]`); await seen('.ch-thread .ch-msgs .bub').first().waitFor(); await nap(900); };
         await openThread(SID);
         await shot('1-chat');
-        if (!ON) {
-          assert.equal(await page.locator('.ch-tasklinks, .ch-tlp').count(), 0, 'switch off: no task link and no task view'); assert.equal(entry.linkReads, 0, 'switch off: Tasks is never asked');
+        if (OLD) {
+          assert.equal(await page.locator('.ch-tasklinks, .ch-tlp').count(), 0, 'an older Tasks: no task link and no task view');
           entry.ok = true; report.push(entry); continue;
         }
         const box = () => page.evaluate(() => { const f = [...document.querySelectorAll('.ch-thread .ch-compose')].find(n => n.getClientRects().length); return { words: f.querySelector('textarea').value, to: f.querySelector('.ch-reply-task b')?.textContent || '', hint: f.querySelector('textarea').placeholder, files: f.querySelectorAll('.ch-tray > *').length, boxes: [...document.querySelectorAll('.ch-compose textarea')].filter(n => n.getClientRects().length).length }; });

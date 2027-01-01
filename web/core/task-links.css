@@ -1,0 +1,76 @@
+/* Reply to one task in a chat (humanitylabs-org/wizard-ux#3378): the look of
+ * core/chats-tasklinks.js in the current Look's own colours: the named links above a reply, one task's view (beside the
+ * chat, or in front of it) and the line over the message box that says where it goes. */
+
+/* ---------- the links above a reply ---------- */
+html:root .ch-tasklinks { display: flex; flex-direction: column; align-self: stretch; gap: 2px; width: 100%; max-width: 560px; margin: 6px 0 4px; container-type: inline-size; }
+html:root .ch-tl { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto 18px; align-items: center; gap: 2px 10px; width: 100%; min-height: 44px; padding: 6px 10px; box-sizing: border-box; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--wz-text); font: inherit; font-size: .9375rem; text-align: left; cursor: pointer; }
+html:root .ch-tl b { grid-column: 2; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+html:root .ch-tl span { grid-column: 4; color: var(--tl-ink); font-size: .8125rem; }
+html:root .ch-tl em { grid-column: 3; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--wz-accent) 18%, transparent); color: var(--wz-text); font-size: .75rem; font-style: normal; }
+/* little room (a narrow split, larger text): the status goes under the title */
+@container (max-width: 21rem) {
+  html:root .ch-tl { grid-template-columns: 12px auto minmax(0, 1fr) 18px; }
+  html:root .ch-tl b { grid-column: 2 / 4; }
+  html:root .ch-tl em { grid-row: 2; grid-column: 2; }
+  html:root .ch-tl span { grid-row: 2; grid-column: 2 / 4; }
+  html:root .ch-tl em + span { grid-column: 3; }
+  html:root .ch-tl > svg { grid-row: 1 / 3; grid-column: 4; }
+}
+html:root .ch-tl:is(:hover, .on) { background: color-mix(in srgb, var(--wz-accent) 14%, transparent); }
+html:root .ch-tl.on { border-color: color-mix(in srgb, var(--wz-accent) 45%, transparent); }
+html:root :is(.ch-tl, .ch-tlp) svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:root .ch-tl > svg { grid-column: 5; color: var(--wz-text-2, var(--ink-2)); }
+
+/* each task's own status: a green dot, an amber dot, a turning ring */
+html:root :is(.ch-tl, .ch-tlp) { --tl-ink: var(--wz-text-2, var(--ink-2)); }
+html:root [data-state="ready_for_review"]:is(.ch-tl, .ch-tlp) { --tl-ink: var(--green, var(--wz-text)); }
+html:root [data-state="needs_input"]:is(.ch-tl, .ch-tlp) { --tl-ink: var(--amber, var(--wz-text)); }
+html:root [data-state="working"]:is(.ch-tl, .ch-tlp) { --tl-ink: var(--wz-accent); }
+html:root .ch-tl-dot { flex: none; justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--tl-ink); }
+html:root [data-state="working"] .ch-tl-dot { width: 12px; height: 12px; box-sizing: border-box; border: 2px solid var(--tl-ink); border-top-color: transparent; background: none; animation: ch-tl-turn 1.1s linear infinite; }
+@keyframes ch-tl-turn { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { html:root [data-state="working"] .ch-tl-dot { animation: none; } }
+
+/* ---------- one task's view ---------- */
+html:root .ch-tlp { position: absolute; z-index: 6; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--wz-panel); color: var(--wz-text); outline: none; }
+html:root .ch-thread.ch-tl-beside:not(#_) { padding-right: 50%; box-sizing: border-box; }
+html:root .ch-tl-beside > .ch-tlp { inset: 0 0 0 auto; width: 50%; border-left: 1px solid var(--wz-border); }
+html:root .ch-tl-front > .ch-tlp { inset: var(--tl-top, 0px) 0 var(--tl-low, 0px); }
+html:root .ch-tl-front > :is(.ch-msgs, .ch-jump, .ch-latest) { visibility: hidden !important; }
+html.wos-doc-scroll:root .ch-tl-front > .ch-tlp { position: fixed; z-index: 49; }
+/* a project's own side panel gives its place to the task until it is closed */
+html:root :is(.ch-tl-beside, .ch-tl-front) > .ch-pjside { display: none !important; }
+html:root .ch-tlp-nav { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 12px; border-bottom: 1px solid var(--wz-border); background: inherit; }
+html:root .ch-tlp button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; }
+html:root .ch-tlp button:hover { background: color-mix(in srgb, var(--wz-accent) 14%, transparent); }
+html:root .ch-tlp button:disabled { opacity: .35; background: none; cursor: default; }
+html:root .ch-tlp .ch-tlp-b { margin-right: auto; }
+html:root .ch-tlp-nav span { color: var(--wz-text-2, var(--ink-2)); font-size: .875rem; white-space: nowrap; }
+html:root .ch-tlp-in { max-width: 620px; padding: 18px 20px 32px; }
+html:root .ch-tlp-in small { color: var(--wz-accent); font-size: .8125rem; font-weight: 600; }
+html:root .ch-tlp h2 { margin: 2px 0 6px; font-size: 1.25rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+html:root .ch-tlp-st { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 0 6px; }
+html:root .ch-tlp-st span { display: inline-flex; align-items: center; gap: 8px; color: var(--tl-ink); font-size: .9375rem; }
+html:root .ch-tlp .ch-tlp-src { margin-left: auto; color: var(--wz-accent); }
+html:root .ch-tlp .ch-tlp-fold { margin-left: -8px; color: var(--wz-text-2, var(--ink-2)); }
+html:root .ch-tlp-fold[aria-expanded="true"] svg { rotate: 90deg; }
+html:root .ch-tlp-done { margin: 0 0 8px; padding: 0 0 0 26px; color: var(--wz-text-2, var(--ink-2)); font-size: .9375rem; line-height: 1.6; }
+html:root .ch-tlp h3 { margin: 14px 0 8px; font-size: 1.0625rem; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+html:root .ch-tlp-d { margin: 8px 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+html:root .ch-tlp ol { margin: 0; padding: 0; list-style: none; counter-reset: tl; }
+html:root .ch-tlp ol li { display: flex; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--wz-border); line-height: 1.45; counter-increment: tl; overflow-wrap: anywhere; }
+html:root .ch-tlp ol li:last-child { border-bottom: 0; }
+html:root .ch-tlp ol li::before { content: counter(tl); flex: none; min-width: 1ch; color: var(--wz-accent); font-weight: 650; }
+html:root .ch-tlp-you { margin: 18px 0 0; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--wz-accent) 16%, transparent); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+html:root .ch-tlp-you b { display: block; color: var(--wz-text-2, var(--ink-2)); font-size: .8125rem; font-weight: 600; }
+
+/* ---------- where the message box goes ---------- */
+html:root .ch-compose .ch-reply.ch-reply-task { align-items: center; padding: 0 0 0 10px; border: 0; border-radius: 0; background: none; color: var(--wz-accent); }
+html:root .ch-reply-task > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:root .ch-compose .ch-reply-task .ch-reply-t b { color: var(--wz-accent); }
+html:root .ch-compose .ch-reply-task.is-gone, html:root .ch-compose .ch-reply-task.is-gone .ch-reply-t b { color: var(--amber, var(--wz-text)); }
+html:root .ch-compose:has(.ch-reply-task.is-gone) .ch-mic { display: none; }
+html:root :is(.ch-tl, .ch-tlp button, .ch-reply-task button):focus-visible { outline: 2px solid var(--wz-accent); outline-offset: -2px; }
+/* beside the view the box has the chat's half to itself: the corner orb is over the view, so no room is kept for it */
+html:root .ch-thread.ch-tl-beside > :is(.ch-compose, .ch-swrow):not(#_):not(#_) { max-width: calc(100% - 24px); }

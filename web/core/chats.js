@@ -687,7 +687,7 @@ window.WizCore.chats = function createChats(H) {
   listpaintLate({ closeStream });
   /* Painting a thread; core/chats-threadpaint.js. */
   const { renderThread, bindLate: threadpaintLate } = window.WizCore.chatsParts.threadpaint({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey: (...a) => draftKey(...a), esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteCardsHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, projects, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle });
-  /* Reply to one linked task of a chat (issue 3378, switch wizard/task-replies): its links, its view and where the message box goes; core/chats-tasklinks.js. */
+  /* Reply to one linked task of a chat (issue 3378): its links, its view and where the message box goes; core/chats-tasklinks.js. */
   window.WizCore.taskLinks = window.WizCore.chatsParts.tasklinks({ CH, ch, chanFace, clip, elOf: (...a) => elOf(...a), esc, H, isWorking, jumpToMessage, KIT, LIVE, loadDraft: (...a) => loadDraft(...a), OUTBOX, renderThreadLive, renderThreadNow, saveDraft: (...a) => saveDraft(...a), toast, W });
   /* ---- drafts: one per thread (and one for a new chat), kept across reloads ---- */
   // An agent's new chat keeps its own slot ('agentnew:<id>'), so it never shows in (or takes) the main Drafts.

@@ -1360,7 +1360,7 @@
       "status": "not-exercised",
       "source": "web/core/chats-tasklinks.js",
       "kind": "read",
-      "note": "The tasks linked to the open chat (switch wizard/task-replies, off by default; wizard-ux issue 3378). Asked only while the switch is on and the Tasks app is installed. tests/task-replies.test.mjs and tests/qa-task-replies.cjs cover it."
+      "note": "The tasks linked to the open chat (wizard-ux issue 3378). Asked only when the Tasks app is installed. tests/task-replies.test.mjs and tests/qa-task-replies.cjs cover it."
     },
     "/wizard/v1/thread-done": {
       "status": "not-exercised",
