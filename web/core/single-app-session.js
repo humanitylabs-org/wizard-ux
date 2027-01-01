@@ -383,12 +383,29 @@
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
   // Reuse the shared link/media utilities, but never their desk-placement action.
   // Wisdom's selection Search uses window.open; without this guard it is a dead tap in Android.
+  const notHere = () => toast('!', 'Use your device Home to switch apps');
   const links = window.WizLinks?.mount({ parent:document.body, mode:'sheet', popups:true, allowURL:u => {
     if (!u || (u.origin === location.origin && (policy.isShell(u.href) || /%(?:2f|5c|2e|25)/i.test(u.pathname)))) {
-      toast('!', 'Use your device Home to switch apps'); return false;
+      notHere(); return false;
     }
     return true;
   } });
+  // A link to another Wizard app opens that app over this one, with its services, in both boundary modes (wizard-ux issue
+  // 3410). False: not an installed app's page, the sheet takes it.
+  const openOther = url => {
+    const at = links.state();
+    return (at.open && at.url === new URL(url, location.href).href) || window.WizLinks.popup?.(url) === true; // a double tap opens it once
+  };
+  if (links) links.route = openOther;
+  // Wizard's own links (core/deeplink.js route asks here, as this window has no shell handlers): ?open=<app>&page= opens
+  // the app; Wizard itself, a chat or an app that is not installed can't open here, and it says so.
+  window.WizCore.oneAppLink = u => {
+    const DL = window.WizCore.deeplink, d = DL.parse(u.href), target = d?.open ? registry.APP[d.open] : null;
+    if (!links || !target?.url) return notHere();
+    const page = DL.pageOf(target, d.page), to = page || target.url;
+    if (target.id !== (app?.id || id)) { if (!openOther(to)) links.open(to); return; }
+    links.close(); if (page) window.__wosSessionGo(page); // this window's own app
+  };
   // EXTEND the single-app host, REUSE the real Chats host. No nested shell, workspace or second composer.
   const threadWindow = { id:wid, appId:id, app:'frame', thread:null };
   // Send to Wizard (core/share-wizard.js, wizard-ux issue 1745): the app's Forward to Wizard sends through this real
@@ -410,7 +427,7 @@
       title: w => policy.displayName(app || {id, name:'Thread'}),
       viewContext: (_, how = 'text') => ({kind:'thread', appId:threadWindow.appId}),
       visible: () => frame?.isConnected ? [wid] : [], front: () => wid,
-      openLink: url => links?.open(url),
+      openLink: url => links && (openOther(url) || links.open(url)),
       captureBusy: () => !!window.WizAppCapture?.getState?.()?.active,
     }) || null;
     chats?.bind(win);
