@@ -78,6 +78,9 @@ async function boot(browser, boundary, appWindows = false) {
       await w.tap(CAL.url, id);
       ok(!(await w.sheet()).open && /switch apps/.test(await w.p.evaluate(() => document.getElementById('toast').textContent)), `${say}${id}: nothing to open here, and it says so`);
     }
+    // The same link from this window's own pages (a chat reply, Look up) goes through the deep link, never a reload.
+    ok(await w.p.evaluate(() => WizCore.deeplink.route('/?open=qa-notes')) && (await until(w.sheet).then(() => w.sheet())).url === ORIGIN + NOTES.url, say + 'a chat reply\'s app link opens the app too');
+    await w.p.evaluate(() => __wosNativeBack()); await nap(600);
     await w.tap(CAL.url, 'self');
     ok(!(await w.sheet()).open && !!(await w.frame('/qa-calendar/day/2')), say + 'a link to this window\'s own app opens that page in place');
     await w.ctx.close();

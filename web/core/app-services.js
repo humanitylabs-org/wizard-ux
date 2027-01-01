@@ -199,7 +199,7 @@
     const detachBoundary = window.WizBrowserBoundary?.enabled ? window.WizBrowserBoundary.attach(frame, { home: appHome(url) }) : null;
     const stopNav = detachBoundary ? (st.boundaryNav = true, trackNav(st)) : null;
     // A sandboxed document that answers on a new channel learns a pending shell update, as a connecting one does.
-    const onBoundaryReady = () => { if (available && boundaryLive(st)) window.WizBrowserBoundary.notice(frame, 'update', { available }); reloadOwn(st); };
+    const onBoundaryReady = () => { if (available && boundaryLive(st)) window.WizBrowserBoundary.notice(frame, 'update', { available }); reloadOwn(st); edgeTell(st); };
     if (detachBoundary) frame.addEventListener('wizard:boundary-ready', onBoundaryReady);
     const detachServices = st.detach;
     st.detach = () => { detachReading?.(); stopNav?.(); detachBoundary?.(); if (detachBoundary) frame.removeEventListener('wizard:boundary-ready', onBoundaryReady); detachServices(); queueSweep(); };
@@ -931,6 +931,7 @@
     const doc = source.document;
     if (st.doc && st.doc !== doc) reset(st);
     st.doc = doc; if (client !== undefined) st.client = client; st.lastAlive = Date.now();
+    edgeTell(st);
     const check = () => { if (!valid(st, doc)) throw fault('App frame is no longer authorized'); st.lastAlive = Date.now(); };
     const shareAlive = () => frames.get(st.frame) === st && st.frame.isConnected && valid(st, st.doc);
     const hold = (reason, options = {}) => {
@@ -1200,6 +1201,20 @@
   // The document a fresh-data ask is for: the connected same-origin document, or, for a sandboxed app (browser
   // boundary), the verified document now answering on its channel (its generation).
   const freshDocOf = st => st.doc || (boundaryLive(st) ? 'boundary:' + window.WizBrowserBoundary.gen(st.frame) : null);
+  /* The iPhone's edge swipe in an app's window (core/edge-back.js, issue 3404): only the shell knows where the frame sits
+   * and how far Text size zooms it, so it says how much of the edge strip the frame covers: to each new document, and
+   * again when that changes (checked every second, and at once after a resize or a move). Nothing off iOS. */
+  function edgeTell(st) {
+    const doc = window.WizEdgeBack?.on ? freshDocOf(st) : null; if (!doc) return;
+    const px = window.WizEdgeBack.reach(st.frame);
+    if (st.edgeDoc === doc && st.edgePx === px) return;
+    if (valid(st, st.doc)) { try { st.frame.contentWindow.postMessage({ type: 'wizard:app:edge', version: VERSION, px }, ORIGIN); } catch (_) { return; } }
+    else if (!boundaryLive(st) || !window.WizBrowserBoundary.notice(st.frame, 'edge', { px })) return;
+    st.edgeDoc = doc; st.edgePx = px;
+  }
+  const edgeTick = () => { for (const st of frames.values()) edgeTell(st); };
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, edgeTick);
+  for (const type of ['resize', 'pointerup', 'transitionend', 'animationend']) addEventListener(type, edgeTick, true);
   function freshTick(now = Date.now()) {
     if (document.hidden) return;
     for (const st of frames.values()) {
@@ -1327,11 +1342,13 @@
       if (!armed && navigator.userActivation?.isActive) { history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true; }
       if (!watcher && 'CloseWatcher' in window) { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; consume(); setTimeout(arm, 0); }; }
     }
+    window.WizEdgeBack?.install({ back: consume });
     rootArm = arm; document.addEventListener('pointerdown', arm, true);
     addEventListener('popstate', e => {
       if (e.state?.__wizardApp?.version === VERSION) return;
       armed = false;
-      consume(); history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true;
+      if (!window.WizEdgeBack?.lately()) consume(); // not a second step for the edge swipe edge-back.js already took
+      history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true;
     });
   }
   // Only a trusted installed catalog capability admits app voice input.

@@ -1,6 +1,6 @@
 # Shared components
 
-Back: `WizEscapeBack`,`WosBack`; `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps; ownList skips legacy lists. `WizAppServices.back` keeps root apps.
+Back: `WizEscapeBack`,`WosBack`,`WizEdgeBack` (iOS); `WizChatsHost.registerBack`/back.push share recency. `WosSkinHost` boots AI apps; ownList skips legacy lists.
 
 [Contracts](component-contract-details.md). [Style guide](https://github.com/humanitylabs-org/wizard-os/blob/main/style/APP-DESIGN-RULES.md). [Reuse gate](app-reuse-gate.md).
 

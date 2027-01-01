@@ -143,7 +143,7 @@
     consume() { const d = parse(location.href); strip(); if (d) run(d, null, true); return d; },
     /* A link clicked inside the app. True when it was ours and is now open in-app. src = the tapped link, so
      * an app it opens knows where it came from (Back closes it and lands there again). */
-    route(href, src) { let u; try { u = new URL(href, location.href); } catch (e) { return false; } if (!isOwn(u)) return false; if (!H) return false; /* an app's own window (wizard-ux issue 3410): nothing here opens it, the caller's sheet answers */ const d = parse(u.href); if (!d) return !/[?&](session|view|video|open|agent)=/.test(u.search); /* a plain link to this shell: we are already here, never open Wizard inside Wizard */ run((u.pathname === '/' || u.pathname === '/wizard/') && d.session ? { session: d.session } : d, src); return true; },
+    route(href, src) { let u; try { u = new URL(href, location.href); } catch (e) { return false; } if (!isOwn(u)) return false; if (!H && C.oneAppLink) { C.oneAppLink(u); return true; } /* an app's own window has no shell handlers (wizard-ux issue 3410, core/single-app-session.js) */ const d = parse(u.href); if (!d) return !/[?&](session|view|video|open|agent)=/.test(u.search); /* a plain link to this shell: we are already here, never open Wizard inside Wizard */ run((u.pathname === '/' || u.pathname === '/wizard/') && d.session ? { session: d.session } : d, src); return true; },
     // A shell has registered its handlers (the Android app asks before routing an app icon's link: wizard-ux#2713).
     get ready() { return !!H; },
     get log() { return window.__deeplinkLog || []; },

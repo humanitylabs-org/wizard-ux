@@ -950,6 +950,8 @@
         if (!NOTICE_REASONS.includes(data?.reason)) return false;
         send(st, 'notice', { kind, reason: data.reason }); return true;
       }
+      // How much of the iPhone's left-edge strip lies over this window, in its own px (core/edge-back.js).
+      if (kind === 'edge') { if (!Number.isFinite(data?.px)) return false; send(st, 'notice', { kind, px: data.px }); return true; }
       if (kind === 'share') { send(st, 'notice', { kind }); return true; } // a share is waiting: pull it (share.pending)
       if (kind === 'capture') {
         // Recording: an event of a session this document started or attached (level, pcm, chunk, state, warn, info), or
