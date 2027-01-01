@@ -11,7 +11,7 @@ const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const web = path.resolve(process.env.QA_WEB || path.join(__dirname, '../web')), origin = 'https://update-held-3393.test', prefix = '/wizard-os-home/';
 const broken = process.env.QA_EXPECT === 'broken', out = process.env.QA_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'update-held-'));
 fs.mkdirSync(out, { recursive: true });
-const ALL = ['phone', 'desktop'].flatMap(s => ['take', 'typed', 'reply', 'two', 'delete', 'box-away'].map(k => `${s}-${k}`));
+const ALL = ['phone', 'desktop', 'narrow'].flatMap(s => ['take', 'typed', 'reply', 'two', 'delete', 'box-away'].map(k => `${s}-${k}`));
 const CASES = (process.env.QA_CASES || ALL.join(',')).split(',');
 const LINE = 'Waiting while WizardOS updates · sends when it’s done';
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -22,9 +22,9 @@ const STATUS = { mode: 'ask', chosen: true, channel: 'latest', installed: '0.3.2
 const host = (phase, result = null) => ({ id: 'u1', phase, target: '0.3.243', result, reason: null, at: Math.floor(Date.now() / 1000) });
 
 async function run(browser, name) {
-  const phone = name.startsWith('phone'), kind = name.replace(/^(phone|desktop)-/, ''), e = { name, errors: [], runs: [], stt: 0 };
+  const phone = name.startsWith('phone'), kind = name.replace(/^(phone|desktop|narrow)-/, ''), e = { name, errors: [], runs: [], stt: 0 };
   let status = { ...STATUS, host_update: kind === 'box-away' ? null : host('updating') }, away = kind === 'box-away';
-  const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1280, height: 860 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : name.startsWith('narrow') ? { width: 900, height: 800 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.addInitScript(shell => { if (window === top) for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula' })) localStorage.setItem(k, v); }, phone ? 'phone' : 'desktop');

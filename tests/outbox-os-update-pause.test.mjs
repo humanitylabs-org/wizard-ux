@@ -74,7 +74,7 @@ const MESSAGE = { kind: 'reply', sessionId: 'synthetic', text: 'hello', model: '
 function chat() {
   const runs = [];
   const c = client({ fetch: async (url, o = {}) => {
-    if (o.method === 'POST' && /\/v1\/runs$/.test(String(url))) { runs.push(o); return new Response(JSON.stringify({ run_id: 'run-1', status: 'running' }), { status: 202 }); }
+    if (o.method === 'POST' && /\/v1\/runs(\?|$)/.test(String(url))) { runs.push({ url: String(url) }); return new Response(JSON.stringify({ run_id: 'run-1', status: 'running' }), { status: 202 }); }
     return new Response('{}', { status: 200 });
   } });
   return { ...c, runs };
@@ -112,3 +112,15 @@ test('a held message that is deleted keeps its never-sent mark in the small reco
   const left = c.api.get(it.id);
   assert.equal(left.state, 'sent'); assert.equal(left.compact, true); assert.equal(left.withdrawn, true);
 });
+
+for (const [kind, agent] of [['main', ''], ['host-profile', 'host-ops'], ['container', 'box'], ['restricted', 'locked']]) {
+  test(`${kind}: a held message says the same and goes to its own agent once the update is over`, async () => {
+    const c = chat(), it = await c.api.enqueue({ ...MESSAGE, ...(agent ? { agent } : {}) });
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(c.api.updateHold(it.id), LINE); assert.equal(c.runs.length, 0);
+    c.flow.paused = false; c.fire('wos:sending-paused', { paused: false });
+    await until(() => c.api.get(it.id)?.state === 'sent');
+    assert.equal(c.runs.length, 1);
+    assert.equal(new URL(c.runs[0].url, 'https://synthetic.test').searchParams.get('agent') || '', agent);
+  });
+}
