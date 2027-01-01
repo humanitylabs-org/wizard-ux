@@ -24,7 +24,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function vtTab(d, pinned) {
     const open = d.desk != null, on = open && frontDesk() === d.desk;
     const name = navName(d.id, d.name || appName(d.id) || d.id), n = d.id === CHATS ? '' : badgeText(d.id);
-    const b = el('div', 'aad-vtab' + (on ? ' is-on' : '') + (pinned ? ' is-pinned' : '') + (pinned && open ? ' is-run' : '') + (open ? '' : ' is-closed'), { role: 'tab', tabindex: on ? '0' : '-1', 'aria-selected': String(on), ...(open ? { 'data-desk': String(d.desk) } : {}), 'data-app': d.id, title: name + (n ? ` · ${n} new` : '') + (open ? '' : ' · not open'), 'aria-label': name + (n ? `, ${n} new` : '') + (pinned ? ', pinned' : '') + (open ? '' : ', not open') });
+    const b = el('div', 'aad-vtab' + (on ? ' is-on' : '') + (pinned ? ' is-pinned' : '') + (pinned && open ? ' is-run' : '') + (open ? '' : ' is-closed'), { role: 'tab', tabindex: on ? '0' : '-1', 'aria-selected': String(on), ...(open ? { 'data-desk': String(d.desk) } : {}), 'data-app': d.id, title: name + (n ? ` · ${n} new` : '') + (open ? ' · open' : ' · not open'), 'aria-label': name + (n ? `, ${n} new` : '') + (pinned ? ', pinned' : '') + (open ? ', open' : ', not open') });
     const ic = el('span', 'aad-vti');
     // (a second Chats desk: the chats glyph on the accent, as on the Desks view)
     let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(chatsGlyph(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' }))); } else t0 = appTile(d.id, 'aad-tile is-vt');
