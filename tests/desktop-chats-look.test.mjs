@@ -39,7 +39,7 @@ test('issue 3040: AI apps desktop: 40 px circles, finer stroke, hairline at the 
 
 test('issue 3040: a selected row and the Draft row: two different fills, the Draft the richer', () => {
   const on = world();
-  assert.equal(on('b-row', 'background'), 'var(--dcl-sel)');
+  assert.equal(on('b-row', 'background'), 'var(--ocb-fill)', 'the open row (wizard-ux#3424)');
   assert.equal(on('draft', 'background'), 'var(--dcl-draft)');
   assert.equal(on('draft-emo', 'width'), '40px', 'the pencil in a circle like the rows');
   assert.equal(on('draft', 'padding'), '6px 40px 6px 12px', 'its text on the rows\' text column, room kept for ×');
