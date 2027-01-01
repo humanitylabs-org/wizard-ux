@@ -25,7 +25,7 @@
  * gets stays the same). The last badge and title bar are sent again on every
  * new channel (the shell clears the title bar on each load), and a title-bar tap comes back as `tool` (onTool).
  * The shell's notices come as `notice`: `update` (a new shell is ready: { version } or null, onUpdate) and `refresh`
- * (read your data again, with the reason: onRefresh) and `share` (a share is waiting: onShare pulls it), the same
+ * (read your data again, with the reason: onRefresh) and `share` (a share is waiting: onShare pulls it) and `edge` (the iPhone's edge strip over this window: onEdge), the same
  * signals a same-origin app gets as wizard:app:update / wizard:app:refresh / wizard:app:share.
  * App keys (data-wz-key): while the shell's layout presses app keys (`app` in hello / keys), this page reports its live
  * ⌥ keys as `keys.app` (key, label, box in this window), holds back ⌥ + one of them and sends it as `input`, and on
@@ -64,7 +64,7 @@
   // The shell's origin: our URL's own origin (the frame was loaded from the shell's host; only the document is opaque).
   const SHELL = location.origin;
   // home: this window's own app path from the shell's hello (e.g. /notes/), so app-client.js knows which links leave it.
-  let home = '', channel = '', back = null, toHome = null, applyTheme = null, onTool = null, onUpdate = null, onRefresh = null, onShare = null, onCapture = null, onVoice = null, onReady = null, onNet = null, onIdb = null, serial = 0, claimed = new Set();
+  let home = '', channel = '', back = null, toHome = null, applyTheme = null, onTool = null, onUpdate = null, onRefresh = null, onShare = null, onEdge = null, onCapture = null, onVoice = null, onReady = null, onNet = null, onIdb = null, serial = 0, claimed = new Set();
   // App keys (data-wz-key): WizardApp's own live list and press (core/app-client.js keys), used only while the shell's
   // layout presses app keys (`app` in hello / keys).
   let appKeys = null, appPress = null, appOn = false, appSent = '', appQueued = false, appKeyNow = [];
@@ -336,6 +336,7 @@
     }
     if (d.op === 'notice') {
       if (d.kind === 'refresh' && ['visible', 'focus', 'poll', 'agent'].includes(d.reason)) { try { onRefresh?.(d.reason); } catch (_) {} }
+      if (d.kind === 'edge' && typeof d.px === 'number') { try { onEdge?.(d.px); } catch (_) {} }
       if (d.kind === 'share') { try { onShare?.(); } catch (_) {} }
       if (d.kind === 'idb' && typeof d.name === 'string' && d.name.length <= 256) { try { onIdb?.(d.name); } catch (_) {} }
       if (d.kind === 'capture' && CAPTURE_EVENTS.includes(d.event) && (d.id === undefined || (typeof d.id === 'string' && d.id.length <= 128))) {
@@ -488,7 +489,7 @@
   }
   window.WizBoundaryClient = Object.freeze({
     // WizardApp hands over its own Back and theme functions; then we ask the shell for a hello on a fresh channel.
-    connect({ onBack, onHome, onTheme, onTool: tap, onUpdate: upd, onRefresh: fresh, onShare: shared, onCapture: recording, onVoice: voice, onReady: hello, onNet: net, onIdb: idb, keys: listKeys, press } = {}) {
+    connect({ onBack, onHome, onTheme, onTool: tap, onUpdate: upd, onRefresh: fresh, onShare: shared, onEdge: edge, onCapture: recording, onVoice: voice, onReady: hello, onNet: net, onIdb: idb, keys: listKeys, press } = {}) {
       onNet = typeof net === 'function' ? net : null; onIdb = typeof idb === 'function' ? idb : null;
       appKeys = typeof listKeys === 'function' ? listKeys : null; appPress = typeof press === 'function' ? press : null;
       onCapture = typeof recording === 'function' ? recording : null; onVoice = typeof voice === 'function' ? voice : null; onReady = typeof hello === 'function' ? hello : null;
@@ -496,6 +497,7 @@
       onTool = typeof tap === 'function' ? tap : null;
       onUpdate = typeof upd === 'function' ? upd : null; onRefresh = typeof fresh === 'function' ? fresh : null;
       onShare = typeof shared === 'function' ? shared : null;
+      onEdge = typeof edge === 'function' ? edge : null;
       try { parent.postMessage({ type: TYPE, version: VERSION, op: 'boot' }, SHELL); } catch (_) {}
     },
     get ready() { return !!channel; },

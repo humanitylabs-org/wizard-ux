@@ -776,6 +776,13 @@
       ],
       "note": "Skin host built-in: the phone Chats list header row (desktop-style list, wizard-ux issue 1236); no-op on desktop"
     },
+    "core/edge-back.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "The iPhone/iPad left-edge swipe as Wizard's own Back (iOS browsers only); app-client.js loads it in app frames"
+    },
     "core/edge-peek.js": {
       "loadedBy": [
         "phone",
@@ -1966,6 +1973,7 @@
     "core/dom-morph.js",
     "core/downloads.css",
     "core/downloads.js",
+    "core/edge-back.js",
     "core/edge-peek.js",
     "core/escape-back.js",
     "core/experience.js",

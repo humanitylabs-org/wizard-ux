@@ -526,6 +526,8 @@
     return 'root'; // Android always consumes, including repeated root Back.
   };
   window.WizAppServices?.guardBack(() => { window.__wosNativeBack(); return true; }, toast);
+  // The slim page loads edge-back.js after the app: guardBack found none yet.
+  if (slim) window.WizPinDoc.arrived().then(() => window.WizEdgeBack?.install({ back: window.__wosNativeBack }));
   window.WizCore.bridge?.handle({ back:window.__wosNativeBack, dictation: text => { if (chats?.isHosted(wid)) chats.insertText(wid, text); } });
   /* App windows (wizard-os issue 650): the Android app opens this window for a link to a page
    * of this app with ?app-path= (a new window) or __wosSessionGo (an open one). Only a page inside the app is followed. */
