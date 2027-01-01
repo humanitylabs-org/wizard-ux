@@ -1,6 +1,6 @@
 'use strict';
-// Signal sweep card buttons (wizard-ux issue 1586; on for everyone since wizard-ux issue 1778, no switch) in a real browser, built on the Open /
-// Send to inbox harness (tests/qa-agent-inbox-open-send.cjs). Disposable synthetic transport only: a fake box serves a
+// Signal sweep card buttons (wizard-ux issue 1586; on for everyone since wizard-ux issue 1778, no switch) in a real browser, built like the other
+// agent inbox browser checks. Disposable synthetic transport only: a fake box serves a
 // Daily thread whose history ends with the card row (display_kind agent_sweep, as wizard-agent-service
 // server/agent-sweep.mjs cardRow() adds it), keeps the inbox records, answers PATCH /wizard/v1/agent-inbox/<id>,
 // POST /wizard/v1/agent-inbox/<card>/yes-to-all and GET /wizard/v1/agent-inbox/sweep from them.
