@@ -8,7 +8,8 @@
 //   2. opening an unread decision: 5 -> 4, the row looks read, the amber dot stays; answering it clears the dot, still 4;
 //   3. a new reply, and Mark unread, bring the look and the count back together;
 //   4. Sent: the plain arc (running, helper, running with a watcher), a still grey clock (only a watcher), no mark
-//      (finished, unread result: Smart inbox); the watcher through reload, trigger, completion and cancellation.
+//      (finished, unread result: Smart inbox); the watcher through reload, trigger, completion and cancellation;
+//   5. Sent's badge counts the arcs, never the clock, and is gone while only the clock is left (wizard-ux#3388).
 // Usage: QA_PLAYWRIGHT=<module> [QA_SHELLS=phone,desktop,narrow] [QA_SKINS=nebula,obsidian-light] [QA_OUT=dir] node tests/qa-clear-chat-marks.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -138,8 +139,12 @@ const report = { web, cases: [] };
         const ring = await page.evaluate(() => { const b = [...document.querySelectorAll('.ch-list [data-chopen="u-res1"]')].find(n => n.getClientRects().length), at = () => { const c = getComputedStyle(b); return [c.outlineStyle, c.outlineWidth, c.boxShadow].join(' '); }; const rest = at(); b.focus({ focusVisible: true }); const f = at(); b.blur(); return { rest, f }; });
         assert.notEqual(ring.f, ring.rest, 'keyboard focus shows on an unread row ' + JSON.stringify(ring));
         await go('sent');
-        const sent = async (want, label) => {
-          const st = await look(); entry.steps[label] = st;
+        const badge = async (n, label) => {
+          const got = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-chpill="sent"]')].find(x => x.getClientRects().length); return { text: b.querySelector('[data-pbadge]')?.textContent || '', label: b.getAttribute('aria-label') || '' }; });
+          assert.deepEqual(got, n ? { text: String(n), label: `Sent, ${n} running` } : { text: '', label: '' }, 'Sent badge: ' + label);
+        };
+        const sent = async (want, label, n) => {
+          const st = await look(); entry.steps[label] = st; await badge(n, label);
           for (const [id, m] of Object.entries(want)) {
             const r = st.rows[id], why = `${label} ${id} ${JSON.stringify(st.rows)}`; assert.ok(r, 'listed: ' + why);
             assert.equal(r.mark, m, 'mark: ' + why); assert.equal(r.dots, 0, 'no dot: ' + why); assert.equal(r.label, { working: 'Working', waiting: 'Waiting', '': '' }[m], why);
@@ -148,18 +153,25 @@ const report = { web, cases: [] };
           }
           return st;
         };
-        await sent({ 's-run': 'working', 's-help': 'working', 's-both': 'working', 's-watch': 'waiting' }, 'sent'); await shot('2-sent');
+        await sent({ 's-run': 'working', 's-help': 'working', 's-both': 'working', 's-watch': 'waiting' }, 'sent', 3); await shot('2-sent');
         await page.emulateMedia({ reducedMotion: 'reduce' }); const slow = await look(); await page.emulateMedia({ reducedMotion: null });
         assert.ok(parseFloat(slow.rows['s-run'].secs) >= 3 && slow.rows['s-watch'].anim === 'none', 'reduced motion ' + JSON.stringify(slow.rows));
-        await page.reload(); await open(); await go('sent'); await sent({ 's-watch': 'waiting', 's-run': 'working' }, 'after reload');
-        T['s-watch'].status = 'running'; await refresh(); await sent({ 's-watch': 'working' }, 'triggered');
-        delete T['s-watch'].status; await refresh(); await sent({ 's-watch': 'waiting' }, 'idle again');
+        await page.reload(); await open(); await go('sent'); await sent({ 's-watch': 'waiting', 's-run': 'working' }, 'after reload', 3);
+        T['s-watch'].status = 'running'; await refresh(); await sent({ 's-watch': 'working' }, 'triggered', 4);
+        delete T['s-watch'].status; await refresh(); await sent({ 's-watch': 'waiting' }, 'idle again', 3);
+        // one running chat and one idle follow-up: 1; only the follow-up left: no badge, its clock row stays; triggered: 1
+        const all = T; T = Object.fromEntries(Object.entries(all).filter(([id]) => !['s-help', 's-both'].includes(id)));
+        await refresh(); await sent({ 's-run': 'working', 's-watch': 'waiting' }, 'one running, one waiting', 1); await shot('2b-one-running');
+        delete T['s-run']; await refresh(); await sent({ 's-watch': 'waiting' }, 'only waiting', 0); await shot('2c-only-waiting');
+        await go('inbox'); await badge(0, 'only waiting, seen from Inbox'); await go('sent');
+        T['s-watch'].status = 'running'; await refresh(); await sent({ 's-watch': 'working' }, 'only waiting, triggered', 1);
+        delete T['s-watch'].status; T = all; await refresh(); await sent({ 's-watch': 'waiting' }, 'all back', 3);
         const gone = async label => { const st = await look(); entry.steps[label] = st; assert.ok(!st.rows['s-watch'] || !st.rows['s-watch'].mark, label + ' clears ' + JSON.stringify(st.rows)); };
         delete T['s-watch'].follow; await refresh(); await gone('watcher completed');
-        T['s-watch'].follow = watch; await refresh(); await sent({ 's-watch': 'waiting' }, 'watcher again');
+        T['s-watch'].follow = watch; await refresh(); await sent({ 's-watch': 'waiting' }, 'watcher again', 3);
         await page.evaluate(() => { window.WizLive.session('s-watch').followUp = null; window.WizLive.emit(); }); delete T['s-watch'].follow; await nap(900); await gone('watcher cancelled');
         // finished in Sent with an unread result (Smart inbox keeps a command's answer there)
-        T['s-done'] = DONE; await flip('wizard/smart-inbox', true); await refresh(); await go('sent'); await sent({ 's-done': '' }, 'finished, unread'); await shot('3-sent-smart'); await flip('wizard/smart-inbox', false); await go('inbox');
+        T['s-done'] = DONE; await flip('wizard/smart-inbox', true); await refresh(); await go('sent'); await sent({ 's-done': '' }, 'finished, unread', 3); await shot('3-sent-smart'); await flip('wizard/smart-inbox', false); await go('inbox');
         // open an unread decision, answer it, a new reply, Mark unread (s-watch and s-done are read Inbox chats by now or counted alike)
         T = Object.fromEntries(Object.entries(T).filter(([id]) => !['s-watch', 's-done'].includes(id))); await refresh();
         await page.reload(); await open();

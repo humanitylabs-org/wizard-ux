@@ -71,7 +71,7 @@ function box({ shell = 'phone', layout = '', secOpen = {}, rows = sessions(), ro
     chanAgentsList: () => [], ibMark: ib.ibMark, ibRow: ib.ibRow, ibTagFace: ib.ibTagFace, ibThreadRow: ib.ibThreadRow, owner: id => id, LIVE, renderChatList() {}, rerenderList() {}, W, winAgent });
   const inboxHtml = (w = W.main, list = rows) => ib.inboxRowsBody(w, list, { awake: NOTES, later: [] });
   const sentHtml = () => { CH.main.sent = true; const h = sent.sentBody(W.main); CH.main.sent = false; return h; };
-  return { rows, W, inboxHtml, sentHtml, count: () => { ib.inboxRowsBody(W.main, rows, { awake: NOTES, later: [] }); return CH.main.inboxN; }, tagHtml: () => ib.tagRowsBody(W.main, { name: 'Trips' }, rows) };
+  return { rows, W, ctx, sends: st.rows, topTabs: sent.topTabs, inboxHtml, sentHtml, count: () => { ib.inboxRowsBody(W.main, rows, { awake: NOTES, later: [] }); return CH.main.inboxN; }, tagHtml: () => ib.tagRowsBody(W.main, { name: 'Trips' }, rows) };
 }
 // Each drawn row by its chat or alert id: its mark, the mark's name, its unread / read look.
 function parse(html) {
@@ -108,6 +108,21 @@ test('Sent: the plain arc, the clock or nothing; the watcher through its life', 
   w.status = 'running'; assert.equal(at().watch.mark, 'working', 'its trigger started real work');
   w.status = 'completed'; assert.equal(at().watch.mark, 'waiting', 'idle again');
   w.followUp = null; w.inSent = true; assert.equal(at().watch.mark, '', 'ended with nothing left to do');
+});
+
+// Sent's badge counts the arcs, never the clock (humanitylabs-org/wizard-ux#3388).
+test('Sent\'s badge: running chats only, none while only a follow-up waits, again once it works (main and routed agents)', () => {
+  for (const routed of ['', 'host-profile', 'container', 'restricted']) {
+    const rows = sessions().filter(s => ['run', 'watch'].includes(s.id)).map(s => routed ? { ...s, agent: routed } : s);
+    const b = box({ rows, routed }), run = rows.find(s => s.id === 'run'), watchRow = rows.find(s => s.id === 'watch');
+    const badge = () => /data-pbadge="sent"[^>]*>(\d+)</.exec(b.topTabs.pills('sent', b.W.main))?.[1] || '';
+    const tab = () => { b.ctx.document.documentElement.dataset.tweaks = 'wizard/top-tabs'; const h = b.topTabs(b.W.main); b.ctx.document.documentElement.dataset.tweaks = ''; return /data-chtab="sent"[^>]*><span>Sent<\/span>(?:<i[^>]*>(\d+)<)?/.exec(h)[1] || ''; };
+    const now = () => [badge(), tab(), parse(b.sentHtml()).watch.mark];
+    assert.deepEqual(now(), ['1', '1', 'waiting'], `${routed}: one running, one waiting`);
+    run.status = 'completed'; b.sends.find(r => r.thread === 'run').state = 'done'; assert.deepEqual(now(), ['', '', 'waiting'], `${routed}: only the waiting one, still listed`);
+    watchRow.status = 'running'; assert.deepEqual(now(), ['1', '1', 'working'], `${routed}: its follow-up works`);
+    watchRow.status = 'completed'; assert.deepEqual(now(), ['', '', 'waiting'], `${routed}: idle again`);
+  }
 });
 
 test('a routed agent\'s own list, its sends in Sent and its folder rows (host-profile, container, restricted)', () => {

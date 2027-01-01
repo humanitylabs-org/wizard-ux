@@ -35,7 +35,8 @@
     "wizard/scheduled-app-checks",
     "wizard/disk-space",
     "wizard/external-drive",
-    "wizard/usb-phone"
+    "wizard/usb-phone",
+    "wizard/box-status"
   ],
   "defaults": [],
   "promotedDefaults": [],

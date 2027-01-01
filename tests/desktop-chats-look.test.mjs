@@ -17,13 +17,14 @@ const ROW = (id, extra = '') => `<div class="ch-row-wrap ch-ib-wrap ch-ib-slim c
 const LIST = `<div class="aad-chan"><div class="ch-list ch-pills ch-ist">
   <section class="ch-sec open" data-sec="drafts"><div class="ch-sec-b"><div class="ch-draft"><button class="ch-row draft" id="draft" data-chdraft="new:x"><span class="emo" id="draft-emo">✎</span><span class="bd"></span></button><button class="ch-draft-x" id="draft-x">×</button></div></div></section>
   <section class="ch-sec ch-act ch-ib open" data-sec="ready"><div class="ch-sec-b" id="group">${ROW('a')}${ROW('b', ' cur')}${ROW('c')}${ROW('d')}</div></section>
-  <div class="ch-pdock"><nav class="ch-pbar" id="bar" role="tablist"><button type="button" role="tab" class="ch-ppill on" id="inbox" data-chpill="inbox">Inbox</button><button type="button" role="tab" class="ch-ppill" id="sent" data-chpill="sent">Sent</button></nav></div>
+  <div class="ch-pdock"><nav class="ch-pbar" id="pbar" role="tablist"><button type="button" role="tab" class="ch-ppill on" id="inbox" data-chpill="inbox">Inbox</button><button type="button" role="tab" class="ch-ppill" id="sent" data-chpill="sent">Sent</button></nav></div>
+  <div class="ch-pill" id="pill" data-sendpill="1" role="status"><span class="pl"><span>Sending · New chat</span></span></div>
 </div></div>`;
 function world({ shell = 'desktop', layout = 'ai-apps' } = {}) {
   const doc = createDocument();
   doc.documentElement.setAttribute('data-shell', shell); if (layout) doc.documentElement.setAttribute('data-layout', layout);
   doc.body.innerHTML = LIST;
-  return (id, prop, opts) => cascade(doc.getElementById(id), SHEETS, opts)[prop]?.value ?? '';
+  return (id, prop, opts) => cascade(id === 'root' ? doc.documentElement : doc.getElementById(id), SHEETS, opts)[prop]?.value ?? '';
 }
 
 test('issue 3040: AI apps desktop: 40 px circles, finer stroke, hairline at the text column, the phone\'s background', () => {
@@ -46,17 +47,28 @@ test('issue 3040: a selected row and the Draft row: two different fills, the Dra
 
 test('issue 3040: the Inbox / Sent bar is centred before the + and the active tab is violet', () => {
   const on = world();
-  assert.deepEqual([on('bar', 'left'), on('bar', 'right'), on('bar', 'margin-inline'), on('bar', 'width')], ['0', '64px', 'auto', '288px']);
-  assert.equal(on('bar', 'max-width'), 'calc(100% - 88px)', 'at least 12 px each side');
+  assert.deepEqual([on('pbar', 'left'), on('pbar', 'right'), on('pbar', 'margin-inline'), on('pbar', 'width')], ['0', '64px', 'auto', 'var(--aad-pbar-w)']);
+  assert.equal(on('root', '--aad-pbar-w'), '288px');
+  assert.equal(on('pbar', 'max-width'), 'calc(100% - 88px)', 'at least 12 px each side');
   assert.equal(on('inbox', 'background-color'), 'var(--dcl-on)');
   assert.equal(on('sent', 'background-color'), '', 'the other tab keeps no fill of its own');
+});
+
+test('issue 3392: the sending / not sent pill is placed from the bar itself, one --wz-space-3 over it', () => {
+  const on = world();
+  assert.equal(on('pbar', 'bottom'), 'var(--aad-pbar-b)'); assert.equal(on('pbar', 'height'), 'var(--aad-pbar-h)');
+  assert.equal(on('pill', 'bottom'), 'calc(var(--aad-pbar-b) + var(--aad-pbar-h) + var(--wz-space-3, 12px))', 'moves with the bar');
+  assert.match(on('pill', '--aad-pill-l'), /var\(--aad-pbar-w\)/, "starts at the bar's left edge");
+  assert.deepEqual([on('root', '--aad-pbar-b'), on('root', '--aad-pbar-h')], ['27px', '48px'], 'the bar itself stays where it was');
+  assert.equal(world({ shell: 'phone', layout: '' })('pill', 'bottom').includes('--aad-pbar'), false, 'the phone keeps its own place');
+  // The painted gap in every state (sending, not sent, waiting, offline) is measured in Chromium by tests/qa-send-pill-gap.cjs.
 });
 
 test('issue 3040: the phone, or the Classic desktop: nothing changes', () => {
   for (const w of [world({ shell: 'phone', layout: '' }), world({ layout: 'classic' })]) {
     assert.notEqual(w('a-av', 'width'), '40px');
     assert.notEqual(w('draft', 'background'), 'var(--dcl-draft)');
-    assert.notEqual(w('bar', 'right'), '64px');
+    assert.notEqual(w('pbar', 'right'), '64px');
     assert.notEqual(w('inbox', 'background-color'), 'var(--dcl-on)');
   }
 });
