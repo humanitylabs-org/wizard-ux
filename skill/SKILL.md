@@ -194,7 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Pick an AI per kind of work**: Your AI for each.
 - **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
-- **Scheduled app checks**: Reads one app on a timer. Only the owner approves one. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Reads one app on a timer. You approve it. Where: Settings › Schedules › App checks.
 - **Secure credential cards**: Keys by card.
 - **Send chat files in fewer taps**: Share on file cards; Messages + too.
 - **Set up an external drive**: Photos to USB.
