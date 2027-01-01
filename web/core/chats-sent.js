@@ -133,14 +133,14 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
   /* Tabs across the top (wizard-ux issue 2081, switch wizard/top-tabs, off by default; Miguel: "Chats should show Inbox /
    * Sent / Tags the same way [as TG style's folders]: plain word plus count, no icon, same size and position"). The same
    * three tabs (same data-chtab taps, same views) as one row of words under the title bar, each with its count when it
-   * has one: Inbox its count (the title's pill, the Chats badge's number), Sent what is still Working, Tags the tags with
+   * has one: Inbox its count (the title's pill, the Chats badge's number), Sent its running count, Tags the tags with
    * something new. The bottom bar goes; on the phone the Tags page is a tab again. Off: nothing here is drawn. */
   const TOP_TABS = 'wizard/top-tabs';
   function topTabsOn() { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes(TOP_TABS); } catch (_) { return false; } }
   function topCounts(w, inboxN) {
     const cur = sentTab(w), n = { inbox: 0, sent: 0, tags: 0 };
     try { n.inbox = cur === 'inbox' ? inboxN || 0 : window.WizCore?.workspaceNav?.chatsCount?.(LIVE) || 0; } catch (_) {} // the badge's number, alerts included (wizard-ux#3046)
-    try { const st = LIVE.sentLog?.state?.(); if (st?.ok && !st.gone) n.sent = stGroups(st).filter(g => g.working).length; } catch (_) {}
+    n.sent = topTabs.running();
     try { n.tags = csViews(w).grid.filter(x => x.kind === 'tag' && x.unread).length; } catch (_) {}
     return n;
   }
@@ -194,11 +194,12 @@ window.WizCore.chatsParts.sent = function ({ agentName, agentRec, ago, AGS, ch, 
     return window.WizCore.pillBar.html({ items: topTabs.two() ? (pj ? [PILLS_TWO[1], PILLS_TWO[0], ...PILLS_TWO.slice(2)] : PILLS_TWO).map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
   /* Sent's running count (Jan, #development 11 Dec 2026: "a small count badge on Sent with how many chats are running
-   * right now"): the main list's Sent groups still working (the same rows Sent lists under Working, stGroups), on the
+   * right now"): the main list's Sent groups drawn with the arc (stWorkMark; one that only waits on a follow-up shows the
+   * clock and is not counted, humanitylabs-org/wizard-ux#3388), on the
    * Sent pill of the Inbox · Sent bar; none at 0. The bar is part of the list's paint, so it follows every live change
    * (LIVE.onChange -> sentRepaint and the list's own repaint). */
   topTabs.running = () => {
-    try { const st = LIVE.sentLog?.state?.(); if (!st?.ok || st.gone) return 0; return stGroups(st).filter(g => g.working).length; } catch (_) { return 0; }
+    try { const st = LIVE.sentLog?.state?.(); if (!st?.ok || st.gone) return 0; return stGroups(st).filter(g => g.working && stWorkMark(g) === 'working').length; } catch (_) { return 0; }
   };
   // (on for everyone: its switch wizard/sent-running-count went, DECISIONS 119, humanitylabs-org/wizard-os#1663)
   // (the first-time tips' Sent tip waits for a running chat: core/first-run-touches.js reads the count here, badge or not)
