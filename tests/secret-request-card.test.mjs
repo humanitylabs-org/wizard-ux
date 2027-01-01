@@ -25,7 +25,7 @@ function open({ enc, ct }, info) {
 const pending = (more = {}) => ({ id: ID, key: 'DUMMY_API_KEY', label: 'Dummy <key>', requester: 'Scout', status: 'pending', expires_at: Math.floor(Date.now() / 1000) + 600,
   suite: 'HPKE-base/DHKEM-X25519-HKDF-SHA256/HKDF-SHA256/AES-256-GCM', info: `wizard-secret-drop/v1|${ID}|DUMMY_API_KEY`, public_key: PUBLIC, ...more });
 
-function shell({ on = true, answer = pending(), status = 200, reply = null } = {}) {
+function shell({ on = true, answer = pending(), status = 200, reply = null, service = null } = {}) {
   const asked = [], sent = [], toasts = [], timers = [], saved = [], state = { answer, status, reply };
   const document = { currentScript: { src: 'https://box.test/wizard-os-home/core/x.js' }, documentElement: { dataset: { tweaks: on ? 'a/b wizard/chat-secret-requests' : 'a/b' } },
     visibilityState: 'visible', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ remove() {} }),
@@ -34,6 +34,7 @@ function shell({ on = true, answer = pending(), status = 200, reply = null } = {
   const ctx = vm.createContext({ document, location: new URL('https://box.test/wizard-os-home/'), URL, Error, console, crypto: webcrypto, TextEncoder, Uint8Array, atob, btoa, localStorage: store, sessionStorage: store,
     setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length; }, clearTimeout() {}, addEventListener() {}, CSS: { escape: String },
     fetch: async (url, init = {}) => { asked.push({ url, method: init.method || 'GET', body: init.body && JSON.parse(init.body) });
+      if (service) return service(init.method || 'GET', init.body && JSON.parse(init.body));
       const r = init.method === 'POST' && state.reply ? state.reply : { status: state.status, answer: state.answer };
       if (r.down) throw Error('offline');
       return { ok: r.status < 400, status: r.status, json: async () => r.answer }; } });
@@ -100,6 +101,47 @@ test('expired or used elsewhere while typing: the card reads what happened', asy
   s.state.reply = { status: 409, answer: { error: 'expired' } }; s.state.answer = pending({ status: 'expired' });
   const html = await s.submit(SECRET);
   assert.match(html, /Expired/); assert.match(html, /Nothing was sent\. Ask Scout/); assert.doesNotMatch(html, /sr-value/); assert.deepEqual(s.sent, []);
+});
+
+// One box, two devices: the Agent Service takes one envelope and answers everyone with the same request.
+function box() {
+  const s = { doc: pending(), taken: [], hold: null };
+  const say = (status, answer) => ({ ok: status < 400, status, json: async () => answer });
+  s.service = async (method, body) => {
+    if (method === 'GET') { const seen = { ...s.doc }; if (s.hold) await s.hold; return say(200, seen); }
+    if (s.doc.status !== 'pending') return say(409, { error: s.doc.status });
+    s.taken.push(body); s.doc = { ...s.doc, status: 'submitted' }; return say(200, { ...s.doc });
+  };
+  return s;
+}
+
+test('two devices, one is stale: it learns that the other submitted, and its own Submit sends nothing more', async () => {
+  const b = box(), phone = shell({ service: b.service }), desk = shell({ service: b.service });
+  await phone.card(); await desk.card();
+  assert.match(await phone.submit(SECRET), /✓ Submitted/);
+  assert.match(desk.html(), /sr-submit/, 'still the old card');
+  assert.match(await desk.submit('other-value'), /✓ Submitted/); assert.equal(b.taken.length, 1); assert.equal(open(b.taken[0], b.doc.info), SECRET);
+  assert.deepEqual([phone.sent.length, desk.sent.length], [1, 0], 'the agent is told once');
+});
+
+test('two devices submit at the same moment: one value is taken and both cards agree', async () => {
+  const b = box(), phone = shell({ service: b.service }), desk = shell({ service: b.service });
+  await phone.card(); await desk.card();
+  const both = await Promise.all([phone.submit('value-one'), desk.submit('value-two')]);
+  for (const html of both) { assert.match(html, /✓ Submitted/); assert.doesNotMatch(html, /sr-value/); }
+  assert.equal(b.taken.length, 1); assert.equal(phone.sent.length + desk.sent.length, 1);
+});
+
+test('an answer from before Submit that arrives late never brings the field back', async () => {
+  const b = box(), s = shell({ service: b.service }); await s.card();
+  let free; b.hold = new Promise(r => { free = r; }); s.ctx.document.querySelector = () => ({}); s.timers.at(-1).run(); // a read is under way
+  assert.match(await s.submit(SECRET), /✓ Submitted/); free(); await wait();
+  assert.match(s.html(), /✓ Submitted/); assert.doesNotMatch(s.html(), /sr-value/);
+});
+
+test('past its time with the box away, the card asks again every few seconds, not in a rush', async () => {
+  const s = shell({ answer: pending({ expires_at: Math.floor(Date.now() / 1000) - 5 }) }); await s.card(); s.ctx.document.querySelector = () => ({});
+  s.state.status = 503; for (let i = 0; i < 3; i++) { assert.ok(s.timers.at(-1).ms >= 5000, String(s.timers.at(-1).ms)); s.timers.at(-1).run(); await wait(); }
 });
 
 test('every ending has its words, and only an open request is asked about again', async () => {

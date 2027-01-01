@@ -15,8 +15,8 @@
   const KEY = /^[0-9a-f]{64}$/, OPEN = ['pending', 'submitted'], FRESH_MS = 15000, RETRY_MS = 5000, MAX_BYTES = 32 * 1024;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const on = () => (document.documentElement?.dataset?.tweaks || '').split(' ').includes(ID);
-  const cards = new Map(); // id -> { doc, at, reading, timer, gone, busy, err }
-  const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, timer: 0, gone: false, busy: false, err: '' }); return c; };
+  const cards = new Map(); // id -> { doc, at, reading, timer, gone, busy, err, turn }: turn counts Submits
+  const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, timer: 0, gone: false, busy: false, err: '', turn: 0 }); return c; };
   const paint = () => window.WosActionCards?.paint?.();
   const shown = id => { try { return document.visibilityState === 'visible' && !!document.querySelector(`[data-action-card="${APP}/${id}"]`); } catch (_) { return false; } };
 
@@ -30,14 +30,15 @@
     const c = cardOf(id);
     if (c.reading || c.busy || c.gone || (c.doc && !OPEN.includes(c.doc.status)) || (!force && c.at && Date.now() - c.at < (c.doc ? FRESH_MS : RETRY_MS))) return c.reading;
     c.at = Date.now();
-    return c.reading = ask(id).then(d => { if (!c.busy) c.doc = d; }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); paint(); follow(id); });
+    const turn = c.turn; // an answer from before a Submit never draws over what that Submit brought
+    return c.reading = ask(id).then(d => { if (c.turn === turn) c.doc = d; }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); paint(); follow(id); });
   }
   // Only while the card is on screen and can still change; its closing time is one of the changes.
   function follow(id) {
     const c = cardOf(id); clearTimeout(c.timer); c.timer = 0;
     if (c.gone || (c.doc && !OPEN.includes(c.doc.status))) return;
-    const left = c.doc?.status === 'pending' ? c.doc.expires_at * 1000 - Date.now() + 500 : Infinity;
-    c.timer = setTimeout(() => { c.timer = 0; if (on() && shown(id)) void read(id, true); }, Math.max(500, Math.min(left, c.doc ? FRESH_MS : RETRY_MS)));
+    const left = c.doc?.status === 'pending' ? c.doc.expires_at * 1000 - Date.now() : Infinity;
+    c.timer = setTimeout(() => { c.timer = 0; if (on() && shown(id)) void read(id, true); }, left > 0 ? Math.min(left + 500, c.doc ? FRESH_MS : RETRY_MS) : RETRY_MS);
   }
 
   let crypto = null;
@@ -79,7 +80,7 @@
     const value = new TextEncoder().encode(field.value.trim());
     if (!value.length) { say('Type it first.'); field.focus({ preventScroll: true }); return; }
     if (value.length > MAX_BYTES) return say('That is too long. 32 KB at most.');
-    c.busy = true; say('');
+    c.busy = true; c.turn++; say('');
     let sent = false;
     try {
       const H = await loadCrypto();
@@ -91,10 +92,10 @@
       c.err = e.status === 409 ? '' : WHY[e.status] || 'It wasn’t sent. Check the connection and try again.';
       if (e.status === 409) c.at = 0; // another device, or it ended meanwhile: read what happened
     }
-    value.fill(0); c.busy = false;
+    value.fill(0); c.busy = false; c.turn++;
     if (sent) field.value = '';
     paint(); follow(id);
-    if (!sent) { if (!c.err) void read(id, true); return; }
+    if (!sent) { if (!c.err) void Promise.resolve(c.reading).then(() => read(id, true)); return; }
     // The agent's turn ended with the card; a message from the owner is what lets it go on. The key name only.
     try { if (!(await ctx?.send?.(`I submitted ${d.key}.`))) throw Error('unsent'); } catch (_) { ctx?.toast?.('!', `Submitted. Tell ${d.requester} to go on.`); }
   }
