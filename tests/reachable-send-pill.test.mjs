@@ -43,3 +43,33 @@ test('permanent and unconfirmed failures keep their distinct, actionable custody
   assert.match(render([{ id: 'synthetic', state: 'failed' }]), /Not sent/);
   assert.match(render([{ id: 'synthetic', state: 'unconfirmed' }]), /Could not confirm · originals kept/);
 });
+
+// wizard-ux issue 3393: a message held while WizardOS updates is not being sent, and has not failed.
+const LINE = 'Waiting while WizardOS updates · sends when it’s done';
+function pill(items, { paused = true, state = {}, records = {} } = {}) {
+  const ctx = { ch: () => state, LIVE: { ok: true, session: () => null }, H: {}, reachLabel: () => 'Message not sent · retrying', troubleshoot: '',
+    OUTBOX: { canRetry: () => true, quarantined: () => false, get: id => records[id] || null, updateHold: it => paused && ['queued', 'waiting'].includes(it.state) ? LINE : '' },
+    esc: s => String(s), clip: s => s, CHECK_SVG: '', setTimeout: () => 0, clearTimeout };
+  vm.runInNewContext(source.slice(start, end) + '\nthis.render = sendPill;', ctx);
+  return ctx.render(items, { id: 'synthetic-window' });
+}
+test('held while WizardOS updates: the pill says so with a clock, no dots and no button', () => {
+  for (const state of ['queued', 'waiting']) {
+    const html = pill([{ id: 'one', kind: 'new', state }]);
+    assert.ok(html.includes(LINE), html);
+    assert.match(html, /class="ob-clock"/);
+    assert.doesNotMatch(html, /Sending|class="dots"|<button/);
+  }
+  const two = pill(['one', 'two'].map(id => ({ id, kind: 'new', state: 'queued' })));
+  assert.match(two, /2 messages · sends when it’s done/); assert.doesNotMatch(two, /Sending|class="dots"|<button/);
+});
+test('with no update the same message still reads Sending, and a failed one keeps its Retry during an update', () => {
+  const html = pill([{ id: 'one', kind: 'new', state: 'queued' }], { paused: false });
+  assert.match(html, /Sending · New chat/); assert.match(html, /class="dots"/);
+  assert.match(pill([{ id: 'one', kind: 'new', state: 'failed' }]), /Not sent · New chat.*data-obretry/);
+});
+test('a deleted message flashes no Sent; a sent one still does', () => {
+  const gone = records => pill([], { state: { pillIds: 'one' }, records });
+  assert.equal(gone({ one: { state: 'sent', compact: true, withdrawn: true } }), '');
+  assert.match(gone({ one: { state: 'sent' } }), /Sent/);
+});

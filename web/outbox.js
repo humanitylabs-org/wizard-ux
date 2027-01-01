@@ -13,6 +13,7 @@
   // blip (wizard-ux issue 2435: 502 transcript_seam_unresolved re-uploaded 6 MB every minute or two for 35+ minutes).
   const STT_REFUSED_TRIES = 3;
   const VOICE_WAIT_LABEL = 'Waiting for voice · sends when it’s ready'; // issue 2592: the box's voice is down, not the connection
+  const UPDATE_WAIT_LABEL = 'Waiting while WizardOS updates · sends when it’s done'; // issue 3393: held on purpose, goes by itself
   const ROUTE_WAIT_LABEL = 'Waiting for your Wizard · sends by itself'; // issue 3281: the box hasn't given its model list yet
   const LATE_MESSAGE_MS = 6 * 60 * 60 * 1000;
   const COUNT_CAP = /^Too many attachments including the recording\b/;
@@ -218,7 +219,8 @@
     // Keep sealKey/nativeId too, so their independent owners cannot restore a duplicate.
     if (it.durable) {
       const marker = { id, state: 'sent', sentAt: it.sentAt, updatedAt: it.updatedAt,
-        createdAt: it.createdAt, sealKey: it.sealKey, nativeId: it.nativeId, nativeIds: it.nativeIds, meetingEventId: it.meetingEventId, compact: true };
+        createdAt: it.createdAt, sealKey: it.sealKey, nativeId: it.nativeId, nativeIds: it.nativeIds, meetingEventId: it.meetingEventId, compact: true,
+        ...(it.withdrawn ? { withdrawn: true } : {}) };
       items.set(id, marker); await put(marker);
     }
     emit();
@@ -1144,7 +1146,7 @@
           if (!it.durable || it.storageError) throw new Error('Device save failed · App voice input message not dispatched; keep this tab open');
           if (!window.WizAppServices?.conversation) throw new Error('App voice input conversation unavailable');
           // WizardOS is updating: this direct delivery waits like every send in pump(), and goes once it is over.
-          if (osUpdating()) { heldForUpdate.add(id); it.state = 'held'; it.error = 'Waiting while WizardOS updates · sends when it’s done'; await put(it); return it; }
+          if (osUpdating()) { heldForUpdate.add(id); it.state = 'held'; it.error = UPDATE_WAIT_LABEL; await put(it); return it; }
           it.state = 'sending'; await put(it);
           const receipt = await bounded(() => window.WizAppServices.conversation.deliver(it.conversation, { request_id: it.id, text: it.text, files: it.files }));
           if (receipt?.accepted !== true || receipt.request_id !== it.id) throw new Error('App voice input receipt uncertain');
@@ -1365,6 +1367,7 @@
     // Why a listed item gets no Retry now, in plain words ('' when it can be retried, or held/unconfirmed say it themselves).
     whyNoRetry(it) {
       if (typeof it === 'string') it = items.get(it);
+      const hold = api.updateHold(it); if (hold) return hold;
       if (!it || api.canRetry(it) || ['held', 'unconfirmed', 'empty'].includes(it.state) || quarantine.has(it.id)) return '';
       const soon = t => { const s = Math.max(1, Math.round((t - now()) / 1000)); return s < 60 ? `in ${s} s` : `in ${Math.round(s / 60)} min`; };
       if (it.state === 'sending') return 'Already sending · awaiting receipt';
@@ -1375,6 +1378,8 @@
       if (it.intent === 'command' && it.deliveryRequested !== true) return 'Command kept · not queued';
       return 'Not retried from this device';
     },
+    // Held while WizardOS updates, with no attempt running (issue 3393): its line, or ''. It sends by itself afterwards.
+    updateHold(it) { const x = typeof it === 'string' ? items.get(it) : it; return x && osUpdating() && !running.has(x.id) && (eligible(x, ['queued', 'waiting']) || (x.state === 'held' && heldForUpdate.has(x.id))) ? UPDATE_WAIT_LABEL : ''; },
     // A waiting voice note whose transcription the box's voice can't take yet (issue 2592): its line, or ''.
     voiceWait(it) { const x = typeof it === 'string' ? items.get(it) : it; return x?.state === 'waiting' && x.waitingFor === 'voice' ? VOICE_WAIT_LABEL : ''; },
     // A new chat waiting for the box's model list (issue 3281): its line, or ''.
@@ -1465,6 +1470,7 @@
   addEventListener('online', wake);
   addEventListener('wos:upload-slow', emit);
   addEventListener('wos:sending-paused', e => {
+    emit(); // every screen switches between the update line and Sending now, not at the next outbox change
     if (e.detail?.paused) return;
     wake();
     for (const id of [...heldForUpdate]) { heldForUpdate.delete(id); api.retryConversation(id); }   // app voice input held above

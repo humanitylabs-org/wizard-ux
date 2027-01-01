@@ -100,6 +100,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   const PEND_LABEL = { sending: 'Sending…', queued: 'Sending…', waiting: 'Offline · will retry', starting: 'Starting…', offline: 'Saved · sends when you’re back online' };
   function workLabel(s) {
     if (s?.status === 'queued' && s.queueReason === 'provider_access') return 'AI could not start';
+    if (s?.pendUpdate) return s.pendUpdate; // held while WizardOS updates (issue 3393)
     if (globalThis.WizReach?.restartHeld?.(s)) return 'Saved · sends after Wizard restarts'; // wizard-ux issue 1362
     if (s.pend === 'waiting' && s.pendVoice) return 'Waiting for voice'; // issue 2592: the box's voice is down, not the connection
     if (s.pend && PEND_LABEL[s.pend]) return PEND_LABEL[s.pend];
@@ -130,8 +131,9 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   function sendPill(items, w) {
     items = items.filter(it => !(['empty', 'held'].includes(it.state) && it.threadHidden));
     const c = ch(w.id), ids = items.map(it => it.id).join(',');
-    // The moment the last message leaves the phone, flash "Sent" for a beat, then the pill goes (per window).
-    if (c.pillIds && !ids && LIVE.ok && c.pillIds.split(',').every(id => OUTBOX?.get(id)?.state === 'sent')) {
+    // The moment the last message leaves the phone, flash "Sent" for a beat, then the pill goes (per window). A deleted
+    // one (withdrawn) was never sent: its pill just goes.
+    if (c.pillIds && !ids && LIVE.ok && c.pillIds.split(',').every(id => { const it = OUTBOX?.get(id); return it?.state === 'sent' && !it.withdrawn; })) {
       c.sentUntil = Date.now() + 1500; clearTimeout(c.sentTimer);
       c.sentTimer = setTimeout(() => { const w2 = H.win(w.id), e2 = elOf(w.id); if (w2 && !w2.thread && e2 && e2.querySelector('.ch-list') && !holdList(w.id)) renderChatList(w2, e2); }, 1600);
     }
@@ -141,6 +143,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       return left > 0 ? `<div class="ch-pill sent" style="animation-delay:${left - 1500}ms" role="status">${CHECK_SVG}<span>Sent</span></div>` : '';
     }
     c.sentUntil = 0;
+    const updateWaits = items.filter(it => OUTBOX?.updateHold?.(it));
     const failed = items.filter(it => ['failed', 'empty'].includes(it.state)), voiceWaits = items.filter(it => OUTBOX?.voiceWait?.(it)), waiting = items.filter(it => it.state === 'waiting' && !voiceWaits.includes(it));
     const one = items.length === 1 ? items[0] : null;
     const name = it => { const s = it.kind === 'reply' && it.sessionId ? LIVE.session(it.sessionId) : null; return s?.title || (it.kind === 'new' ? 'New chat' : 'thread'); };
@@ -163,6 +166,10 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       const foreign = it => it.kind === 'reply' && !!it.sessionId && !!window.WosModels?.foreignApp?.(LIVE.session(it.sessionId));
       btns = one ? `${foreign(one) ? '' : `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry</button>`}${!one.audio && !one.audioFile && !one.body ? `<button type="button" class="pbtn ghost" data-obedit="${esc(one.id)}">Edit</button>` : ''}`
         : failed.every(foreign) ? '' : `<button type="button" class="pbtn" data-obretryall>Retry all</button>`;
+    } else if (updateWaits.length) {
+      // WizardOS is updating (issue 3393): held on purpose, sent by itself afterwards; a Retry would be held too.
+      cls = ' wait ob-offline';
+      label = one ? esc(OUTBOX.updateHold(one)) : `${items.length} messages · sends when it’s done`;
     } else if (waiting.length && OUTBOX?.offlineReplies?.() && waiting.every(it => OUTBOX.offlineWaiting(it))) {
       // Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies): one line says how many go
       // once the connection is back; they send by themselves, so no Retry or Troubleshooter here.
@@ -192,9 +199,9 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     }
     // Nothing left to retry (e.g. a recording this device can no longer read): offer the Unsent screen, where it can
     // be deleted, rather than a pill with no way to clear it.
-    if (one && !OUTBOX.canRetry(one) && ['failed', 'waiting'].includes(one.state)) btns = H.recoverUnsent && (one.audio || one.audioFile || one.body) ? `<button type="button" class="pbtn" data-obrecover="${esc(one.id)}">Recover</button>` : '';
+    if (one && !updateWaits.length && !OUTBOX.canRetry(one) && ['failed', 'waiting'].includes(one.state)) btns = H.recoverUnsent && (one.audio || one.audioFile || one.body) ? `<button type="button" class="pbtn" data-obrecover="${esc(one.id)}">Recover</button>` : '';
     // Several such items: "Retry all" would queue none of them, so route to Unsent as well.
-    else if (!one && H.recoverUnsent && items.every(it => ['failed', 'waiting'].includes(it.state) && !OUTBOX.canRetry(it))) btns = `<button type="button" class="pbtn" data-obrecover="${esc(items[0].id)}">Recover</button>`;
+    else if (!one && !updateWaits.length && H.recoverUnsent && items.every(it => ['failed', 'waiting'].includes(it.state) && !OUTBOX.canRetry(it))) btns = `<button type="button" class="pbtn" data-obrecover="${esc(items[0].id)}">Recover</button>`;
     if (one?.state === 'failed') btns += `<button type="button" class="pbtn ghost" data-obdismissfailed="${esc(one.id)}">Dismiss</button>`;
     const spin = cls.includes('ob-offline') ? '<svg class="ob-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>' : failed.length || items.some(it => ['unconfirmed', 'held', 'empty'].includes(it.state) || OUTBOX?.quarantined(it.id)) ? '' : '<i class="dots"><b></b><b></b><b></b></i>';
     return `<div class="ch-pill${cls}" data-sendpill="${items.length}" role="status"><span class="pl"${open}>${spin}<span>${label}</span></span>${btns}</div>`;

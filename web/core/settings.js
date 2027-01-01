@@ -78,8 +78,9 @@
   const chatsName = id => id === 'wizard-chats' ? 'Wizard Chats' : chatsHost()?.installed().find(a => a.id === id)?.name || id;
   const recovered = () => window.WosCancelled?.list?.() || [];
   function attention(ctx) {
-    const items = [], n = unsentAll(ctx).length, r = recovered().length;
-    if (n) items.push({ title: `${n} ${n === 1 ? 'message' : 'messages'} not sent`, feature: 'unsent' });
+    const items = [], all = unsentAll(ctx), n = all.length, r = recovered().length;
+    // Held only by a WizardOS update (issue 3393): nothing failed, they go by themselves.
+    if (n) items.push({ title: `${n} ${n === 1 ? 'message' : 'messages'} ${all.every(it => updateHold(it, ctx)) ? 'waiting to send' : 'not sent'}`, feature: 'unsent' });
     if (r) items.push({ title: `${r} ${r === 1 ? 'recording' : 'recordings'} to recover`, feature: 'cancelled' });
     // Updates never appear here: the update card at the top of Settings says it once.
     if (window.WizCore.voiceStatus?.state?.ready === false) items.push({ title: 'Voice unavailable', feature: 'voice' });
@@ -117,17 +118,18 @@
     let nat = []; try { nat = JSON.parse(native()?.unsent?.() || '[]'); } catch (_) {}
     return [...(ctx.outbox?.unsent() || []).map(it => ({ ...it, origin: 'app' })), ...nat.map(it => ({ ...it, origin: 'everywhere' }))].sort((a, b) => a.createdAt - b.createdAt);
   }
+  const updateHold = (it, ctx) => (it.origin === 'app' && ctx.outbox?.updateHold?.(it)) || '';
   function unsentRow(it, ctx) {
     const when = ctx.ago?.(new Date(it.createdAt).toISOString()) || '';
     const blocked = it.state === 'unconfirmed' || ctx.outbox?.quarantined?.(it.id);
-    const held = it.state === 'held', audio = !!(it.audio || it.audioFile || it.hasAudio);
-    const st = blocked ? esc(ctx.outbox?.quarantined?.(it.id) ? 'Waiting for device storage verification' : it.error || 'Could not confirm delivery · original kept') : it.state === 'empty' ? 'No speech detected · recording kept' : held ? esc(it.error || 'Kept on this device · no delivery intent confirmed; not queued') : it.state === 'failed' ? `<b class="fail">Not sent</b> · ${esc(it.error || '')}` : ['sending', 'queued'].includes(it.state) ? esc((it.origin === 'app' && ctx.outbox?.whyNoRetry?.(it)) || 'Queued / sending · awaiting receipt') : (it.origin === 'app' && ctx.outbox?.voiceWait?.(it)) ? esc(ctx.outbox.voiceWait(it)) : esc([(it.origin === 'app' && ctx.outbox?.routeWait?.(it)) || window.WizReach?.label?.('send') || 'Reconnecting…', it.origin === 'app' ? ctx.outbox?.nextTry?.(it) : ''].filter(Boolean).join(' · '));
+    const held = it.state === 'held', hold = !blocked && it.origin === 'app' && ctx.outbox?.updateHold?.(it), audio = !!(it.audio || it.audioFile || it.hasAudio);
+    const st = blocked ? esc(ctx.outbox?.quarantined?.(it.id) ? 'Waiting for device storage verification' : it.error || 'Could not confirm delivery · original kept') : hold ? esc(hold) : it.state === 'empty' ? 'No speech detected · recording kept' : held ? esc(it.error || 'Kept on this device · no delivery intent confirmed; not queued') : it.state === 'failed' ? `<b class="fail">Not sent</b> · ${esc(it.error || '')}` : ['sending', 'queued'].includes(it.state) ? esc((it.origin === 'app' && ctx.outbox?.whyNoRetry?.(it)) || 'Queued / sending · awaiting receipt') : (it.origin === 'app' && ctx.outbox?.voiceWait?.(it)) ? esc(ctx.outbox.voiceWait(it)) : esc([(it.origin === 'app' && ctx.outbox?.routeWait?.(it)) || window.WizReach?.label?.('send') || 'Reconnecting…', it.origin === 'app' ? ctx.outbox?.nextTry?.(it) : ''].filter(Boolean).join(' · '));
     const src = it.origin === 'everywhere' ? 'Everywhere button' : it.source === 'orb' ? 'Orb' : 'Chat';
-    const canRetry = it.origin === 'app' ? ctx.outbox?.canRetry(it) : !blocked && ['failed', 'waiting'].includes(it.state);
+    const canRetry = hold ? false : it.origin === 'app' ? ctx.outbox?.canRetry(it) : !blocked && ['failed', 'waiting'].includes(it.state);
     const transcript = it.recoveryText || it.text || '';
     const recovery = it.origin === 'app' && it.audio && ['held', 'empty', 'failed', 'unconfirmed'].includes(it.state);
     const working = ctx.outbox?.transcribingRecording?.(it.id);
-    return `<div class="ub-row ${esc(it.state)}" data-ubid="${esc(it.id)}" data-uborigin="${it.origin}"><div class="ub-t"><span>${esc(transcript || it.typed || (audio ? 'Retained voice recording' : 'Retained message'))}</span></div><div class="ub-m">${src} · ${esc(when)} · ${st}</div>${it.recoveryError ? `<div class="ub-m">${esc(it.recoveryError)}</div>` : ''}${it.origin === 'app' && !canRetry && ['failed', 'waiting'].includes(it.state) && ctx.outbox?.whyNoRetry?.(it) ? `<div class="ub-m">${esc(ctx.outbox.whyNoRetry(it))}</div>` : ''}<div class="ub-a">${it.state === 'waiting' && !(it.origin === 'app' && ctx.outbox?.voiceWait?.(it)) ? '<button data-ub="troubleshoot">Open Troubleshooter</button>' : ''}${it.parkedDraft && ctx.restoreReply ? '<button data-ub="restore-reply">Return to paused reply</button>' : ''}${canRetry ? `<button data-ub="retry">${it.state === 'empty' ? 'Retry speech & send' : 'Retry'}</button>` : ''}${recovery ? `<button data-ub="play">Play audio</button><button data-ub="download">Save audio</button>${!ctx.outbox?.quarantined?.(it.id) ? `<button data-ub="transcribe" ${working ? 'disabled' : ''}>${working ? 'Transcribing…' : 'Transcribe only'}</button>` : ''}` : ''}${transcript ? '<button data-ub="copy">Copy transcript</button>' : ''}${it.origin === 'app' && it.sessionId && ctx.live?.session(it.sessionId) ? '<button data-ub="open">Open thread</button>' : ''}${it.origin === 'app' && !audio && !blocked && !held && !it.body && !['sending', 'queued'].includes(it.state) ? '<button data-ub="edit">Edit</button>' : ''}<button data-ub="delete" class="ghost">Delete</button></div></div>`;
+    return `<div class="ub-row ${esc(it.state)}" data-ubid="${esc(it.id)}" data-uborigin="${it.origin}"><div class="ub-t"><span>${esc(transcript || it.typed || (audio ? 'Retained voice recording' : 'Retained message'))}</span></div><div class="ub-m">${src} · ${esc(when)} · ${st}</div>${it.recoveryError ? `<div class="ub-m">${esc(it.recoveryError)}</div>` : ''}${it.origin === 'app' && !canRetry && !hold && ['failed', 'waiting'].includes(it.state) && ctx.outbox?.whyNoRetry?.(it) ? `<div class="ub-m">${esc(ctx.outbox.whyNoRetry(it))}</div>` : ''}<div class="ub-a">${it.state === 'waiting' && !hold && !(it.origin === 'app' && ctx.outbox?.voiceWait?.(it)) ? '<button data-ub="troubleshoot">Open Troubleshooter</button>' : ''}${it.parkedDraft && ctx.restoreReply ? '<button data-ub="restore-reply">Return to paused reply</button>' : ''}${canRetry ? `<button data-ub="retry">${it.state === 'empty' ? 'Retry speech & send' : 'Retry'}</button>` : ''}${recovery ? `<button data-ub="play">Play audio</button><button data-ub="download">Save audio</button>${!ctx.outbox?.quarantined?.(it.id) ? `<button data-ub="transcribe" ${working ? 'disabled' : ''}>${working ? 'Transcribing…' : 'Transcribe only'}</button>` : ''}` : ''}${transcript ? '<button data-ub="copy">Copy transcript</button>' : ''}${it.origin === 'app' && it.sessionId && ctx.live?.session(it.sessionId) ? '<button data-ub="open">Open thread</button>' : ''}${it.origin === 'app' && !audio && !blocked && !held && !it.body && !['sending', 'queued'].includes(it.state) ? '<button data-ub="edit">Edit</button>' : ''}<button data-ub="delete" class="ghost">Delete</button></div></div>`;
   }
   function focusUnsent(id) {
     requestAnimationFrame(() => {
@@ -138,7 +140,7 @@
   let preview = null, previewUrl = '';
   function stopPreview() { if (preview) { preview.pause(); preview.remove(); preview = null; } if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; }
   // Issue 2436: Retry all only when it would retry something (web items; native custody is never bulk-retried).
-  const bulkRetryable = (all, ctx) => all.some(it => it.origin === 'app' && ctx.outbox?.bulkRetry?.(it));
+  const bulkRetryable = (all, ctx) => all.some(it => it.origin === 'app' && !updateHold(it, ctx) && ctx.outbox?.bulkRetry?.(it));
   function retryAll(ctx) {
     const n = ctx.outbox?.retryAll() || 0;
     // Native retained custody has independent intent/receipt rules. Never wildcard it

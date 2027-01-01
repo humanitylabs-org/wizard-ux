@@ -10,7 +10,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.rows = function ({ actRowMark, actUndo, undoPlace, agentLabelOf, ago, AGS, ATT, attOf, BOOM, ch, CH, chanName, channelsLate, chanStore, chanTitle, chatVars, clip, deferredOf, draftTag, esc, feedLate, H, isWorking, KIT, LIVE, paintListsNow, PIN, PIN_SVG, renderThreadNow, rerenderList, STI, STI_LAB, STI_TIP, stiKind, storeAgent, subjectOf, toast, TOPIC, topicOn, W, winAgent }) {
+window.WizCore.chatsParts.rows = function ({ actRowMark, actUndo, undoPlace, agentLabelOf, ago, AGS, ATT, attOf, BOOM, ch, CH, chanName, channelsLate, chanStore, chanTitle, chatVars, clip, deferredOf, draftTag, esc, feedLate, H, isWorking, KIT, LIVE, paintListsNow, PIN, PIN_SVG, renderThreadNow, rerenderList, STI, STI_LAB, stiTip, stiKind, storeAgent, subjectOf, toast, TOPIC, topicOn, W, winAgent }) {
   let snoozeLast, workLabel; // late-bound: chats.js declares these after the call, see bindLate
   // " · Philosopher" after a row's channel for a thread of another agent (issue 1336; tests slice rows without it).
   const agentTail = s => { const l = typeof agentLabelOf === 'function' ? agentLabelOf(s) : ''; return l ? ' · ' + esc(l) : ''; };
@@ -42,9 +42,9 @@ window.WizCore.chatsParts.rows = function ({ actRowMark, actUndo, undoPlace, age
       : at ? lab + esc(clip(at.ask, 140))
       : esc(clip(s.preview || '', 110));
     const priv = privRow(s), plock = priv ? `<i class="ch-plock" title="Private agent" aria-label="Private">${AGS()?.lock?.() || ''}</i>` : '';
-    const stock = `<span class="emo sti ${kind}" title="${STI_TIP[kind]}" aria-label="${STI_TIP[kind]}">${STI[kind]}</span>`;
+    const stock = `<span class="emo sti ${kind}" title="${stiTip(s, kind)}" aria-label="${stiTip(s, kind)}">${STI[kind]}</span>`;
     const topic = topicOn() && TOPIC.get(`thread:${s.id}`, [subjectOf(s), s.title, s.preview].filter(Boolean).join(' '));
-    const mark = !topic ? stock : `<span class="ch-topic-mark" data-chpick="thread:${esc(s.id)}" title="Choose topic emoji"><span class="ch-topic-emoji" aria-hidden="true">${topic}</span><span class="emo sti ${kind} ch-topic-status" title="${STI_TIP[kind]}" aria-label="${STI_TIP[kind]}">${STI[kind]}</span></span>`;
+    const mark = !topic ? stock : `<span class="ch-topic-mark" data-chpick="thread:${esc(s.id)}" title="Choose topic emoji"><span class="ch-topic-emoji" aria-hidden="true">${topic}</span><span class="emo sti ${kind} ch-topic-status" title="${stiTip(s, kind)}" aria-label="${stiTip(s, kind)}">${STI[kind]}</span></span>`;
     const pinned = PIN.has(s.id), boom = BOOM()?.dueFor(s.id).length ? ' due' : BOOM()?.nextFor(s.id) ? ' set' : '';
     /* Tags open as chat lists (wizard-ux issue 2236, on for everyone): a search result keeps its compact row but reads
      * like the lists: the tag line above the title, and where the chat is (Inbox, Sent or Archived, the `searchStatus`

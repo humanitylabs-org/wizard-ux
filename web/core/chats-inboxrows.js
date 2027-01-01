@@ -469,7 +469,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * 27 Dec 2026; the switch wizard/clear-chat-marks is gone). Inbox: the amber dot (needs him) is the only mark;
    * unread is the row itself, by the count's own rule (actUnread, ibUnreadN): `ch-ib-cu` an unread row, `ch-ib-cr` a
    * read one, drawn by core/status-marks.css. Sent: the plain arc while something runs, a still grey clock while
-   * the chat only waits on a follow-up (followUpWaiting), nothing once finished; an ask still waiting on him in a
+   * the chat only waits on a follow-up or a WizardOS update (followUpWaiting), nothing once finished; an ask still waiting on him in a
    * chat that is not running keeps its amber dot. A folder's list holds both kinds of chat: amber first, then the
    * arc or the clock. */
   // Does the chat wait on a decision of his: the amber dot's one rule, a project's Needs you too (core/chats-projects.js, issue 3379).

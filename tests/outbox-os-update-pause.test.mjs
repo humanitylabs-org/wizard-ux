@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 // through pump(). Codex P1 on wizard-ux#1498: that direct path went out during the update.
 const source = readFileSync(process.env.OUTBOX_TEST_SOURCE || new URL('../web/outbox.js', import.meta.url), 'utf8');
 
-function client() {
+function client({ fetch = async () => { throw new Error('no network in this test'); } } = {}) {
   const rows = new Map(), listeners = new Map(), delivered = [];
   const indexedDB = { open() {
     const r = {};
@@ -29,7 +29,7 @@ function client() {
     localStorage: { getItem: () => null, removeItem() {}, setItem() {} },
     addEventListener(type, fn) { (listeners.get(type) || listeners.set(type, []).get(type)).push(fn); },
     clearTimeout, setTimeout(fn, ms) { const t = setTimeout(fn, ms); t.unref(); return t; },
-    fetch: async () => { throw new Error('no network in this test'); },
+    fetch,
     WosModels: { snapshot: (_, route) => route, resolveRoute: async route => route },
     WosAgents: { isOther: a => !!a, get: () => ({ permissions: {} }) },
     WosUpdateFlow: flow,
@@ -37,7 +37,7 @@ function client() {
   };
   ctx.window = ctx; vm.runInNewContext(source, ctx);
   const fire = (type, detail) => { for (const fn of listeners.get(type) || []) fn({ detail }); };
-  return { api: ctx.WosOutbox, flow, delivered, fire };
+  return { ctx, api: ctx.WosOutbox, flow, delivered, fire };
 }
 
 async function until(fn) {
@@ -66,4 +66,49 @@ test('without an update, app voice input is delivered at once (unchanged)', asyn
   const it = await c.api.sendConversation({ conversation: { app: 'wizard-manager', label: 'Manager' }, text: 'hello' });
   assert.equal(it.state, 'sent');
   assert.equal(c.delivered.length, 1);
+});
+
+// wizard-ux issue 3393: a chat send held for the update says so, in the same words as app voice input.
+const LINE = 'Waiting while WizardOS updates · sends when it’s done';
+const MESSAGE = { kind: 'reply', sessionId: 'synthetic', text: 'hello', model: 'qa-model', provider: 'qa' };
+function chat() {
+  const runs = [];
+  const c = client({ fetch: async (url, o = {}) => {
+    if (o.method === 'POST' && /\/v1\/runs$/.test(String(url))) { runs.push(o); return new Response(JSON.stringify({ run_id: 'run-1', status: 'running' }), { status: 202 }); }
+    return new Response('{}', { status: 200 });
+  } });
+  return { ...c, runs };
+}
+
+test('a chat send held for the update says it waits for it, not "awaiting receipt"; nothing leaves until it is over', async () => {
+  const c = chat(), painted = [];
+  c.api.onChange(() => painted.push(c.api.updateHold?.(c.api.unsent()[0]) || ''));
+  const it = await c.api.enqueue(MESSAGE);
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(c.api.get(it.id).state, 'queued');
+  assert.equal(c.runs.length, 0, 'no run request while WizardOS updates');
+  assert.equal(c.api.whyNoRetry(it.id), LINE);
+  assert.equal(c.api.updateHold(it.id), LINE);
+  painted.length = 0; c.flow.paused = false; c.fire('wos:sending-paused', { paused: false });
+  assert.equal(painted[0], '', 'the screens repaint at once, without the update line');
+  await until(() => c.runs.length === 1 && c.api.get(it.id)?.state === 'sent');
+  c.fire('wos:sending-paused', { paused: false });
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(c.runs.length, 1, 'exactly once');
+});
+
+test('a retry that is due waits for the update too; failed, sent and other states never say so', async () => {
+  const c = chat(), it = await c.api.enqueue(MESSAGE), as = state => ({ ...c.api.get(it.id), state });
+  assert.equal(c.api.updateHold(as('waiting')), LINE);
+  for (const s of ['failed', 'sending', 'sent', 'unconfirmed', 'held']) assert.equal(c.api.updateHold(as(s)), '', s);
+  c.flow.paused = false;
+  assert.equal(c.api.updateHold(as('queued')), '', 'no update, no line');
+  assert.match(c.api.whyNoRetry(as('queued')), /^In line to send/);
+});
+
+test('a held message that is deleted keeps its never-sent mark in the small record', async () => {
+  const c = chat(), it = await c.api.enqueue(MESSAGE);
+  await c.api.remove(it.id);
+  const left = c.api.get(it.id);
+  assert.equal(left.state, 'sent'); assert.equal(left.compact, true); assert.equal(left.withdrawn, true);
 });

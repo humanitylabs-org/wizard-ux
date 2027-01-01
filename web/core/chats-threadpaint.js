@@ -242,7 +242,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const CHAT = window.WizCore.chatTab?.of?.(w) || '';
     // A project's page (wizard-ux issue 3317, switch wizard/projects): its coordinator's thread with the project around it.
     const PJ = !isNew && !CHAT && typeof projects !== 'undefined' ? projects?.page(w, el) || null : null;
-    const state = threadState(s, TAG), working = state.working, held = working && !!globalThis.WizReach?.restartHeld?.(s);
+    const state = threadState(s, TAG), working = state.working, held = working && (!!globalThis.WizReach?.restartHeld?.(s) || !!globalThis.WizChatsListModel?.updateHeld?.(s));
     const sub = isNew ? `Starts a new thread with ${agentName(TAG)}` : state.sub;
     const storedTurns = (c.loadedFor === w.thread || c.cachedFor === w.thread) && turnsCurrent(c, s) ? c.turns || [] : null;
     const turns = storedTurns && reconcileSent(storedTurns, OUTBOX ? OUTBOX.forThread(w.thread) : [], s);
@@ -316,7 +316,8 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
       c.otherChat = s?.queueReason === 'other_chat'; // the live work line says it waits behind another chat (wizard-os issue 1514)
       // Issue 2150: only its own sends so far and Working (or still on its way): the live work row goes under the bubble.
-      const pendWork = !held && !shown.length && (working ? pend.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && pend.some(p => PEND_ON.includes(p.state)));
+      // (a send held while WizardOS updates is not on its way: its own line under the bubble says so, issue 3393)
+      const going = pend.filter(p => !globalThis.WosOutbox?.updateHold?.(p)), pendWork = !held && !shown.length && (working ? going.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && going.some(p => PEND_ON.includes(p.state)));
       c.taskLinks = globalThis.WizCore?.taskLinks?.links(w, turns || []) || null; // turnHtml: the tasks linked to each reply (issue 3378)
       msgs = (from > 0 ? `<button type="button" class="ch-earlier" data-chearlier>Load earlier messages · ${from} more</button>` : '')
         + shown.map((tn, k, arr) => {
@@ -332,14 +333,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         + approvalHtml(c, s)
         + pend.map(p => pendingHtml(p, c, s)).join('')
         // A send a graceful restart holds: one quiet saved line, never a Working timer (wizard-ux issue 1362).
-        + (held ? `<div class="ch-held-line" role="status" data-restart-held>${STI.held}<span>Saved · sends after Wizard restarts</span></div>` : '')
+        + (held && !s.pendUpdate ? `<div class="ch-held-line" role="status" data-restart-held>${STI.held}<span>Saved · sends after Wizard restarts</span></div>` : '')
         + tapWait
         // A thread with only its own sends so far (a new chat before the box has its transcript) that is already Working
         // shows the live work row under the bubble from the tap, as a reply's turn does (wizard-ux issue 2150).
         // A new chat's first frame (still on its way to the box, no row yet) counts as Working already.
-        + (pendWork ? pendWorkHtml(c, pend, s) : '')
+        + (pendWork ? pendWorkHtml(c, going, s) : '')
         // Offline (issue 3140) the message's own row already says it is saved until the device is back: no live row.
-        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork && !globalThis.WizReach?.offline?.() ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? (pend.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
+        + (going.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork && !globalThis.WizReach?.offline?.() ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${going.some(p => p.state === 'waiting') ? (going.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
     }
     // The Daily view (issue 1469): earlier days folded above the open day, an empty Today under it before today's first post.
     const DL = !NV && typeof dailyHtml === 'function' ? dailyHtml(w, c) : null;
@@ -411,7 +412,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // last item, after the Private badge, so core/chats-title-bar.css pins it to the right end (wizard-ux issue 2441).
     // An active same-thread follow-up is Working too, as its row is (wizard-ux issue 2482).
     // (only waiting on that follow-up: the row's clock, humanitylabs-org/wizard-ux#3278, on for everyone)
-    const headMark = s && !isNew && !NV ? globalThis.WizCore.headMarkHtml(!working && globalThis.WizChatsListModel?.followUpWaiting?.(s) ? 'waiting' : working || globalThis.WizChatsListModel?.followUpWorking?.(s) ? 'working' : typeof chanNeeds === 'function' && chanNeeds(s) ? (stiKind(s) === 'check' ? 'check' : 'needs') : '') : '';
+    const headMark = s && !isNew && !NV ? globalThis.WizCore.headMarkHtml((!working || globalThis.WizChatsListModel?.updateHeld?.(s)) && globalThis.WizChatsListModel?.followUpWaiting?.(s) ? 'waiting' : working || globalThis.WizChatsListModel?.followUpWorking?.(s) ? 'working' : typeof chanNeeds === 'function' && chanNeeds(s) ? (stiKind(s) === 'check' ? 'check' : 'needs') : '') : '';
     const TP = (!isNew && globalThis.WizCore?.taskLinks?.panel(w, el)) || { cls: '', html: '' }; // one linked task's view, beside or in front of the chat (issue 3378)
     const threadHTML = `<div data-part="thread" class="ch-thread${TP.cls}${TAG ? ' agent' : ''}${CHAT ? ' ch-chatmode' : ''}${NV ? ' ch-notif-thread' : ''}${AC ? ' ch-acards-thread' : ''}${PJ ? PJ.cls : ''}"${PJ ? PJ.attr : ''}${TAG ? ` style="--agc:${AGS()?.colour(agentRec(TAG)) || ''}"` : ''}>
       ${CHAT ? chatHead(w, TAG) : ''}
