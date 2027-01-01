@@ -62,6 +62,13 @@ test('Messenger\'s own forward times count too, and are not added to the shell\'
   assert.deepEqual(device(fakeBox(), { targets, used: { 'messenger|tg-ben': { name: 'Ben', at: times(1, 2) } } }).people().slice(0, 2), ['wz-miguel', 'tg-ben'], 'a share both saw counts once');
 });
 
+test('a forward count on a directory row is suggested too, also when that chat was never published', async () => {
+  const box = fakeBox(); box.directory = () => reply(200, { ok: true, result: { ...DIRECTORY, people: DIRECTORY.people.map(p => (p.id === 'wa-zoe' ? { ...p, used: times(1, 2, 3, 4) } : p)) } });
+  const d = device(box, { used: { 'messenger|tg-ben': { name: 'Ben', at: times(1) } } }); void d.pick(); await settle();
+  assert.deepEqual(d.list().slice(0, 3), ['Zoë', 'Ben', 'Busy group 0']); assert.equal(new Set(d.list()).size, 15);
+  assert.equal(d.people()[0], 'wa-zoe');
+});
+
 test('two devices sharing at once, and one that was offline, all end up on the box', async () => {
   const box = fakeBox(), one = device(box, { used: { 'messenger|wz-miguel': { name: 'Miguel', at: times(1, 2) } } }), two = device(box, { used: { 'messenger|wz-miguel': { name: 'Miguel', at: times(3) }, 'messenger|tg-ben': { name: 'Ben', at: times(1) } } });
   await settle(150);

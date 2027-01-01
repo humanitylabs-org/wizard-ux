@@ -77,8 +77,7 @@
    *   { version: 1, apps: { '<app id>': { targets: [{ id, name, detail? }] } }, updated } */
   // One small versioned file in that folder. `mine` is what this browser still has to save: merged into the newest copy
   // on every try, replaced and never edited, so a write in flight keeps its own.
-  function boxFile(name, { parse, merge, body, gap }) {
-    const url = '/wizard/v1/pages/wizard-share/' + name;
+  function boxFile(url, { parse, merge, body, gap }) {
     const f = { data: {}, version: null, known: false, gone: false, mine: null, read, keep };
     let at = 0, reading = null, timer = null, put = 0, busy = false;
     function read(force = false) {
@@ -126,7 +125,7 @@
   }
   const entriesOf = (text, key) => { try { const v = JSON.parse(text)?.[key]; return v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : []; } catch (_) { return []; } };
   const slim = list => cleanTargets(list).map(({ id, name, detail, used }) => ({ id, name, ...(detail ? { detail } : {}), ...(used ? { used } : {}) }));
-  const peopleBox = boxFile('people.json', { gap: 30000,
+  const peopleBox = boxFile('/wizard/v1/pages/wizard-share/people.json', { gap: 30000,
     parse: text => Object.fromEntries(entriesOf(text, 'apps').filter(([id, a]) => okId(id) && a && typeof a === 'object').map(([id, a]) => [id, slim(a.targets)])),
     merge: (box, mine) => ({ ...box, ...mine }),
     body: apps => ({ apps: Object.fromEntries(Object.entries(apps).map(([id, targets]) => [id, { targets }])) }) });
@@ -145,7 +144,7 @@
     }
     return Object.fromEntries([...all].sort(([a, x], [b, y]) => y.at[0] - x.at[0] || (a < b ? -1 : 1)).slice(0, 100));
   }
-  const usedBox = boxFile('used.json', { gap: 2000, parse: text => mergeUsed(Object.fromEntries(entriesOf(text, 'used'))), merge: mergeUsed, body: used => ({ used }) });
+  const usedBox = boxFile('/wizard/v1/pages/wizard-share/used.json', { gap: 2000, parse: text => mergeUsed(Object.fromEntries(entriesOf(text, 'used'))), merge: mergeUsed, body: used => ({ used }) });
   let used = mergeUsed(read(localStorage, USED, {})); // this browser's copy: works offline, and is offered to the box at load
   const usedNow = () => mergeUsed(usedBox.data, used);
   // A share that really went out (or was handed to the app for that chat): never a pick the owner cancelled.
@@ -178,12 +177,14 @@
   // An app's chats, the ones the owner shares to most first, then recent activity, then the app's own order. A chat he
   // shares to is there even when the app's short published list has no room for it; one Messenger no longer has is not.
   function chatsOf(appId, r) {
-    const list = targetsOf(appId, r), mine = usedNow(), have = new Set(list.map(t => t.id)), all = appId === SEND_APP ? allChats : null;
+    const list = targetsOf(appId, r), mine = usedNow(), have = new Set(list.map(t => t.id)), all = appId === SEND_APP && allChats ? new Map(allChats.map(c => [c.id, c])) : null;
+    const add = t => { if (!have.has(t.id)) { have.add(t.id); list.push(t); } };
     if (list.length || all) for (const [key, u] of Object.entries(mine)) {
       const id = key.slice(appId.length + 1);
-      if (key.startsWith(appId + '|') && !have.has(id) && (!all || all.some(c => c.id === id))) list.push({ id, name: u.name, detail: u.detail || '' });
+      if (key.startsWith(appId + '|') && (!all || all.has(id))) add({ id, name: u.name, detail: u.detail || '' });
     }
-    return list.map((t, order) => ({ appId, ...t, order, score: Math.max(score(mine[appId + '|' + t.id]?.at), score(t.used)) })).sort(byUse);
+    if (all) for (const c of all.values()) if (usedTimes(c.used).length) add(c); // forwards Messenger counted
+    return list.map((t, order) => ({ appId, ...t, order, score: Math.max(score(mine[appId + '|' + t.id]?.at), score(t.used), score(all?.get(t.id)?.used)) })).sort(byUse);
   }
   const byUse = (a, b) => (b.score - a.score) || (rank(a.appId + '|' + a.id) - rank(b.appId + '|' + b.id)) || ((b.lastActivity || 0) - (a.lastActivity || 0)) || (a.order - b.order);
   // Cached metadata from every registered receiver; never open/unlock an app to choose a person.
@@ -452,7 +453,7 @@
     if (!sendPlan(payload, from).text) return false;
     dropLayer();
     const known = () => chatsOf(SEND_APP, { ...DEFAULTS[SEND_APP], ...receivers[SEND_APP] });
-    let first = known(), state = 'loading'; // `first` stays as it opened, so no row moves under his finger
+    let first = known(), state = 'loading'; // ranked once, not on every keystroke
     const chats = () => {
       const all = allChats || [], ids = new Set(all.map(c => c.id)), top = (allChats ? first.filter(c => ids.has(c.id)) : first).slice(0, MAX_PEOPLE), on = new Set(top.map(c => c.id));
       return { top, rest: (allChats ? all : first).filter(c => !on.has(c.id)) };
@@ -482,7 +483,7 @@
     async function load() {
       state = 'loading'; paint();
       state = await loadChats();
-      if (!first.length) first = known();
+      first = known(); // the same order, unless Messenger's list brought forwards it counted or chats we did not know
       paint();
     }
     find?.addEventListener('input', () => { paint(); if (list) list.scrollTop = 0; });
