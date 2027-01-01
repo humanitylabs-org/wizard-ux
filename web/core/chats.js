@@ -859,6 +859,27 @@ window.WizCore.chats = function createChats(H) {
   attachLate({ PW });
   trackerLate({ PW });
   restoreSealed();
+  // One live new chat, several windows on it (AI Chats and an app's own window): each keeps a copy of its words, while
+  // the card above them is always read from the draft. When one window changes the draft, or another draft takes its
+  // place, the others read it again, so the words, files and card on screen are one draft's (wizard-ux issue 3412).
+  // Checked after the change is complete: the window that made it already holds the same words and is left alone.
+  let liveBy = '', liveCheck = false;
+  window.addEventListener?.('wos:draft-live', e => {
+    liveBy = e.detail?.by || liveBy;
+    if (liveCheck) return; liveCheck = true;
+    queueMicrotask(() => { const by = liveBy; liveCheck = false; liveBy = ''; readLiveAgain(by); });
+  });
+  function readLiveAgain(by) {
+    const d = KIT.drafts.all().new || {}, ids = fs => (fs || []).filter(f => f?.id && !f.uploading).map(f => f.id).join(), kept = t => (String(t || '').trim() ? String(t).slice(0, 64000) : '');
+    for (const id of Object.keys(CH)) {
+      const w = W[id], c = CH[id], turned = !!by && id !== by; // another window put another draft here
+      if (!w || w.thread !== '__new__' || c.draftFor !== 'new' || INC?.active(id)) continue;
+      if (!turned && kept(c.draft) === kept(d.text) && ids(c.files) === ids(d.files)) { refreshReply(id); continue; }
+      c.draftFor = ''; c.draft = ''; c.files = []; if (turned) c.newModel = null; // a model picked there was for the draft that left
+      const el = elOf(id); if (el) delete el.dataset.draftFor;
+      renderChats(w);
+    }
+  }
   // Chats lists show new chats still in the outbox (Sending): repaint open lists when that set changes.
   let outSig = '';
   addEventListener('wizreachchange', () => {
