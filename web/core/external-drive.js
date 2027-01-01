@@ -161,7 +161,7 @@
       const el = document.createElement('dialog');
       el.className = 'wz-sheet osu-sheet xd-sheet'; el.setAttribute('aria-labelledby', 'xd-title'); el.setAttribute('data-wz-no-outside-close', '');
       const s = sheet = { el, r, create: r.pin === 'create', plugged: false, gone: false, busy: false };
-      el.addEventListener('input', () => ready(s));
+      el.addEventListener('input', () => { say(s, ''); ready(s); });
       el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-xd]')) { e.preventDefault(); if (!s.el.querySelector('[data-xd-yes]')?.disabled) void yes(s); } });
       el.addEventListener('click', e => {
         if (e.target.closest('[data-xd-no]')) el.close();
