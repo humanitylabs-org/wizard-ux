@@ -1221,7 +1221,8 @@
       state = { ...state, threads };
       this.seen = state; writeLocal(state); this.emit();
       // Done also clears a saved-result Needs you the Service added (issue 469), on the box for every device.
-      for (const s of list) this.dismissSaved?.(s);
+      // and the background task's record behind the ask (humanitylabs-org/wizard-ux#3383).
+      for (const s of list) { this.dismissSaved?.(s); globalThis.WizCore?.backgroundLists?.settle?.(s); }
       return putSeen(state).then(r => { this.seen = merge(this.seen, r); writeLocal(this.seen); this.emit(); return true; }).catch(() => false);
     },
     handled(s) { return !!s && handledOf(s, this.seen); },

@@ -113,7 +113,7 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const T = window.WizCore.attentionTriage;
     if (T?.active?.()) {
       const ranked = new Set(T.listedIds());
-      for (const id of T.feedIds()) if (!ranked.has(id) && !window.WizCore.backgroundLists?.placed?.(L?.session?.(id))) out.delete(id);
+      for (const id of T.feedIds()) if (!ranked.has(id) && !window.WizCore.backgroundLists?.holds?.(L?.session?.(id))) out.delete(id);
       for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
     }
     return out;

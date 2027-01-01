@@ -99,7 +99,7 @@ window.WizCore.attentionTriage = (() => {
     const feedIds = new Set(d.feed.map(f => f.thread));
     for (const x of items || []) {
       const sid = x?.s && !x.r && !x.n ? x.s.id : '';
-      if (sid && (used.has(sid) || (feedIds.has(sid) && !window.WizCore.backgroundLists?.placed?.(x.s)))) continue; // (put in Inbox by him, issue 3383)
+      if (sid && (used.has(sid) || (feedIds.has(sid) && !window.WizCore.backgroundLists?.holds?.(x.s)))) continue; // (put in Inbox by him, or its background task asks: issue 3383)
       list.push(x);
     }
     const listed = new Set(list.map(x => (x.s && !x.r && !x.n ? x.s.id : '')));

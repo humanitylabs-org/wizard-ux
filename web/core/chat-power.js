@@ -675,7 +675,7 @@ window.WosChatPower = function chatPower(A) {
   // Issue 1488: the card and the header warning go on the same frame; Wizard saves it quietly in the background.
   // The row this window shows: a routed thread may share its id with a main one (rowOf in chats.js).
   const rowFor = (wid, sid) => { const w = H.win(A.owner ? A.owner(wid) : wid), a = w ? A.winAgent?.(w) : ''; return (a && LIVE.sessionFor ? LIVE.sessionFor(sid, a) : null) || LIVE.session(sid); };
-  function dismissThread(wid, sid) { E?.dismissFailure(sid, rowFor(wid, sid)); rerenderAll(); }
+  function dismissThread(wid, sid) { const row = rowFor(wid, sid); E?.dismissFailure(sid, row); globalThis.WizCore?.backgroundLists?.settle?.(row); rerenderAll(); }
   function rerenderAll() { for (const id of Object.keys(A.CH)) { const w = H.win(id); if (w) A.renderChats(w); } H.changed?.(); }
   // A subscription signed out or back in (WosUsage reading): failed-send cards switch between Reconnect and Retry.
   // Issue 1799: the sign-in card promises "Sign in to Claude and it will send … on its own". When this device saw a

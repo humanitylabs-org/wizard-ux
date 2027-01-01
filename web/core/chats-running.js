@@ -159,14 +159,16 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     const r = (LIVE.agentInbox?.needs?.(bgAgent(s)) || []).find(x => x.thread === s.id && !(Date.parse(s.lastUserAt || '') > x.updatedAt));
     return r && !((window.WizCore.attentionVotes?.votedOutAt?.(s) || 0) > r.updatedAt) ? r : null;
   }
-  window.WizCore.backgroundLists = Object.freeze({ on: bgOn, placed: bgPlaced, waits: bgWaits, canPlace: bgCanPlace, place: bgPlace, facts: () => bgOn() ? { placed: bgPlaced, waits: s => !!bgWaits(s) } : null });
+  // Mark done (or Dismiss on its failure) also ends the record he is being asked by, as the record row's Archive does.
+  const bgSettle = s => { if (bgWaits(s)) void Promise.resolve(LIVE.agentInbox.archiveThread?.(s.id)).catch(() => {}); };
+  window.WizCore.backgroundLists = Object.freeze({ on: bgOn, placed: bgPlaced, waits: bgWaits, holds: s => bgPlaced(s) || !!bgWaits(s), settle: bgSettle, canPlace: bgCanPlace, place: bgPlace, facts: () => bgOn() ? { placed: bgPlaced, waits: s => !!bgWaits(s) } : null });
   // Turned on (here or on another device): ask the box now, so chats hidden before are back in seconds, not at the next beat.
   const bgAsk = () => { for (const ms of [1500, 5000, 10000]) setTimeout(() => { if (!bgOn()) return; LIVE.agentInbox?.fresh?.(); void Promise.resolve(LIVE.agentInbox?.read?.()).then(() => LIVE.refresh?.()); }, ms); };
   try { window.addEventListener('wos:tweak-choice', e => { if (e.detail?.id === BG_LISTS) bgAsk(); }); } catch (_) {}
   // In Sent, a finished chat Inbox does not show already.
   function bgCanPlace(wid, s) {
     const w = W[wid];
-    return !!(s && w && ch(wid).sent && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !window.WizChatsListModel?.isListWorking?.(s) && !window.WizCore.inboxIds?.()?.has(s.id));
+    return !!(s && w && ch(wid).sent && inboxBoxOn() && !s.hidden && !s.archived && !s.optimistic && !s.synthetic && !inboxStays(w, s) && !window.WizChatsListModel?.isListWorking?.(s) && !window.WizCore.inboxIds?.()?.has(s.id));
   }
   async function bgPlace(id, s) {
     const agent = s ? bgAgent(s) : '', title = s?.title || '';

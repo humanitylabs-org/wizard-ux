@@ -62,10 +62,10 @@ test('two devices: a stale one and a simultaneous tap both end with every chat p
 });
 
 // The shell's facts and menu rule, from core/chats-running.js.
-function facts({ on = true, placed = {}, needs = [], votedOut = 0, inbox = [], sent = true, moves = [] } = {}) {
-  const LIVE = { ownerOf: s => s.agent && s.agent !== 'hermes' ? s.agent : '', session: () => null, agentInbox: { placedAt: (a, id) => placed[`${a} ${id}`] || 0, needs: a => needs.filter(r => r.agent === a), place: async (...x) => { moves.push(x); } } };
+function facts({ on = true, placed = {}, needs = [], votedOut = 0, inbox = [], sent = true, moves = [], stays = [], archived = [] } = {}) {
+  const LIVE = { ownerOf: s => s.agent && s.agent !== 'hermes' ? s.agent : '', session: () => null, agentInbox: { placedAt: (a, id) => placed[`${a} ${id}`] || 0, needs: a => needs.filter(r => r.agent === a), archiveThread: async id => { archived.push(id); needs = needs.filter(r => r.thread !== id); return []; }, place: async (...x) => { moves.push(x); } } };
   const window = { WizCore: { inboxIds: () => new Set(inbox), attentionVotes: { votedOutAt: () => votedOut } }, WizChatsListModel: model, addEventListener() {} };
-  const ctx = { window, LIVE, document: { documentElement: { dataset: { tweaks: on ? 'x wizard/background-in-lists' : 'x' } } }, W: { w: { id: 'w' } }, ch: () => ({ sent }), inboxBoxOn: () => true, inboxRepaint() {}, toast() {}, setTimeout() {} };
+  const ctx = { window, LIVE, document: { documentElement: { dataset: { tweaks: on ? 'x wizard/background-in-lists' : 'x' } } }, W: { w: { id: 'w' } }, ch: () => ({ sent }), inboxBoxOn: () => true, inboxStays: (w, s) => stays.includes(s.id), inboxRepaint() {}, toast() {}, setTimeout() {} };
   vm.createContext(ctx);
   vm.runInContext(slice(running, "  const BG_LISTS = 'wizard/background-in-lists';", '  /* Signal sweep card'), ctx);
   return window.WizCore.backgroundLists;
@@ -100,10 +100,23 @@ test('a background task that asks or failed is in Inbox as its own chat, until h
   }
   assert.equal(lists(unanswered, facts({ needs: [ask], votedOut: T0 + 1000 }), { votes: { kept: () => 'sent' } }), 'inbox', 'an older Didn\'t need me does not hide a new failure');
   assert.equal(lists(unanswered, facts({ needs: [ask], votedOut: T0 + 3000 }), { votes: { kept: () => 'sent' } }), 'sent', 'voted out after it');
+  // Mark done and Dismiss end the record, so the amber does not come back; a chat with no record writes nothing.
+  const archived = [], d = facts({ needs: [ask], archived });
+  d.settle(chat({ id: 'other' })); d.settle(chat({ agent: 'box' })); assert.deepEqual(archived, []);
+  d.settle(unanswered); assert.deepEqual(archived, ['c']); assert.equal(lists(unanswered, d), 'sent', 'done: out of Inbox');
+  d.settle(unanswered); assert.deepEqual(archived, ['c'], 'once');
   const f = facts({ needs: [ask] });
   assert.equal(f.waits(chat({ lastUserAt: at(5000) })), null, 'answered');
   assert.equal(f.waits(chat({ archived: true })), null);
   assert.equal(f.waits(chat({ agent: 'box' })), null, 'a routed chat of the same id');
+});
+
+test('Mark done in the shell ends the background task\'s record with the chat\'s ask', async () => {
+  const settled = [], row = { id: 'c' }, ctx = { WizCore: { backgroundLists: { settle: s => settled.push(s.id) } }, merge: a => a || { threads: {} }, readLocal: () => null, writeLocal() {}, seenKeyOf: s => s.id, seenRecord: () => ({}), handledRev: () => at(0), putSeen: async v => v };
+  ctx.globalThis = ctx; vm.createContext(ctx);
+  vm.runInContext('this.L = { ' + slice(live, '    markHandled(ids) {', '    handled(s) {') + ' seen: null, emit() {} };', ctx);
+  assert.equal(await ctx.L.markHandled(row), true);
+  assert.deepEqual(settled, ['c']);
 });
 
 test('the menu offers it on a finished chat in Sent only, and it posts the chat\'s own agent', async () => {
@@ -111,6 +124,7 @@ test('the menu offers it on a finished chat in Sent only, and it posts the chat\
   assert.equal(can({}), true);
   assert.equal(can({ sent: false }), false, 'Inbox');
   assert.equal(can({ inbox: ['c'] }), false, 'already in Inbox');
+  assert.equal(can({ stays: ['c'] }), false, 'a Daily or Alerts chat');
   for (const more of [{ status: 'running' }, { archived: true }, { hidden: true }, { optimistic: true }]) assert.equal(can({}, chat(more)), false, JSON.stringify(more));
   const moves = [];
   for (const agent of AGENTS) await facts({ moves }).place('c', chat({ agent }));
