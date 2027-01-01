@@ -34,7 +34,7 @@ html:root [data-state="working"] .ch-tl-dot { width: 12px; height: 12px; box-siz
 
 /* ---------- one task's view ---------- */
 html:root .ch-tlp { position: absolute; z-index: 6; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; background: var(--wz-panel); color: var(--wz-text); outline: none; }
-html:root .ch-thread.ch-tl-beside { padding-right: 50%; box-sizing: border-box; }
+html:root .ch-thread.ch-tl-beside:not(#_) { padding-right: 50%; box-sizing: border-box; }
 html:root .ch-tl-beside > .ch-tlp { inset: 0 0 0 auto; width: 50%; border-left: 1px solid var(--wz-border); }
 html:root .ch-tl-front > .ch-tlp { inset: var(--tl-top, 0px) 0 var(--tl-low, 0px); }
 html:root .ch-tl-front > :is(.ch-msgs, .ch-jump, .ch-latest) { visibility: hidden !important; }
