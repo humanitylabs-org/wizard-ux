@@ -737,7 +737,10 @@
     },
     /* A failed thread: what happened, on which model, and the ways out (Retry · Choose another model · Dismiss). */
     failureHtml({ s, busy, retryLabel, canRetry }) {
-      const model = s.model ? M.name(s.model, s.provider) : '';
+      // The card names the model that failed; Retry goes to the thread's model of now (claude-connection issue 51).
+      const ran = s.failedModel?.model && ['failed', 'interrupted'].includes(s.status) ? s.failedModel : s;
+      const model = ran.model ? M.name(ran.model, ran.provider) : '', now = s.model ? M.name(s.model, s.provider) : '';
+      const moved = !!model && !!now && now !== model, again = moved ? ` on ${esc(now)}` : model ? ' on the same model' : '';
       const out = M.signedOutFail(s, busy);
       if (out) {
         // "Claude disconnected · Claude Fable" said Claude twice: the model name already names it.
@@ -775,10 +778,10 @@
       // Issue 3119: the box's own words for a failure it has no reason code for ("Stopped with this error: “…”", a turn
       // Hermes ended early) are this card's reason; they used to sit in a separate "Reply not sent" notice above it.
       const said = !waiting && busy !== 'retry' ? String(s.safeError || '').replace(/\s*Your (?:original )?message (?:and files )?(?:is|are) saved\b[\s\S]*$/u, '').trim() : '';
-      const modelFirst = !!said && SAME_MODEL_FAILS.test(said);
+      const modelFirst = !!said && !moved && SAME_MODEL_FAILS.test(said);
       const what = waiting ? s.safeError || 'The selected AI provider could not start this request.' : said ? said.replace(/([^.!?…”])$/u, '$1.') : s.status === 'interrupted' ? 'The last request was interrupted before it finished.' : 'The last request didn’t finish.';
-      const ways = said ? `Your message is saved. ${modelFirst ? `Retry on the same model will fail again: choose another model, or start a new chat.` : `Retry sends it again${model ? ' on the same model' : ''}, or pick another model.`}`
-        : `${waiting ? 'Your original message and files are saved. You can choose another model and retry now, or wait: it will retry automatically on the same provider when access returns. ' : ''}Retry sends it again${model ? ' on the same model' : ''}, or pick another model. Dismiss clears the error and keeps the thread.`;
+      const ways = said ? `Your message is saved. ${modelFirst ? `Retry on the same model will fail again: choose another model, or start a new chat.` : `Retry sends it again${again}, or pick another model.`}`
+        : `${waiting ? 'Your original message and files are saved. You can choose another model and retry now, or wait: it will retry automatically on the same provider when access returns. ' : ''}Retry sends it again${again}, or pick another model. Dismiss clears the error and keeps the thread.`;
       const retryB = `<button type="button" data-chretry ${busy || !canRetry ? 'disabled' : ''}>${busy === 'retry' ? 'Retrying…' : 'Retry'}</button>`;
       const modelB = `<button type="button" data-chretrymodel ${busy || !canRetry ? 'disabled' : ''}>Choose another model</button>`;
       return `<section class="ch-fail${said ? ' reason' : ''}${modelFirst ? ' model-first' : ''}" role="alert" aria-busy="${!!busy}" data-chfail="${esc(s.id)}"><span class="lb">${said ? 'Reply not sent' : s.status === 'interrupted' ? 'Interrupted' : 'Needs retry'}${model ? ` · ${esc(model)}` : ''}</span>
