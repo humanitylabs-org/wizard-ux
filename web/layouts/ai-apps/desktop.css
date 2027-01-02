@@ -742,7 +742,7 @@ html[data-shell="desktop"][data-layout="ai-apps"]:is([data-skin$="-light"], [dat
   background: linear-gradient(165deg, color-mix(in oklab, var(--c) 82%, white), var(--c) 55%, color-mix(in oklab, var(--c) 82%, black));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, black 8%, transparent), 0 1px 3px color-mix(in srgb, black 18%, transparent);
 }
-html[data-shell="desktop"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .aad-tile:not(.is-logo):not(.is-plain) > .sgi:not(.sgb) {
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .aad-tile:not(.is-logo):not(.is-plain) > .sgi {
   background: white !important; filter: drop-shadow(0 1px 1px color-mix(in srgb, black 28%, transparent)) !important;
 }
 
@@ -760,7 +760,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtdrop[hidden] { display:
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .vc-tile:not(.is-logo):not(.vc-tile-plus) {
   background: linear-gradient(165deg, color-mix(in oklab, var(--c) 82%, white), var(--c) 55%, color-mix(in oklab, var(--c) 82%, black));
 }
-html[data-shell="desktop"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .vc-tile:not(.is-logo):not(.vc-tile-plus) .sgi:not(.sgb) { background: white !important; filter: drop-shadow(0 1px 1px color-mix(in srgb, black 28%, transparent)) !important; }
+html[data-shell="desktop"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .vc-tile:not(.is-logo):not(.vc-tile-plus) .sgi { background: white !important; filter: drop-shadow(0 1px 1px color-mix(in srgb, black 28%, transparent)) !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-tidy, .aad-vtx):focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
 /* the picker over the page: the orb steps aside (round 15's All apps rule, for the shared sheet) */
 html[data-shell="desktop"][data-layout="ai-apps"][data-vc-sheet] .aad-orb { opacity: 0; visibility: hidden; }

@@ -34,7 +34,7 @@
  *   composer is typed in (the keyboard up).
  * No timers beyond api.after, no markup strings; everything through the layout API. */
 import { realApps, CHATS } from '../apps/chrome.js';
-import { glyphOf, colourOf } from '../orb/shared.js';
+import { sigilClass, colourOf } from '../orb/shared.js';
 import { svgIcon, dockPages, DOCK_PER } from './parts.js';
 
 /* App letters (Miguel, 2 Nov 2026: "keep ALL existing Option-key hotkeys"): ⌥ + a letter opens a Home app, but only
@@ -102,7 +102,7 @@ export function homeView(api, { goApp, getMore, lit, badgeText, desks, paged = f
   function tile(a) {
     const t = el('span', 'ah-tile', { 'aria-hidden': 'true' }), chats = a.id === CHATS;
     // a Chats desk: the Apps view's desk icon (the chats glyph on the accent; Chats has no logo of its own)
-    t.style.setProperty('--c', chats ? 'var(--wz-accent)' : colourOf(a)); t.append(el('i', `sgi sg-${chats ? 'chats' : glyphOf(a)}`, { 'aria-hidden': 'true' }));
+    t.style.setProperty('--c', chats ? 'var(--wz-accent)' : colourOf(a)); t.append(el('i', chats ? 'sgi sg-chats' : sigilClass(a), { 'aria-hidden': 'true' }));
     if (!chats) api.apps.logo(a.id).then(url => {
       if (!url || !t.isConnected) return;
       const im = el('img', 'ah-logo', { alt: '', src: url, draggable: 'false' });

@@ -290,6 +290,8 @@
         // The Agent Service's reporter asks for a rewrite of the reply just given (wizard-agent-service scheduler.mjs
         // checkReport). Not the owner speaking: hidden, and the reply that answers it replaces the one before (issue 1942).
         if (REPORTER.test(raw)) { if (cur) { cur.steps++; if (cur.a) cur.rewrite = true; } continue; }
+        // A scheduled report's request started a run of its own: its report never answers the turn before it (issue 3474).
+        if (window.WizCore?.isAutomaticPrompt?.(raw)) { if (cur) cur.asked = true; continue; }
         if (kind || INTERNAL.some(p => raw.trimStart().startsWith(p))) { if (cur) cur.steps++; continue; }
         const files = chipFiles(raw), images = imagesOf(m, content);
         const rq = reply.split(raw).reply; // a Notifications Reply: shown as a card above his words
@@ -319,6 +321,7 @@
           cur = null; continue;
         }
         if (!cur) newTurn(null);
+        else if (cur.asked) { newTurn(null); cur.at = at; }
         else if (!cur.rewrite && later(cur, at)) { const prev = cur; newTurn(null); cur.at = at; cur.later = { at, after: prev.a.at }; }
         noteWork(cur, m, at);
         for (const a of h.attachments) if (!cur.media.some(x => x.id === a.id)) cur.media.push(a);
