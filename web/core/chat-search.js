@@ -45,6 +45,9 @@
     while (cache.size > CACHE_N) cache.delete(cache.keys().next().value);
     return texts;
   }
+  // A scheduled report's own request is never shown as a result's line (WizCore.isAutomaticPrompt); the server's excerpt
+  // may be cut anywhere, so its opening words are enough here.
+  const shown = s => C.isAutomaticPrompt?.(s, true) || /\[(?:AUTO|Nebula:?)\][ \t]+Please share the complete /.test(String(s || '')) ? '' : s || '';
   // Keep the highlighted excerpt; prefer the message with most query words, newest on ties.
   function match(texts, ws) {
     const ordered = texts.map((text, index) => ({ text, index, coverage: ws.filter(w => String(text || '').toLowerCase().includes(w)).length })).filter(x => x.coverage).sort((a,b) => b.coverage - a.coverage || b.index - a.index);
@@ -77,8 +80,12 @@
           const publish = rows => {
             if (r.ctrl.signal.aborted || runs[wid] !== r) return;
             for (const s of rows || []) {
+              const line = shown(s.searchSnippet) || shown(s.preview);
+              // The server's word is enough for a match, unless all it found is that hidden request.
+              const hit = s.searchSnippet && !shown(s.searchSnippet) ? match([line, s.title].filter(Boolean), ws) : match([line || s.title], ws) || { snippet: line, html: esc(line) };
+              if (!hit) continue;
               r.rows.set(s.id,s); window.WizLive.rememberSearch?.(s);
-              r.hits.set(s.id,match([s.searchSnippet || s.preview || s.title],ws) || {snippet:s.searchSnippet || s.preview || '',html:esc(s.searchSnippet || s.preview || '')});
+              r.hits.set(s.id,hit);
             }
             r.onUpdate?.();
           };
@@ -112,11 +119,11 @@
   function seed(r, prev) {
     const ws = words(r.q);
     if (prev && prev.agent === r.agent && r.q.includes(prev.q)) for (const [id, s] of prev.rows) {
-      const m = match([s.title, s.preview, s.searchSnippet].filter(Boolean), ws);
-      if (m) { m.body = bodyEvidence([s.searchSnippet], r.q); r.rows.set(id, s); r.hits.set(id, m); }
+      const m = match([s.title, shown(s.preview), shown(s.searchSnippet)].filter(Boolean), ws);
+      if (m) { m.body = bodyEvidence([shown(s.searchSnippet)], r.q); r.rows.set(id, s); r.hits.set(id, m); }
     }
     for (const s of candidates(r.agent)) {
-      const title=match([s.title,s.preview].filter(Boolean),ws);
+      const title=match([s.title,shown(s.preview)].filter(Boolean),ws);
       if (title) title.body = bodyEvidence([], r.q);
       if(title) { r.rows.set(s.id,s); r.hits.set(s.id,title); }
       const hit = cache.get(`${s.agent || 'hermes'}:${s.id}`);
@@ -143,7 +150,7 @@
     const titleWords = title.split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
     // The server returns ONE clipped snippet, not a match count. Never invent density from messageCount.
     // Fetched messages carry query-bound counts; otherwise only distinct snippet locations are known.
-    const body = hit?.query === ws.join(' ') && hit?.body ? hit.body : bodyEvidence([row?.searchSnippet || hit?.snippet || ''], query);
+    const body = hit?.query === ws.join(' ') && hit?.body ? hit.body : bodyEvidence([shown(row?.searchSnippet) || hit?.snippet || ''], query);
     const fields = ws.map(word => {
       const titleWeight = titleWords.some(t => t.startsWith(word)) ? SEARCH_RELEVANCE.titlePrefix : title.includes(word) ? SEARCH_RELEVANCE.titleSubstring : 0;
       const inPreview = preview.includes(word), count = Math.max(0, Number(body.counts?.[word]) || 0);

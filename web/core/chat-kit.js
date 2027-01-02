@@ -289,7 +289,7 @@
         // The Agent Service's reporter asks for a rewrite of the reply just given (wizard-agent-service scheduler.mjs
         // checkReport). Not the owner speaking: hidden, and the reply that answers it replaces the one before (issue 1942).
         if (REPORTER.test(raw)) { if (cur) { cur.steps++; if (cur.a) cur.rewrite = true; } continue; }
-        if (kind || INTERNAL.some(p => raw.trimStart().startsWith(p))) { if (cur) cur.steps++; continue; }
+        if (kind || window.WizCore?.isAutomaticPrompt?.(raw) || INTERNAL.some(p => raw.trimStart().startsWith(p))) { if (cur) cur.steps++; continue; }
         const files = chipFiles(raw), images = imagesOf(m, content);
         const rq = reply.split(raw).reply; // a Notifications Reply: shown as a card above his words
         let t = helm(cleanText(raw)).text;

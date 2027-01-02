@@ -9,9 +9,9 @@ import vm from 'node:vm';
 
 const src = readFileSync(new URL('../web/core/apps.js', import.meta.url), 'utf8');
 
-function boot(onEvent = () => {}) {
+function boot(onEvent = () => {}, installed = []) {
   let events = 0;
-  const store = new Map();
+  const store = new Map([['wux.apps.v1', JSON.stringify(installed)]]);
   const win = {
     WizCore: {}, location: { origin: 'http://x', pathname: '/' },
     addEventListener() {}, removeEventListener() {},
@@ -41,4 +41,17 @@ test('cold app-registry creation is safe when a wizard:apps listener immediately
   const registry = win.WizCore.apps('mobile');
   assert.equal(observed, registry); assert.equal(events(), 1);
   assert.ok(registry.APP.setup); assert.ok(registry.APP.troubleshooter);
+});
+
+// wizard-ux issue 3474 (Robert's #981): beside the Files app, Wizard Files is a second Files; without it, it is the only one.
+test('Wizard Files leaves Apps only while the Files app is installed, and stays reachable', () => {
+  const app = (id, name) => ({ id, name, url: `/${id}/`, source: 'apps.json' }), inner = app('wizard-files', 'Wizard Files');
+  for (const [installed, hidden] of [[[app('files', 'Files'), inner], true], [[inner], false]]) {
+    const { win } = boot(undefined, installed);
+    for (const shell of ['mobile', 'desktop']) {
+      const { APP } = win.WizCore.apps(shell);
+      assert.equal(APP['wizard-files'].url, '/wizard-files/'); assert.equal(win.WizCore.isMaintenanceApp(APP['wizard-files']), hidden, shell);
+      if (APP.files) assert.equal(win.WizCore.isMaintenanceApp(APP.files), false);
+    }
+  }
 });

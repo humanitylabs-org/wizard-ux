@@ -4,7 +4,8 @@
   'use strict';
   const { norm } = window.WizCore;
   const ALL = [
-    {id:'pages', kind:'wizard', name:'Pages', system:true, icon:'pages', desc:'Reports, documents and dashboards your agent makes', sigil:{id:'pages',name:'Pages',icon:'pages'}},
+    {id:'pages', kind:'wizard', name:'Pages', system:true, screen:true, // drawn by the shell: a screen without a url
+       icon:'pages', desc:'Reports, documents and dashboards your agent makes', sigil:{id:'pages',name:'Pages',icon:'pages'}},
     { id: 'app-store', kind: 'wizard', name: 'App Store', icon: '+', g: ['#8f63ff', '#ff5ccf'], url: '/wizard-os-home/store/index.html', desc: 'Get apps · Browse the Wizard App Index' },
     // Agents: a system app of its own, reached from Home; never in Apps or the Store.
     // Its sigil is the house `agents` mark (two layered hats), never a single hat that could pass for one agent.
@@ -550,7 +551,10 @@
   window.WizCore.refreshPreviews();
   try { addEventListener('focus', () => window.WizCore.refreshPreviews()); } catch (_) {}
   // Maintenance stays addressable by deep link/voice, but is not an ordinary Apps entry; so does a preview.
-  window.WizCore.isMaintenanceApp = a => a?.id === 'wizard-supervisor' || Object.prototype.hasOwnProperty.call(PREVIEWS, a?.id);
+  // Wizard Files serves the owner's files to apps and agents: beside the Files app it is a second Files, so it steps out
+  // of Apps then, and is the owner's Files again without it (wizard-ux issue 3474, Robert's PR 981).
+  const secondFiles = a => a?.id === 'wizard-files' && REMOTE.some(x => x.id === 'files' && x.url);
+  window.WizCore.isMaintenanceApp = a => a?.id === 'wizard-supervisor' || secondFiles(a) || Object.prototype.hasOwnProperty.call(PREVIEWS, a?.id);
   window.WizCore.isInDevelopment = a => !!a && DEV.has(String(a.id));
   // One registry per shell, built once and shared. Building one dispatches 'wizard:apps' and subscribes it
   // forever, so a fresh registry per call looped (home-screen icon refresh → registry → event → refresh)
