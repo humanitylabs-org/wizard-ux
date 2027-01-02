@@ -155,6 +155,7 @@ html[data-tweaks~="wizard/projects"] .ch-pj-go:disabled { opacity: .45; cursor: 
 html[data-tweaks~="wizard/projects"] :is(.ch-pjnew, .ch-pjc, .ch-pjo-h, .ch-pja-r button, .ch-pjtabs button, .ch-pj-more, .ch-pjside button, .ch-pjpick button, .ch-pj-go):focus-visible { outline: 2px solid var(--wz-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { html[data-tweaks~="wizard/projects"] .ch-pjr > i { animation: none !important; } }
 /* the desktop's menu of a chat in the panel beside the conversation stands over that panel (wizard-ux#3384) */
-html[data-tweaks~="wizard/projects"] .ch-pj-wide ~ .ch-sheet.ch-pjmenu > * { align-self: flex-end; width: 340px; box-sizing: border-box; }
+html[data-tweaks~="wizard/projects"] .ch-pj-wide ~ .ch-sheet.ch-pjmenu { justify-content: flex-end; }
+html[data-tweaks~="wizard/projects"] .ch-pj-wide ~ .ch-sheet.ch-pjmenu > * { width: 340px; box-sizing: border-box; }
 /* held for its menu (wizard-ux#3350, #3384), never for the system's own text selection */
 html[data-tweaks~="wizard/projects"] .ch-pjr[data-pjhold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
