@@ -434,10 +434,6 @@
       "help": "Only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
-    "wizard/projects": {
-      "help": "They come first.",
-      "where": "Settings › Try new features › Projects"
-    },
     "wizard/quick-file-share": {
       "help": "Share on file cards.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
@@ -700,6 +696,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Projects": "removed.",
     "Credential cards": "on for all.",
     "Wizard menu under its name": "on for all.",
     "Open chat bar": "on for all.",

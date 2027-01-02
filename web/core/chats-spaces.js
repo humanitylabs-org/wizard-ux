@@ -16,7 +16,7 @@ window.WizCore.chatsParts.spaces = function ({ chanTags, actNeeds, actUnread, in
     if (!chatVars.spacePicker) return false;
     const old = chatVars.spacePicker; chatVars.spacePicker = null;
     document.querySelector('[data-chspacepicker]')?.remove();
-    old.off?.(); old.tab?.setAttribute('aria-expanded', 'false');
+    old.tab?.setAttribute('aria-expanded', 'false');
     if (old.tab?.isConnected) old.tab.focus({ preventScroll: true });
     return true;
   }
@@ -31,20 +31,18 @@ window.WizCore.chatsParts.spaces = function ({ chanTags, actNeeds, actUnread, in
     document.querySelector('[data-chspacepicker]')?.remove();
     const w = W[p.wid], a = agentRec(p.agent), opts = focusOptions(), f = focusOf(w);
     if (!w || !focusAgents().some(a => a.id === p.agent)) { closeSpacePicker(); return; }
-    const spOf = o => spaces().find(s => s.id === o.key), rows = opts.filter(o => o.kind === 'space' && spaceAgent(spOf(o)) === p.agent && !(globalThis.WizCore?.projectsOn?.() && spOf(o)?.kind)).sort((a, b) => b.recent - a.recent);
+    const rows = opts.filter(o => o.kind === 'space' && spaceAgent(spaces().find(s => s.id === o.key)) === p.agent).sort((a, b) => b.recent - a.recent);
     const allOn = f?.kind === 'agent' && f.key === p.agent;
     // Channels: General is a place too (a chat in no channel), last as in the channel list, marked when it is there.
     const genOn = !!p.sid && SPACE.ch && !spacesOf(p.sid).length;
     // Folders (wizard-ux issue 2585, on for everyone): with Tags on, the picker moves the chat to one folder (as
     // channels did) and reads "folder"; "No folder" takes it out.
     const tags = typeof chanTags === 'function' && chanTags();
-    // (Projects, wizard-ux issue 3201, switch wizard/projects: "project" for "folder", and no folder is the project Other)
-    const proj = !!globalThis.WizCore?.projectsOn?.(), fw = proj ? 'project' : 'folder';
-    const gen = p.sid && SPACE.ch ? `<button type="button" class="ch-fopt${genOn ? ' on' : ''}" data-spgeneral aria-pressed="${genOn}"><span>${tags ? (proj ? 'Other' : 'No folder') : 'General'}</span><small></small>${genOn ? '<b>✓</b>' : ''}</button>` : '';
-    const pickTitle = tags ? `Move to ${fw}` : SPACE.ch ? 'Move to channel' : p.sid && spacesOf(p.sid).length ? `Move to ${SPACE.one}` : `Add to a ${SPACE.one}`;
+    const gen = p.sid && SPACE.ch ? `<button type="button" class="ch-fopt${genOn ? ' on' : ''}" data-spgeneral aria-pressed="${genOn}"><span>${tags ? 'No folder' : 'General'}</span><small></small>${genOn ? '<b>✓</b>' : ''}</button>` : '';
+    const pickTitle = tags ? 'Move to folder' : SPACE.ch ? 'Move to channel' : p.sid && spacesOf(p.sid).length ? `Move to ${SPACE.one}` : `Add to a ${SPACE.one}`;
     const wrap = document.createElement('div'); wrap.dataset.chspacepicker = '';
     wrap.className = 'ch-space-shade';
-    wrap.innerHTML = `<div class="ch-space-picker" role="dialog" aria-modal="true" aria-label="${p.sid ? pickTitle : esc(a.label) + (tags ? ` ${fw}s` : SPACE.ch ? ' channels' : ' Spaces')}" style="--ch-agent-colour:${AGS()?.colour(a) || ''}"><div class="ch-space-grab" aria-hidden="true"></div><header><i></i><b>${p.sid ? pickTitle : p.direct ? (tags ? `New ${fw}` : 'New channel') : esc(a.label)}</b><button type="button" data-spclose aria-label="Close ${tags ? fw + 's' : SPACE.ch ? 'channels' : 'Spaces'}">×</button></header><div class="ch-space-rows">${p.sid || p.direct ? '' : `<button type="button" class="ch-fopt${allOn ? ' on' : ''}" data-spall aria-pressed="${allOn}"><span>All ${esc(a.label)} chats</span>${allOn ? '<b>✓</b>' : ''}</button>`}${(p.direct ? [] : rows).map(o => { const on = p.sid ? spaceContains(o.key, p.sid) : f?.kind === 'space' && f.key === o.key; return `<button type="button" class="ch-fopt${on ? ' on' : ''}" data-spspace="${esc(o.key)}" aria-pressed="${on}"><span>${esc(o.label)}</span><small>${o.unread || ''}</small>${o.unread ? '<i class="ch-focus-dot" aria-label="Unread"></i>' : ''}${on ? '<b>✓</b>' : ''}</button>`; }).join('')}${gen}</div>${p.naming ? `<form class="ch-space-form"><label for="chSpaceName">${tags ? `New ${fw}` : SPACE.ch ? 'New channel' : 'New space'}</label><div><input id="chSpaceName" name="name" maxlength="60" placeholder="${tags ? (proj ? 'Project name' : 'Folder name') : SPACE.ch ? 'Channel name' : 'Space name'}" value="${esc(p.name)}" autocomplete="off" ${p.busy ? 'disabled' : ''}><button type="submit" ${p.busy || !p.name.trim() ? 'disabled' : ''}>${p.busy ? 'Creating…' : 'Create'}</button></div>${SPACE.ch && !p.busy && typeof chanEmojiPick === 'function' ? chanEmojiPick(p.name) : ''}${p.error ? `<p role="alert">${esc(p.error)}</p>` : ''}</form>` : '<button type="button" class="ch-space-new" data-spnew>' + (tags ? `+ New ${fw}` : SPACE.ch ? '+ New channel' : '+ New space') + '</button>'}</div>`;
+    wrap.innerHTML = `<div class="ch-space-picker" role="dialog" aria-modal="true" aria-label="${p.sid ? pickTitle : esc(a.label) + (tags ? ' folders' : SPACE.ch ? ' channels' : ' Spaces')}" style="--ch-agent-colour:${AGS()?.colour(a) || ''}"><div class="ch-space-grab" aria-hidden="true"></div><header><i></i><b>${p.sid ? pickTitle : p.direct ? (tags ? 'New folder' : 'New channel') : esc(a.label)}</b><button type="button" data-spclose aria-label="Close ${tags ? 'folders' : SPACE.ch ? 'channels' : 'Spaces'}">×</button></header><div class="ch-space-rows">${p.sid || p.direct ? '' : `<button type="button" class="ch-fopt${allOn ? ' on' : ''}" data-spall aria-pressed="${allOn}"><span>All ${esc(a.label)} chats</span>${allOn ? '<b>✓</b>' : ''}</button>`}${(p.direct ? [] : rows).map(o => { const on = p.sid ? spaceContains(o.key, p.sid) : f?.kind === 'space' && f.key === o.key; return `<button type="button" class="ch-fopt${on ? ' on' : ''}" data-spspace="${esc(o.key)}" aria-pressed="${on}"><span>${esc(o.label)}</span><small>${o.unread || ''}</small>${o.unread ? '<i class="ch-focus-dot" aria-label="Unread"></i>' : ''}${on ? '<b>✓</b>' : ''}</button>`; }).join('')}${gen}</div>${p.naming ? `<form class="ch-space-form"><label for="chSpaceName">${tags ? 'New folder' : SPACE.ch ? 'New channel' : 'New space'}</label><div><input id="chSpaceName" name="name" maxlength="60" placeholder="${tags ? 'Folder name' : SPACE.ch ? 'Channel name' : 'Space name'}" value="${esc(p.name)}" autocomplete="off" ${p.busy ? 'disabled' : ''}><button type="submit" ${p.busy || !p.name.trim() ? 'disabled' : ''}>${p.busy ? 'Creating…' : 'Create'}</button></div>${SPACE.ch && !p.busy && typeof chanEmojiPick === 'function' ? chanEmojiPick(p.name) : ''}${p.error ? `<p role="alert">${esc(p.error)}</p>` : ''}</form>` : '<button type="button" class="ch-space-new" data-spnew>' + (tags ? '+ New folder' : SPACE.ch ? '+ New channel' : '+ New space') + '</button>'}</div>`;
     document.body.appendChild(wrap);
     const card = wrap.firstElementChild, strip = p.direct ? null : p.tab?.closest('.ch-focus-strip') || elOf(p.wid)?.querySelector('.ch-focus-strip'), r = strip?.getBoundingClientRect(), tr = p.tab?.getBoundingClientRect();
     if (r?.height && r.top > 0 && r.top < innerHeight) { card.style.bottom = `${Math.max(8, innerHeight - r.top + 8)}px`; if (innerWidth > 640) card.style.left = `${Math.max(8, Math.min(tr?.left || r.left, innerWidth - 296))}px`; }
@@ -84,15 +82,15 @@ window.WizCore.chatsParts.spaces = function ({ chanTags, actNeeds, actUnread, in
     // "Money", "💰 Money" or "🎯 Money".
     const name = SPACE.ch && typeof globalThis.WizCore?.channelAutoName === 'function' ? globalThis.WizCore.channelAutoName(typed) : typed;
     const words = n => name !== typed ? globalThis.WizCore.channelFace(n).label : n;
-    if (spaces().some(s => spaceAgent(s) === p.agent && (norm(s.name) === norm(name) || norm(words(s.name)) === norm(typed))) || (norm(name) === 'general' && SPACE.ch)) { p.error = globalThis.WizCore?.projectsOn?.() ? 'Already a project' : SPACE.ch ? 'Already a channel' : 'Already a Space'; renderSpacePicker(); return; }
+    if (spaces().some(s => spaceAgent(s) === p.agent && (norm(s.name) === norm(name) || norm(words(s.name)) === norm(typed))) || (norm(name) === 'general' && SPACE.ch)) { p.error = SPACE.ch ? 'Already a channel' : 'Already a Space'; renderSpacePicker(); return; }
     // The channel store (wizard-ux issue 1261) holds 200 channels per agent and gives the new one its id.
     const onStore = typeof chanStore === 'function' && !!chanStore();
-    if (onStore ? spaces().filter(s => spaceAgent(s) === p.agent).length >= CHAN_STORE_MAX : spaces().length >= 50) { p.error = onStore ? `Maximum ${CHAN_STORE_MAX} ${globalThis.WizCore?.projectsOn?.() ? 'projects' : 'channels'}` : SPACE.ch ? 'Maximum 50 channels' : 'Maximum 50 Spaces'; renderSpacePicker(); return; }
+    if (onStore ? spaces().filter(s => spaceAgent(s) === p.agent).length >= CHAN_STORE_MAX : spaces().length >= 50) { p.error = onStore ? `Maximum ${CHAN_STORE_MAX} channels` : SPACE.ch ? 'Maximum 50 channels' : 'Maximum 50 Spaces'; renderSpacePicker(); return; }
     p.busy = true; p.error = ''; renderSpacePicker();
     let space = { id: crypto.randomUUID(), name, agent: p.agent, threads: p.sid ? [p.sid] : [], createdAt: new Date().toISOString() }, saved;
     if (onStore) { const c = await LIVE.chanStore.create(name, storeAgent(p.agent)); saved = !!c; if (c) { space = { ...space, id: c.id }; if (p.sid) spaceMember(c.id, p.sid, true, p.agent); } }
     else saved = await LIVE.prefOps([{ op: 'add', key: 'spaces', item: space }], { requireShared: true });
-    if (!saved) { p.busy = false; p.error = globalThis.WizCore?.projectsOn?.() ? 'Couldn’t create project. Try again.' : SPACE.ch ? 'Couldn’t create channel. Try again.' : 'Couldn’t create space. Try again.'; if (chatVars.spacePicker === p) renderSpacePicker(); return; }
+    if (!saved) { p.busy = false; p.error = SPACE.ch ? 'Couldn’t create channel. Try again.' : 'Couldn’t create space. Try again.'; if (chatVars.spacePicker === p) renderSpacePicker(); return; }
     if (chatVars.spacePicker === p) closeSpacePicker();
     // Channel emoji from a model (issue 1605): asked in the background, never awaited.
     if (typeof chanModelEmoji === 'function' && SPACE.ch) chanModelEmoji(space.id, name, storeAgent(p.agent), agentRec(p.agent)?.privacy === 'private').catch(() => {});

@@ -472,10 +472,8 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
    * the chat only waits on a follow-up or a WizardOS update (followUpWaiting), nothing once finished; an ask still waiting on him in a
    * chat that is not running keeps its amber dot. A folder's list holds both kinds of chat: amber first, then the
    * arc or the clock. */
-  // Does the chat wait on a decision of his: the amber dot's one rule, a project's Needs you too (core/chats-projects.js, issue 3379).
-  const ibNeeds = s => (isWorking(s) ? smRunNeeds(s) : actNeeds(s));
   function clearMark(s, sent, tag) {
-    const M = window.WizChatsListModel, needs = ibNeeds(s), wait = !!M?.followUpWaiting?.(s);
+    const M = window.WizChatsListModel, needs = isWorking(s) ? smRunNeeds(s) : actNeeds(s), wait = !!M?.followUpWaiting?.(s);
     if (sent) return wait ? 'waiting' : sent.working ? 'working' : needs ? 'needs' : '';
     if (needs) return 'needs';
     return !tag ? '' : wait ? 'waiting' : isWorking(s) || M?.isRunWorking?.(s) ? 'working' : '';
@@ -548,7 +546,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const ft = tag?.name ? ibTagFace(tag.name, rowAgent(s)) : null;
     const f = tag ? (ft?.ti ? { av: ft.av, from: tag.from || ft.from, ti: ft.ti } : { av: f0.av, from: tag.from || f0.from, ti: f0.ti }) : f0;
     return ibRow({ key: `row:${esc(s.id)}`, wrap: `${pin ? ' pinned' : ''}${sent ? ' ch-st-wrap' : ''}${att ? ' ch-at-wrap' : ''}${!sent && !s.archived ? (isU ? ' ch-ib-cu' : ' ch-ib-cr') : ''}`, cls: `${unread ? ' unread' : ''}${needsCls ? ' needs' : ''}${isU ? ' ch-ib-u' : ''}${sent ? ' ch-st-row' : ''}`, open: `data-chopen="${esc(s.id)}"${sent ? ` data-chsentthread="${esc(sent.key)}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="Shift+F10"`, tip: 'Open thread · hold or open the context menu for actions',
-      av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(globalThis.WizCore?.projectTitle?.(s.id) || s.title || 'New chat'), mark: ibMark(m),
+      av: f.av, from: esc(f.from) + (tag?.word ? `<span class="ch-ib-st" data-tag-place="${esc(tag.word)}">${esc(tag.word)}</span>` : ''), pin, time: esc(ago(LIVE.cardAt(s))), title: (att ? `<span class="ch-at-rk" aria-label="Number ${att.rank}:">${att.rank}</span>` : '') + esc(s.title || 'New chat'), mark: ibMark(m),
       // A saved, unsent draft says "✎ Draft" ahead of the title (wizard-ux issues 1445, 1604), as every Chats row does.
       lead: typeof draftTag === 'function' ? draftTag(s) : '',
       line: esc(clip((att?.why) || ibLine(s), 160)),
@@ -619,17 +617,6 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     if (!rows.length) return '';
     const open = chatVars.secOpen?.inboxWorking !== false;
     return `<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-ib-work${open ? ' open' : ''}" data-sec="inboxWorking"><button class="ch-sec-h" data-sectoggle="inboxWorking" aria-expanded="${open}"><span>Working</span><small>${rows.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows.join('')}</div>` : ''}</section>`;
-  }
-  // A project's quiet fold (chats-projects.js, Other): "Done · N", its chats under it once opened.
-  const ibFold = (key, word, n, open, inner) => `<section class="ch-sec ch-act ch-ib${open ? ' open' : ''}" data-sec="${key}"><button class="ch-sec-h" data-sectoggle="${key}" aria-expanded="${open}" aria-label="${word}, ${n} chat${n === 1 ? '' : 's'}"><span>${word} · ${n}</span><i aria-hidden="true"></i></button>${open ? inner() : ''}</section>`;
-  /* The chat itself is finished: the run is over and its status line is Done, FYI or none. Not finished: a chat that needs
-   * him, asks his call, failed, could not start (queued for AI access) or waits on a follow-up, and one he put in Inbox
-   * himself. A project's lists ask this (chats-projects.js inOrder). */
-  function ibFinished(s, place) {
-    const M = window.WizChatsListModel;
-    if (actNeeds(s) || isWorking(s) || M.isRunWorking?.(s) || M.followUpWaiting?.(s)) return false;
-    if (['failed', 'interrupted', 'queued'].includes(s.status) || place?.placed?.(s) || place?.vote?.(s) === 'inbox') return false;
-    return ['done', 'fyi'].includes(attOf(s)?.state || 'done');
   }
   /* Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off by default, independent of Smart inbox;
    * James, 30 Nov 2026: "Just opening my phone and having the 3 most important things that need me, continuously
@@ -767,18 +754,9 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function tagRowsBody(w, feed, rows) {
     const mine = (rows || []).filter(s => s && !s.hidden && typeof s.id === 'string' && (typeof inChannel !== 'function' || inChannel(feed, s)));
     const list = ibModel().activitySort(mine, 'newest', { at: chanAt });
-    let proj = false; try { proj = !!window.WizCore?.projectsOn?.(); } catch (_) {}
-    const label = (feed?.general ? (proj ? 'Other' : 'General') : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
+    const label = (feed?.general ? 'General' : (chanFace(feed?.name || '').label || feed?.name || '')), ids = ibInboxIds();
     if (!list.length) return `<div class="ch-empty ch-ib-empty"><b>No chats in ${esc(label)}</b><span>Chats you move to ${esc(label)} land here.</span></div>`;
-    const row = s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' }), rowsOf = l => `<div class="ch-sec-b">${l.map(row).join('')}</div>`;
-    // Projects with Smart inbox on (humanitylabs-org/wizard-ux#3443): Other, the chats in no project, in a project's own order.
-    const by = feed?.general ? window.WizCore?.projectOrder?.(list) : null;
-    if (by) {
-      const top = [...by.needs, ...by.running, ...by.news], fold = (k, t, l) => (l.length ? ibFold(k, t, l.length, !!chatVars.secOpen?.[k], () => rowsOf(l)) : '');
-      if (!top.length && !by.done.length && !by.snoozed.length) return `<div class="ch-empty ch-ib-empty"><b>Nothing open in ${esc(label)}</b><span>Its finished chats are in Archived.</span></div>`;
-      return (top.length ? `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view">${rowsOf(top)}</section>` : '') + fold('otherDone', 'Done', by.done) + fold('otherSnoozed', 'Snoozed', by.snoozed);
-    }
-    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view">${rowsOf(list)}</section>`;
+    return `<section class="ch-sec ch-act ch-ib ch-tb-main ch-ib-tag open" data-sec="tag-view"><div class="ch-sec-b">${list.map(s => ibThreadRow(s, 0, null, null, { from: label, word: ibPlaceWord(s, ids), name: feed?.general ? '' : feed?.name || '' })).join('')}</div></section>`;
   }
   function inboxRowsClick(e, w) {
     if (!w || w.thread) return false;
@@ -800,5 +778,5 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
   function inboxRowsFacts() { return ibFacts(); }
   // The row menu's word for a thread's pin (core/chats.js openRowSheet): Pin to top while the switch is on.
   function ibPinWord(pinned) { return pinned ? 'Unpin' : 'Pin to top'; }
-  return { archivedRowsBody, ibFinished, ibLine, ibMark, ibNeeds, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
+  return { archivedRowsBody, ibMark, ibPinWord, ibPlaceWord, ibRecArchive, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody };
 };

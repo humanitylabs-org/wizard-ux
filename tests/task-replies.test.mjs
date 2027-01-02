@@ -18,7 +18,7 @@ function box({ agents = {}, tasks = [task(A, 'Welcome line', 'ready_for_review',
   const store = {}, st = { status: 200, tasks, asked: [], toasts: [], down: false };
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, setInterval: () => 1, AbortController, Date, URL, Intl, crypto: globalThis.crypto, WeakSet, Map,
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
-    document: { documentElement: { dataset: { tweaks: 'wizard/projects' } }, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, navigator: {}, location: { href: 'https://box.test/', origin: 'https://box.test' },
+    document: { documentElement: { dataset: { tweaks: '' } }, addEventListener() {} }, addEventListener() {}, dispatchEvent() {}, navigator: {}, location: { href: 'https://box.test/', origin: 'https://box.test' },
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     fetch: async url => { st.asked.push(url); if (st.down) throw new Error('offline'); return { ok: st.status === 200, status: st.status, json: async () => ({ tasks: st.tasks }) }; } });
   ctx.window = ctx.globalThis = ctx; ctx.WizCanOpen = id => id === 'tasks';
