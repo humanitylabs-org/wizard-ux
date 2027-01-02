@@ -195,7 +195,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Projects**: They come first.
 - **Reply to any message**: All chats.
 - **Reply while offline**: Sends later.
-- **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Timed app read you approve. Where: Settings › Schedules › App checks.
 - **Send chat files in fewer taps**: Share on file cards.
 - **Separate chat rows**: Nebula Inbox.
 - **Set up an external drive**: Photos to USB.
