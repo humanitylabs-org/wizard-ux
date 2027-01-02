@@ -69,7 +69,8 @@ window.WizCore.liveParts.channels = function () {
       p.then(r => { if (!r.ok) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
       return p;
     }
-    function edit(fn) { if (!doc) return false; const d = { sort: doc.sort, channels: doc.channels.map(c => ({ ...c })) }; fn(d); doc = d; edits++; bump(); return true; }
+    // (the list's own flags, tags and autoTags, stay: an edit dropped them until the next read)
+    function edit(fn) { if (!doc) return false; const d = { ...doc, channels: doc.channels.map(c => ({ ...c })) }; fn(d); doc = d; edits++; bump(); return true; }
     const nowIso = () => new Date(now()).toISOString();
     // Same rules as the store (channel-store.mjs update/reorder/setSort): one of {sort} | {id, name?, archived?, pinned?}
     // | {order:[ids]} | {pinOrder:[ids]}. Pinning appends to that agent's pin order.
