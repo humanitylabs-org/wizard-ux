@@ -183,9 +183,9 @@ const summary = (name, list) => {
       ok(await start(), 'updated, the old worker still there: out of reach, the chats are shown');
       if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await v.page.screenshot({ path: path.join(OUT, 'offline-old-worker.png') }); }
       box.state.oldWorker = ''; await v.page.goto(home, { waitUntil: 'commit' }); await ready(v.page);
-      // Asked for on load; Chrome lets it take over once the old one has no request open, within five minutes.
+      // Asked for 20 s after the start; Chrome lets it take over once the old one has no request open, within five minutes.
       const next = () => v.page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return window.__workers ? 'took over' : r.waiting ? 'waiting' : r.installing ? 'installing' : ''; });
-      let state = ''; for (let i = 0; i < 40 && state !== 'took over'; i++) { state = await next(); await nap(500); }
+      let state = ''; for (let i = 0; i < 100 && state !== 'took over'; i++) { state = await next(); await nap(500); }
       ok(state, 'the new worker is fetched while the page is open', state); await settle(v.page); const end = await saved();
       ok(!end.missing, 'and still every file is saved', JSON.stringify(end)); ok(await start(), 'out of reach again, the chats are shown');
       if (OUT) await v.page.screenshot({ path: path.join(OUT, 'offline-new-worker.png') });
