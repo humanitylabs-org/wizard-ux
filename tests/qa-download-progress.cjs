@@ -1,8 +1,8 @@
 'use strict';
-// A running download is visible in Wizard from its start (wizard-ux issue 3473). The real phone shell (412 x 915, touch) with a
-// FAKE Android downloads port (protocol v1) whose transfer the test moves along: banner "Downloading · name · n%" on `start`,
+// A running download is visible in Wizard from its start (wizard-ux issue 3473). The real phone shell (390 x 844, touch) and desktop shell
+// (1440 x 900, 900 x 800) with a FAKE Android downloads port (protocol v1) whose transfer the test moves along: banner "Downloading · name · n%" on `start`,
 // live, tap opens the sheet, back after the sheet closes, away after a swipe or Hide, then "Downloaded · Open"; a start
-// that fails says "Couldn't download". Nothing is ever cancelled. ~20 s.
+// that fails says "Couldn't download". Nothing is ever cancelled. ~40 s.
 // QA_OUT=<dir> saves screenshots. QA_WEB=<checkout>/web points at another build (main before the fix fails at the first check).
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
@@ -24,10 +24,11 @@ function fakePort() {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    for (const skin of (process.env.QA_SKINS || 'nebula,grove').split(',')) {
-      const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' });
+    for (const [look, shell, width, height] of [['nebula', 'phone', 390, 844], ['grove', 'phone', 390, 844], ['nebula', 'desktop', 1440, 900], ['nebula', 'desktop', 900, 800]]) {
+      const phone = shell === 'phone', skin = `${look}-${width}`;
+      const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' });
       await ctx.routeWebSocket('**/*', ws => ws.close());
-      await ctx.addInitScript(skin => { if (window === window.top) for (const [k, v] of Object.entries({ 'wos.shell': 'phone', 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v); }, skin);
+      await ctx.addInitScript(([skin, shell]) => { if (window === window.top) for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v); }, [look, shell]);
       await ctx.addInitScript(fakePort);
       await ctx.route('**/*', r => {
         const u = new URL(r.request().url()), p = u.pathname;
@@ -47,7 +48,7 @@ function fakePort() {
       const push = (type, id) => pg.evaluate(([t, i]) => window.__dlPush(t, i), [type, id]);
       const banner = () => pg.evaluate(() => [...document.querySelectorAll('.wdl-banner.on')].map(e => e.innerText.replace(/\s+/g, ' ').trim()).join(' | '));
       const until = async (what, ok, ms = 4000) => { const end = Date.now() + ms; let b; do { b = await banner(); if (ok(b)) return b; await pg.waitForTimeout(100); } while (Date.now() < end); assert.fail(`${skin}: ${what}; the banner says ${JSON.stringify(b)}`); };
-      await pg.goto(origin + prefix);
+      await pg.goto(origin + prefix + (phone ? '' : 'desktop.html'));
       await pg.waitForFunction(() => window.WosDownloads?.available?.() && (window.__wos || window.__wux));
       await pg.addStyleTag({ content: '#wosWelcome{display:none!important}' }); await pg.waitForTimeout(800);
 
@@ -56,7 +57,7 @@ function fakePort() {
       const t0 = Date.now(); await until('a started download is announced', b => b.includes(NAME) && /Downloading|Starting/.test(b)); const ms = Date.now() - t0;
       await set('21', NAME, 64e6, 'running'); await until('the number is live', b => b.includes('37%')); await shot('running');
       // 2. A tap opens the sheet, live too; closing it brings the banner back.
-      await pg.locator('.wdl-banner.on .wdl-main').tap();
+      await pg.locator('.wdl-banner.on .wdl-main').click();
       await set('21', NAME, 86e6, 'running');
       await pg.waitForFunction(() => /Downloading… 50%/.test(document.querySelector('.wdl-sheet.on .wdl-row')?.innerText || ''), null, { timeout: 4000 });
       assert.equal(await banner(), '', `${skin}: no banner over the sheet`); await shot('sheet');
@@ -69,7 +70,7 @@ function fakePort() {
       await set('22', LONG, 20e6, 'running'); await push('start', '22'); await until('a long name', b => b.includes('11%'));
       const fit = await pg.evaluate(() => { const b = document.querySelector('.wdl-banner.on'), n = b.querySelector('.wdl-pct').getBoundingClientRect(), t = b.querySelector('.wdl-tx').getBoundingClientRect(); return n.width > 10 && n.right <= t.right + 1; });
       assert.ok(fit, `${skin}: the number stays in view beside a long name`); await shot('long-name');
-      await pg.locator('.wdl-banner.on .wdl-hide').tap(); await pg.waitForTimeout(2200);
+      await pg.locator('.wdl-banner.on .wdl-hide').click(); await pg.waitForTimeout(2200);
       assert.equal(await banner(), '', `${skin}: hidden stays hidden`);
       await set('22', LONG, 172e6, 'done'); await push('done', '22'); await until('a hidden download still says it finished', b => /Downloaded/.test(b));
       await pg.evaluate(() => { window.__dlItems = []; }); await until('gone', b => b === '', 8000);
