@@ -163,7 +163,7 @@ test('every glyph the frame draws has Agents\' ink box and line, and New message
   const ref = ink(AGENTS.search), refSize = px(Math.max(ref.w, ref.h));
   assert.ok(Math.abs(refSize - px(ink(AGENTS.filter).w)) < 0.01); // Agents' own pair: the box the frame matches
   const glyphs = {};
-  for (const icon of ['search', 'compose', 'settings', 'qr', 'more', 'prev', 'next']) {
+  for (const icon of ['search', 'compose', 'tagplus', 'settings', 'qr', 'more', 'prev', 'next']) {
     const f = fixture(), tools = icon === 'search' ? [SEARCH] : [SEARCH, { id: 'x', kind: 'button', icon, label: icon }];
     f.service.titlebar.set(tools);
     glyphs[icon] = drawn(box(f).children.find(c => c.dataset.slot === (icon === 'search' ? 'search' : 'action'))._html);
@@ -177,6 +177,11 @@ test('every glyph the frame draws has Agents\' ink box and line, and New message
     else assert.ok(Math.abs(size - refSize) <= 0.6, `${name}: ${size.toFixed(1)} px of ink beside Agents' ${refSize.toFixed(1)} px`);
   }
   assert.ok(Math.abs(glyphs.compose.length / ref.length - 1) < 0.15, `New message draws ${(glyphs.compose.length / ref.length).toFixed(2)}x the magnifier's line`);
+});
+test('a newer glyph is drawn when this shell has it, else the icon the app named for older ones', () => {
+  const d = tool => { const f = fixture(); f.service.titlebar.set([SEARCH, { ...NEW, ...tool }]); return box(f).children.find(c => c.dataset.slot === 'action')._html; };
+  assert.equal(d({ glyph: 'tagplus' }), d({ icon: 'tagplus' })); assert.notEqual(d({ glyph: 'tagplus' }), d({}));
+  assert.equal(d({ glyph: 'not-yet' }), d({}));
 });
 test('standalone: tabs go to Agents\' tab bar, as in a window', () => {
   const f = fixture({ standalone: true }); assert.equal(f.service.tabs.set(TABS), true);
