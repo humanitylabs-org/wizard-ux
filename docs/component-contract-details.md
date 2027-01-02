@@ -133,6 +133,8 @@ AI usage: EXTEND `WosResources`/`WosUsage` for extra usage; an unknown cap or sp
 AI usage (from COMPONENTS.md): Claude extra is the OAuth prepaid balance, never inferred (`tests/claude-extra-usage.test.mjs`).
 AI usage (from COMPONENTS.md): EXTEND `WosResources`/`WosUsage`: extra, `signedIn`.
 
+An app that can't open yet (ux#3467): `core/app-getting-ready.html` shows the words `WosAppReady` (`core/app-ready.js`, both shells) sends it, one reason at a time; it only reads Tailscale (`WizPhoneConnect.create()` unattached: `boxApi`, `HOST_OFF`), connecting is Settings › Devices.
+
 Devices: `WizPhoneConnect`, #677 + #648, shared kit. Setup/Mac reuse; +16px tinted Setup action, step-2 green check/Show again, final Done.
 
 ServerSwitchGuard (Android Wizard switch): names the unfinished work; finished kept meetings never block.

@@ -16,6 +16,8 @@ const buildSelection = a => ({ source: 'build', build: a.build, sha256: a.sha256
   ...(a.operation === 'preview' ? { session: a.session } : {}) });
 export const jobSelection = s => s.source === 'build'
   ? { source: 'build', repo: 'local/' + s.build, commit: String(s.sha256).slice(0, 40), operation: s.operation } : s;
+// An error that keeps the HTTP status, so a caller can tell a refusal from an outage (core/app-ready.js).
+const answered = (r, message) => Object.assign(new Error(message), { status: r.status });
 export async function installRelease(a, { base = new URL('../', import.meta.url) } = {}) {
   const selection = a.source === 'build' ? buildSelection(a)
     : { source: selectionSource(a.source), repo: a.repo, commit: a.commit, operation: a.operation || 'install' };
@@ -23,9 +25,9 @@ export async function installRelease(a, { base = new URL('../', import.meta.url)
   const r = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'X-Wizard-Store': '1' }, body: JSON.stringify(selection) });
   let j = await r.json().catch(() => ({}));
-  if (r.status === 404 && !j.error) throw new Error('This Wizard’s App Manager needs updating before Store installs are available.');
-  if (r.status === 403 || r.status === 404) throw new Error(j.error || 'Not allowed.');
-  if (!r.ok && r.status !== 202) throw new Error(j.error || `Install failed (${r.status}).`);
+  if (r.status === 404 && !j.error) throw answered(r, 'This Wizard’s App Manager needs updating before Store installs are available.');
+  if (r.status === 403 || r.status === 404) throw answered(r, j.error || 'Not allowed.');
+  if (!r.ok && r.status !== 202) throw answered(r, j.error || `Install failed (${r.status}).`);
   return followInstall(endpoint, j, selection);
 }
 // The release the Store would install for an app id: its App Index listing (every page), merged as the Store merges
@@ -35,7 +37,7 @@ export async function listedRelease(id, { base = new URL('../', import.meta.url)
   const apps = [];
   for (let offset = 0, i = 0; i < 20; i++) {
     const r = await fetchImpl(new URL(`store-data/wizard/v1/index/search?limit=100&offset=${offset}`, base).href, { credentials: 'same-origin', cache: 'no-store' });
-    if (!r.ok) throw new Error('The App Store is unavailable right now. Try again in a moment.');
+    if (!r.ok) throw answered(r, 'The App Store is unavailable right now. Try again in a moment.');
     const j = await r.json(); apps.push(...(j.apps || []).filter(a => a?.id === id));
     if (!Number.isSafeInteger(j.next_offset) || j.next_offset <= offset) break;
     offset = j.next_offset;
