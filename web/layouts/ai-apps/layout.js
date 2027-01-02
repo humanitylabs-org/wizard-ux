@@ -34,7 +34,7 @@
  * Every list comes from the shell (open apps = desks, the same as the Apps view's icons and the Orb's satellites;
  * chats = Chats' own Working / Ready), so switching views loses nothing. Colours are skin tokens (layout.css). */
 import { viewChrome, openApps, realApps, matches, CHATS } from '../apps/chrome.js';
-import { glyphOf, colourOf } from '../orb/shared.js';
+import { sigilClass, colourOf } from '../orb/shared.js';
 
 // one icon set and one row-menu order with the desktop sidebar (parts.js); the desktop has its own screen (desktop.js)
 import { ICON, ACTS, SVG, initial, SECTIONS, KINDS, EMPTY, sectionsOpen, gridSlot, gaugeInto, fuelOf,
@@ -260,7 +260,7 @@ export default function setup(api) {
   function appTile(id) {
     const a = metaOf(id), t = el('span', 'aa-tile', { 'aria-hidden': 'true' });
     t.style.setProperty('--c', colourOf(a));
-    t.append(el('i', `sgi sg-${glyphOf(a)}`, { 'aria-hidden': 'true' }));
+    t.append(el('i', sigilClass(a), { 'aria-hidden': 'true' }));
     api.apps.logo(id).then(url => {
       if (!url || !t.isConnected) return;
       const im = el('img', 'aa-logo', { alt: '', src: url, draggable: 'false' });

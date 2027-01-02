@@ -79,3 +79,14 @@ test('parity: main and routed chats hide the request in the chat, the row and se
     assert.deepEqual([...ctx.WizCore.chatSearch.query('w', 'share complete', () => {}, agent).hits.keys()], [id + 'b'], route); ctx.WizCore.chatSearch.reset();
   }
 });
+
+test('a hidden request starts a run of its own: its report never answers, or folds away, the turn before it', () => {
+  const at = s => new Date(Date.UTC(2026, 10, 3, 15, 0, s)).toISOString(), row = (role, content, s) => ({ role, content, timestamp: at(s) });
+  for (const [route, [session_id, agent]] of Object.entries(ROUTES)) {
+  const turns = rows => [...shell('core/chat-kit.js').WosChat.parseRows(rows.map(m => ({ ...m, session_id, ...(agent ? { agent, agent_id: agent } : {}) })))].map(t => [t.u?.text || null, t.a?.text || null, t.notes.length]);
+  // his question went unanswered, then the report came
+  assert.deepEqual(turns([row('user', 'Did it rain?', 0), row('user', ask('AUTO'), 5), row('assistant', 'Today is clear.', 9)]), [['Did it rain?', null, 0], [null, 'Today is clear.', 0]], route);
+  // two reports seconds apart are two answers
+  assert.deepEqual(turns([row('user', ask('AUTO'), 0), row('assistant', 'Report one.', 5), row('user', ask('AUTO'), 10), row('assistant', 'Report two.', 15)]), [[null, 'Report one.', 0], [null, 'Report two.', 0]], route);
+  }
+});

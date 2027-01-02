@@ -254,10 +254,12 @@
       try { localStorage.setItem(DEV_KEY, JSON.stringify([...DEV])); } catch (_) {}
       const all = (snapshot.apps || []).filter(a => a && a.id && a.id !== 'wizard' && !SHELL_HIDDEN.has(a.id));
       const list = all.filter(a => a.url);
-      // Backend-only apps (no page of their own): listed only by skins that show them (Miguel's skins, app.js).
-      const back = all.filter(a => !a.url && !window.WizCore.isMaintenanceApp?.(a));
-      try { localStorage.setItem(REMOTE_KEY, JSON.stringify(list)); localStorage.setItem(BACK_KEY, JSON.stringify(back)); } catch (e) {}
+      try { localStorage.setItem(REMOTE_KEY, JSON.stringify(list)); } catch (e) {}
       REMOTE = list.map(a => toTile(a, true));
+      // Backend-only apps (no page of their own): listed only by skins that show them (Miguel's skins, app.js). Read after
+      // REMOTE: whether Wizard Files steps back depends on the Files app in this same list.
+      const back = all.filter(a => !a.url && !window.WizCore.isMaintenanceApp?.(a));
+      try { localStorage.setItem(BACK_KEY, JSON.stringify(back)); } catch (e) {}
       relockLocation();
       // The pinned-app worker learns which installed apps declared an offline pin (no per-app list in the shell).
       window.WizOfflineSession?.publish(REMOTE).catch(() => {});

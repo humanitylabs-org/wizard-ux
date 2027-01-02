@@ -35,7 +35,7 @@ const APPS = {
 
 async function box(browser, origin, shell, o = {}) {
   const phone = shell === 'phone', state = { apps: [], sessions: [], messages: {}, native: [], ai: true, firstRun: false, skin: 'nebula', width: 393, ...o };
-  const context = await browser.newContext({ viewport: phone ? { width: state.width, height: 852 } : { width: 1440, height: 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: phone ? { width: state.width, height: 852 } : { width: o.width || 1440, height: o.height || 900 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
   await context.addInitScript(([name, skin]) => {
     const set = (k, v) => { if (localStorage.getItem(k) === null) localStorage.setItem(k, v); };
     set('wos.skin', skin); set('wux.shell', name); set('wos.tour.v1', 'true'); set('wos.tour.done', '1'); set('wos.coached', 'true'); set('wos.rvCoached', 'true'); set('wos.welcome.v1', 'done');
@@ -123,11 +123,22 @@ const CASES = {
   },
   // #977: the whole visual row takes the right click, its pin and edge included.
   async rows(browser, origin) {
-    const page = await box(browser, origin, 'desktop', { sessions: [chat('a', 'First chat'), chat('b', 'Second chat')] }); await openChats(page, 'desktop');
+    const page = await box(browser, origin, 'desktop', { skin: 'sepia', sessions: [chat('a', 'First chat'), chat('b', 'Second chat')] }); await openChats(page, 'desktop');
     ok(await page.locator('.ch-list .ch-row-wrap').count() === 2, 'desktop: both chat rows are drawn', 0); 
     for (const at of ['.ch-row', '.ch-row-wrap']) {
       const r = await page.evaluate(at => { const native = document.querySelector('.ch-list ' + at).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return { native, sheet: !!document.querySelector('.ch-sheet') }; }, at);
       ok(!r.native && r.sheet, `desktop: right click on the ${at === '.ch-row' ? 'row' : "row's edge"} opens the chat's actions`, r); await shot(page, 'rows' + at);
+      await sleep(900); await page.evaluate(() => document.querySelector('.ch-sheet')?.click()); await sleep(300);
+    }
+    // A control beside the row's button: Sign in, while that subscription is out (today's shells show no pin on a row).
+    await page.evaluate(() => { window.WosModels.reconnect = s => s.id === 'a' ? { name: 'ChatGPT', appId: 'wizard-chatgpt' } : null; });
+    page.box.sessions[0].status = 'failed'; await page.evaluate(() => window.WizLive.refresh?.()); await sleep(800);
+    await page.mouse.click(370, 74); await sleep(500); await page.keyboard.type('chat'); await sleep(2000);
+    for (const [sel, what] of [['.ch-row-signin', 'Sign in']]) {
+      const c = page.locator('.ch-list .ch-row-wrap ' + sel).last(); await c.locator('xpath=..').hover().catch(() => {}); const q = await c.boundingBox().catch(() => null);
+      if (!q?.width) { ok(false, `desktop: the row shows its ${what} button`, q); await shot(page, 'rows-' + what); continue; }
+      await page.mouse.click(q.x + q.width / 2, q.y + q.height / 2, { button: 'right' }); await sleep(400);
+      ok(await page.locator('.ch-sheet').count() === 1, `desktop: right click on the row's ${what} button opens the chat's actions`, 0); await shot(page, 'rows-' + what);
       await sleep(900); await page.evaluate(() => document.querySelector('.ch-sheet')?.click()); await sleep(300);
     }
     await page.context().close();
@@ -201,12 +212,35 @@ const CASES = {
     await page.touchscreen.tap(x, y); await sleep(500); ok(!(await sheetOpen(page)), 'phone: a tap on the bar closes Apps', true);
     await page.context().close();
   },
-  // #986: Google and YouTube Music wear their product marks, not their package pictures.
+  // #986: Google and YouTube Music wear their product marks, and every other product its own, on every screen that
+  // draws them: the phone's Apps sheet and bar, the desktop's picker, Apps column, app header and search, wide and narrow.
   async marks(browser, origin) {
-    for (const skin of ['nebula', 'obsidian', 'landscapes']) {
-      const page = await box(browser, origin, 'phone', { skin, apps: [APPS.google, APPS.ytm] }); await openApps(page);
-      const m = await page.evaluate(() => ['wizard-google', 'wizard-youtube-music'].map(id => { const i = document.querySelector(`#launcher [data-app="${id}"] .ic i`) || document.querySelector(`#launcher [data-appinfo="${id}"] .ic i`), c = i && getComputedStyle(i); return [id, i?.className, c?.webkitMaskImage?.slice(-40), c?.backgroundImage?.slice(0, 90), c?.backgroundColor]; }));
-      ok(/sgb-google/.test(m[0][1]) && /sgb-youtube-music/.test(m[1][1]), `${skin}: both wear their product marks`, m); await shot(page, `marks-${skin}`); await page.context().close();
+    const MARK = { 'wizard-google': 'google', 'wizard-youtube-music': 'youtube-music', 'wizard-claude': 'claude', 'wizard-chatgpt': 'chatgpt', 'wizard-cloudflare': 'cloudflare', 'wizard-tinfoil': 'tinfoil' };
+    const PLAIN = { search: 'google', music: 'youtube-music', burst: 'claude', spark: 'chatgpt', cloud: 'cloudflare', shield: 'tinfoil' };
+    const brands = [APPS.google, APPS.ytm, ...[['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['cloudflare', 'Cloudflare'], ['tinfoil', 'Tinfoil']].map(([k, name]) => ({ id: `wizard-${k}`, name, url: `/wizard-${k}/`, source: 'apps.json', type: 'view' }))];
+    // Every drawn icon inside `sel`: the product marks it shows, and any product still drawn as its plain glyph.
+    const look = (page, sel) => page.evaluate(([sel, PLAIN]) => {
+      const icons = [...document.querySelectorAll(sel)].flatMap(x => [...x.querySelectorAll('.sgi')]).filter(i => i.getBoundingClientRect().width > 6 && getComputedStyle(i).visibility !== 'hidden');
+      const mark = i => /sgb-([a-z-]+)/.exec(i.className)?.[1], real = i => { const c = getComputedStyle(i), m = c.maskImage || c.webkitMaskImage; return /^url/.test(m) && m === c.getPropertyValue('--sgb').trim().replace(/url\((["']?)(.*?)\1\)/, (_, q, u) => `url("${new URL(u, location.href).href}")`) || /^url\("data:/.test(m); };
+      return { marks: [...new Set(icons.filter(i => mark(i) && real(i)).map(mark))], plain: [...new Set(icons.filter(i => !mark(i)).map(i => PLAIN[/sg-([a-z-]+)/.exec(i.className)?.[1]]).filter(Boolean))] };
+    }, [sel, PLAIN]);
+    const all = Object.values(MARK), check = async (page, where, sel, want = all) => { const r = await look(page, sel); ok(want.every(m => r.marks.includes(m)) && !r.plain.length, `${where}: product marks, no plain glyph`, r); };
+    for (const skin of process.env.QA_SKINS?.split(',') || ['nebula', 'tide', 'obsidian', 'obsidian-light', 'landscapes', 'landscapes-light', 'sepia']) {
+      const phone = await box(browser, origin, 'phone', { skin, apps: brands }); await openApps(phone);
+      await check(phone, `${skin}, phone Apps sheet`, '#launcher'); await shot(phone, `marks-${skin}-phone`); await phone.context().close();
+      for (const [width, height] of [[1440, 900], [900, 800]]) {
+        const page = await box(browser, origin, 'desktop', { skin, width, height, apps: brands }), at = `${skin}, ${width}px`, wide = width > 1100;
+        if (wide && await page.locator('.aad-vall').count()) {
+          await page.evaluate(() => document.querySelector('.aad-vall').click()); await page.waitForSelector('.vc-pick .vc-app'); await sleep(700);
+          await check(page, `${at} app picker`, '.vc-pick'); await shot(page, `marks-${skin}-${width}-picker`); await page.click('.vc-pick .vc-x'); await sleep(400);
+        }
+        for (const id of Object.keys(MARK)) { await page.evaluate(i => window.__wux.openApp(window.WizCore.apps('desktop').APP[i]), id); await sleep(450); }
+        await shot(page, `marks-${skin}-${width}-open`);
+        if (wide) await check(page, `${at} Apps column`, '.aad-vt');
+        for (const id of ['wizard-google', 'wizard-youtube-music']) { await page.evaluate(i => window.__wux.openApp(window.WizCore.apps('desktop').APP[i]), id); await sleep(450); await check(page, `${at} ${id} open: header and orb`, '.aad-ptop, .aad-orb', [MARK[id]]); await shot(page, `marks-${skin}-${width}-${id}`); }
+        if (!wide) { await page.getByRole('button', { name: /^Home/ }).last().click(); await sleep(900); await check(page, `${at} Home and its bar`, 'body', ['youtube-music']); await shot(page, `marks-${skin}-${width}-home`); }
+        await page.context().close();
+      }
     }
   },
 };
