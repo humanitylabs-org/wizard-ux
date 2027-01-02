@@ -190,12 +190,13 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Keep the disk from filling up**: Clears caches, warns.
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole windows.
+- **Old history kept apart**: Apart.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Pick an AI per kind of work**: One AI for each.
 - **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
-- **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
-- **Send chat files in fewer taps**: Share on file cards; Messages + too.
+- **Scheduled app checks**: Timed app read. You approve. Where: Settings › Schedules › App checks.
+- **Send chat files in fewer taps**: Share on file cards, Messages +.
 - **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools.
 - **Voice calls in apps**: Voice calls.

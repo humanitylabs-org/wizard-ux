@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Timed read of one app. You approve.",
+      "help": "Timed app read. You approve.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
@@ -431,7 +431,7 @@
       "where": "Settings › Try new features › Projects"
     },
     "wizard/quick-file-share": {
-      "help": "Share on file cards; Messages + too.",
+      "help": "Share on file cards, Messages +.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
     "wizard/done-collapsed": {
@@ -457,6 +457,10 @@
     "wizard/access-levels": {
       "help": "One AI for each.",
       "where": "Settings › Try new features › Pick an AI per kind of work"
+    },
+    "wizard/separate-history": {
+      "help": "Apart.",
+      "where": "Settings › Try new features › Old history kept apart"
     },
     "wizard/external-drive": {
       "help": "Photos to USB.",

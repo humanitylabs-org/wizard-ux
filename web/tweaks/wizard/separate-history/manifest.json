@@ -1,0 +1,17 @@
+{
+  "id": "wizard/separate-history",
+  "name": "Old history kept apart",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#1103"
+  ],
+  "filed_by": "James",
+  "description": "Bring your Wizard gives your old agent’s history to your main agent, also a private one, as a read-only history kept apart from its own memory. No other agent can read it until you allow it, in the Importer or in that agent’s settings."
+}
