@@ -133,3 +133,13 @@ test('Mac: while it updates the Settings card names the pill\'s own step with it
   st = { ...MAC, host_update: { id: 'u1', phase: 'done', target: '0.3.843', result: 'failed', reason: 'installer', at: at() } }; await h.U.load(true);
   assert.equal(h.U.card().state, 'reload', 'over: the interface is offered again');
 });
+
+test('Mac banner: an update that would start by itself but is stuck says on hold (wizard-app-manager#2034)', async () => {
+  const check_stuck = { since: 1, what: 'x', why: 'y' }, hold = /^WizardOS update on hold/;
+  const text = async s => (await mac(() => ({ ...MAC, check_stuck, ...s }))).banner().text;
+  assert.match(await text({ mode: 'auto' }), hold);
+  assert.match(await text({ night: { ...NIGHT, tonight: true } }), hold);
+  assert.match(await text({ when_idle: { target: '0.3.843', requested_at: 'x' } }), hold);
+  assert.match(await text({}), /is ready$/);
+  assert.match(await text({ mode: 'auto', check_stuck: null }), /installs tonight/);
+});

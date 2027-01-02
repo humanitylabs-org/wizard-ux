@@ -342,7 +342,7 @@ test('wiring: pages load the boundary right after shell-token.js; app frames get
 // A text input inside the app document (the fake client document).
 function appInput(value = 'hello', at = value.length) {
   const ev = listeners();
-  return { isConnected: true, value, selectionStart: at, selectionEnd: at, disabled: false, readOnly: false,
+  return { tagName: 'INPUT', type: 'text', isConnected: true, value, selectionStart: at, selectionEnd: at, disabled: false, readOnly: false,
     matches: () => true, closest: () => null, addEventListener: ev.add, removeEventListener: ev.remove,
     setRangeText(t, s, e) { this.value = this.value.slice(0, s) + t + this.value.slice(e); }, dispatchEvent: e => ev.fire(e.type, e), fire: ev.fire };
 }
@@ -357,7 +357,7 @@ function shellFields(sh, frames, admit = () => true) {
   return { F, top, changes };
 }
 
-test('dictation: a sandboxed app reports field focus as one boolean; the orb offers dictation and the words land', async () => {
+test('dictation: a sandboxed app reports field focus as booleans only; the orb offers dictation and the words land', async () => {
   const sh = shell(), f = frame(sh);
   f.a.WizBoundaryClient.connect({ onBack: () => false });
   sh.B.attach(f.el); await tick();
@@ -367,8 +367,10 @@ test('dictation: a sandboxed app reports field focus as one boolean; the orb off
   const el = appInput('note'); f.a.document.activeElement = el;
   f.doc.fire('focusin', {}); await tick();
   const report = f.sent.filter(m => m.data.op === 'field.focus').at(-1).data;
-  assert.deepEqual(Object.keys(report).sort(), ['channel', 'editable', 'op', 'type', 'version'], 'only a boolean leaves the app');
+  assert.deepEqual(Object.keys(report).sort(), ['channel', 'editable', 'op', 'type', 'typing', 'version'], 'only two booleans leave the app');
   assert.equal(report.editable, true);
+  assert.equal(report.typing, true, 'and that it opens a keyboard (wizard-ux issue 3454)');
+  assert.equal(sh.B.fieldState(f.el).typing, true);
   assert.equal(changes.at(-1), true, 'the shell repainted on the app report');
   assert.equal(F.current.remote, true);
   // The orb takes the press (keyboard focus on a shell control): the remembered field still counts.
