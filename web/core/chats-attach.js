@@ -317,7 +317,9 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
     else if (tn.later) h += runContextHtml(tn.later);
     // A send a graceful restart holds is not live work: no Working timer under it (renderThread sets c.restartHeld).
     const live = last && working && !c.restartHeld;
-    const steersHtml = (tn.steers || []).map(st => st.note ? noteHtml(st) : tapsIn(st).length ? `<div class="ch-renamed ch-taps steer" data-rb-taps>${RB.tapLinesHtml(tapsIn(st))}</div>${KIT.tapWords?.(st.text) ? `<div class="msg u steer" data-steer data-rb-words><div class="bub">${md(KIT.tapWords(st.text))}</div><div class="mmeta"><span class="srcpt">${CHECK_SVG}Read by ${esc(window.WizConfig.agent())}</span>${timeTag(st.at)}${ownBtns(KIT.tapWords(st.text))}</div></div>` : ''}` : `<div class="msg u steer" data-steer><div class="bub">${userMedia(c, st.files || [], [])}${md(st.text)}</div><div class="mmeta"><span class="srcpt">${CHECK_SVG}Read by ${esc(window.WizConfig.agent())}</span>${timeTag(st.at)}${ownBtns(st.text)}</div></div>`).join('');
+    // "Read by" only once Hermes has the steer in the thread; until then it is delivered and waits (issue 3461).
+    const steerRcpt = st => `<span class="srcpt">${CHECK_SVG}${st.waiting ? 'Delivered' : `Read by ${esc(window.WizConfig.agent())}`}</span>`;
+    const steersHtml = (tn.steers || []).map(st => st.note ? noteHtml(st) : tapsIn(st).length ? `<div class="ch-renamed ch-taps steer" data-rb-taps>${RB.tapLinesHtml(tapsIn(st))}</div>${KIT.tapWords?.(st.text) ? `<div class="msg u steer" data-steer data-rb-words><div class="bub">${md(KIT.tapWords(st.text))}</div><div class="mmeta">${steerRcpt(st)}${timeTag(st.at)}${ownBtns(KIT.tapWords(st.text))}</div></div>` : ''}` : `<div class="msg u steer" data-steer><div class="bub">${userMedia(c, st.files || [], [])}${md(st.text)}</div><div class="mmeta">${steerRcpt(st)}${timeTag(st.at)}${ownBtns(st.text)}</div></div>`).join('');
     const wk = PW ? PW.workHtml(c, tn, live, helperStatus) : null; // the work receipt (chat-work.js #17)
     if (wk != null) h += wk;
     else if (tn.steps || tn.notes.length || live) {
