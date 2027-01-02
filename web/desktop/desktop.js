@@ -699,7 +699,7 @@
     send: async text => { const w = findWin(mainChats) || newWin({ app: 'chats', thread: null }); const it = await CHATS.sendChat(w.id, text, 'the first message, from the Welcome screen', null, { sid: '__new__', away: true }); if (!it) return null; focusWin(w.id); if (it.sessionId) window.WosWelcome.whenThreadExists(it.sessionId, sid => openThread(sid)); return it; } });
   // The chat onboarding after setup (core/chat-onboarding.js): each step's app on the right of the chat (the Importer's
   // own placement, desktop-importer.js beside), or full screen in a narrow window.
-  window.WosChatOnboarding?.boot({ app: id => APP[id] || findApp(id, true) || null, beside: (id, name, page) => BESIDE.beside(id, name, page), closeBeside: id => BESIDE.closeBeside(id),
+  window.WosChatOnboarding?.boot({ app: id => APP[id] || findApp(id, true) || null, beside: (id, name, page) => BESIDE.beside(id, name, page), closeBeside: id => BESIDE.closeBeside(id), ready: id => BESIDE.ready(id),
     openApp: id => { const a = APP[id] || findApp(id, true); return a ? openApp(a) !== false : false; }, openThread: sid => openThread(sid),
     narrow: () => (innerWidth || 1024) < 720 });
   const f0 = focused(); if (f0) setTimeout(() => focusInside(f0.id), 50);

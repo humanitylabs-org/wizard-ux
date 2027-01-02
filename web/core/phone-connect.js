@@ -404,6 +404,17 @@
         inflight = true; load().finally(() => { inflight = false; schedule(interval()); });
       },
       start, reset, connectAnother,
+      /** For a host with its own button: open the page this step needs (the sign-in, HTTPS, then Wizard's address), or start. */
+      connect() {
+        const v = S.view, url = v && (v[v.step] || (ON.has(v.step) && v.origin));
+        if (!url) return start();
+        S.opened[url] = true; return launch(url, v.step).then(changed);
+      },
+      get starting() { return S.starting; },
+      /** This step's Tailscale page was already opened from here. */
+      get opened() { return !!S.opened[S.view?.[S.view.step]]; },
+      /** Why the last try failed, in words, or ''. */
+      get problem() { return S.opErr || (S.view?.error ? errText(S.view.error) : ''); },
       back() { if (!S.flow) return false; closeFlow(); return true; },
       get connecting() { return !!S.flow; },
       /** 'loading' | 'ok' | 'neterr' | 'denied' | 'missing' */

@@ -16,22 +16,22 @@ test('the Importer is a default pin in the Apps column (it left onboarding), whe
 
 // once() no longer runs by itself (the chat onboarding opens the Importer in its step 2, tests/qa-chat-onboarding.cjs); its placement rules stay tested here.
 // The real part in node:vm with a fake shell: a document event bus, the box's preferences and a window list.
-function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importer', url: '/importer/' } }, back = [], migrations = {}, pageOk = true, shows = true, prefsDelay = 0 }) {
+function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importer', url: '/importer/' } }, back = [], migrations = {}, pageOk = true, status = pageOk ? 200 : 503, frame = null, shows = true, prefsDelay = 0 }) {
   const listeners = {}, calls = [], W = {}, ws = [{ wins: [], focus: null }];
   const doc = { addEventListener: (t, f) => { (listeners[t] ||= []).push(f); } };
   const fetch = async (url, o = {}) => {
     calls.push([o.method || 'GET', url]);
     if (url === '/wizard/v1/ui-preferences') { const snap = { ...migrations }; await new Promise(r => setTimeout(r, prefsDelay)); return { ok: true, json: async () => ({ migrations: snap }) }; }
     if (url === '/wizard/v1/ui-preferences/seed') { const seeded = !('importer-beside-once' in migrations); migrations['importer-beside-once'] = true; return { ok: true, json: async () => ({ seeded }) }; }
-    return { ok: pageOk };
+    return { ok: pageOk, status };
   };
   const win = { WizCore: {}, location: { href: 'https://box.test/wizard-os-home/desktop.html', origin: 'https://box.test' },
     WosSkinHost: { routeOpen: () => false } };
   const unref = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
   const ctx = vm.createContext({ window: win, location: win.location, document: doc, fetch, URL, AbortSignal, setTimeout: unref, clearTimeout, Promise, JSON, Object, Date, addEventListener: () => {}, console });
   vm.runInContext(read('web/desktop/desktop-importer.js'), ctx);
-  const C = { appsLoaded: async () => {}, backendApps: () => back, installs: { list: () => [] }, refreshApps: async () => {} };
-  const el = { getClientRects: () => (shows ? [1] : []), getBoundingClientRect: () => ({ width: shows ? 500 : 0 }), querySelector: () => null };
+  const C = { appsLoaded: async () => {}, backendApps: () => back, installs: { list: () => [] }, refreshApps: async () => true };
+  const el = { getClientRects: () => (shows ? [1] : []), getBoundingClientRect: () => ({ width: shows ? 500 : 0 }), querySelector: () => frame };
   const api = win.WizCore.desktopParts.importer({ APP: apps, C, closeWin: id => { delete W[id]; ws[0].wins = ws[0].wins.filter(x => x !== id); }, desktopVars: { W, ws, cur: 0 }, focusWin: () => {}, LIVE: { ok: true, sessions },
     newWin: o => { const id = 'w' + Object.keys(W).length; W[id] = { id, ...o }; ws[0].wins.push(id); return W[id]; }, save: () => {}, winEl: () => el, wsOf: id => (ws[0].wins.includes(id) ? 0 : -1) });
   return { api, W, calls, migrations, send: d => api.once(d) };
@@ -79,4 +79,21 @@ test('two devices sending at the same moment: the one whose claim loses closes i
   const open = [a, b].map(h => Object.values(h.W).filter(w => w.appId === 'importer').length);
   assert.deepEqual(open.sort(), [0, 1]);
   assert.equal(migrations['importer-beside-once'], true);
+});
+
+// wizard-ux issue 3467: a definite refusal is not "still starting"; the whole flow in a browser: tests/qa-app-getting-ready.cjs
+test('an app that refuses this address (403) or is not installed: the getting-ready page is told why, with one button', async () => {
+  const shown = async o => {
+    const said = [], frame = { getAttribute: () => 'core/app-getting-ready.html', contentWindow: { postMessage: m => said.push(m) } };
+    const h = harness({ sessions: [], frame, ...o });
+    assert.equal(await h.api.beside('importer', 'Importer'), true, 'its window opens');
+    await new Promise(r => setTimeout(r, 2600));
+    return said.at(-1);
+  };
+  const refused = await shown({ pageOk: false, status: 403 });
+  assert.equal(refused?.title, 'Connect Tailscale first'); assert.match(refused.text, /sudo tailscale up/); assert.equal(refused.action, 'Try again');
+  const starting = await shown({ pageOk: false });
+  assert.equal(starting?.title, undefined, 'a page that is still starting keeps getting ready');
+  const missing = await shown({ apps: {} });
+  assert.equal(missing?.title, 'Importer isn’t installed'); assert.equal(missing.action, 'Install the Importer');
 });

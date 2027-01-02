@@ -1,0 +1,137 @@
+'use strict';
+// An app that can't open says why and offers the one fix (wizard-ux#3467), end to end in a real browser on the real
+// desktop shell: the chat onboarding's "Open the Importer" on a fake box. Cases (QA_CASES=a,b):
+//   refused      the Importer answers 403 at the box's own address, Tailscale off: "Connect Tailscale first", its
+//                button starts the sign-in and opens Tailscale's page; signed in, it offers the Wizard's own address
+//   no-setup     the same, and the box can't start Tailscale from here (Phone Setup refused too): what to do, in words
+//   recovers     a refusal that ends: the window turns into the Importer by itself
+//   slow         503 for good: after a while it says so, with Try again; then the app answers and it opens
+//   missing      not installed: "Install the Importer", which installs it and opens it
+//   missing-off  not installed and the App Store can't be reached: the tap leads to "Connect Tailscale first"
+//   narrow       refused, in a phone-size window
+// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-app-getting-ready.cjs (~4 min; slow is 2)
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const { chromium } = require('../tools/qa-playwright.cjs');
+const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
+const origin = 'http://127.0.0.1:8796', prefix = '/wizard-os-home/', own = 'https://wizard-5.tail1234.ts.net', signin = 'https://login.tailscale.com/a/qa3467';
+const web = process.env.QA_WEB || path.join(__dirname, '..', 'web'), out = process.env.QA_OUT || path.join(__dirname, '..', 'getting-ready-evidence');
+const CASES = (process.env.QA_CASES || 'refused,no-setup,recovers,missing,missing-off,narrow,slow').split(',');
+fs.mkdirSync(out, { recursive: true });
+const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
+const MEET = `wizard_${now - 120e3}_aaaaaaaaaaaa`;
+const IMPORTER = { id: 'importer', name: 'Importer', source: 'apps.json', url: '/importer/' };
+const LISTED = { id: 'importer', name: 'Importer', version: '0.1.22', source: 'standard', repo: 'humanitylabs-org/wizard-importer', commit: 'a'.repeat(40) };
+
+async function runCase(browser, name) {
+  const missing = name.startsWith('missing');
+  const box = { page: name === 'slow' ? 503 : missing ? 200 : 403, phone: 'off', installed: !missing, installAt: 0, opened: [], probes: 0,
+    prefs: { migrations: { 'launcher-seed-v1': true }, launcher: {}, chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3), host: 'mac', at: 'importer', paused: false, steps: {}, log: ['bot:welcome:' + (now - 50e3).toString(36), 'bot:importer:' + (now - 40e3).toString(36)] } } };
+  const context = await browser.newContext({ viewport: name === 'narrow' ? { width: 412, height: 915 } : { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  const errors = [];
+  try {
+    await context.routeWebSocket('**/*', w => w.close());
+    await context.route('**/*', r => {
+      const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method(), json = (j, status = 200) => r.fulfill({ status, json: j });
+      if (u.origin !== origin) { if (q.isNavigationRequest()) box.opened.push(u.href); return r.fulfill({ contentType: 'text/html', body: '<h1>Tailscale</h1>' }); }
+      if (p === '/wizard/v1/ui-preferences') { if (method !== 'GET') Object.assign(box.prefs, q.postDataJSON() || {}); return json(box.prefs); }
+      if (p === '/wizard/v1/ui-preferences/seed') return json({ seeded: false, preferences: box.prefs });
+      if (p.startsWith('/wizard/v1/setup/phone')) {
+        if (name === 'no-setup') return json({ error: 'owner_required' }, 403);
+        if (p.endsWith('/start')) box.phone = 'signin';
+        return json({ step: box.phone, this_device: 'wizard-5', phones: [], ...(box.phone === 'signin' ? { auth_url: signin } : {}), ...(box.phone === 'serving' ? { wizard_url: own } : {}) });
+      }
+      if (p === prefix + 'store-data/wizard/v1/index/search') return name === 'missing-off' ? json({ error: 'not_found' }, 404) : json({ apps: [LISTED], next_offset: null });
+      if (p === prefix + 'store-install/importer') {
+        const selection = { source: LISTED.source, repo: LISTED.repo, commit: LISTED.commit, operation: 'install' };
+        if (method === 'POST') { assert.deepEqual(q.postDataJSON(), selection); box.installAt = Date.now(); return json({ state: 'installing', selection }, 202); }
+        if (!box.installAt) return json({ error: 'no job' }, 404);
+        box.installed = Date.now() - box.installAt > 4000;
+        return json({ state: box.installed ? 'installed' : 'installing', selection });
+      }
+      if (p.startsWith('/importer/')) {
+        box.probes++;
+        if (!box.installed) return r.fulfill({ status: 404, body: 'Not found' });
+        if (box.page !== 200) return r.fulfill({ status: box.page, contentType: 'text/plain', body: 'This app opens here only on the box\'s own Wizard address.' });
+        return r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Importer</title><h1 id="imp">Importer</h1>' });
+      }
+      if (p.startsWith(prefix)) {
+        const rel = decodeURIComponent(p.slice(prefix.length)) || 'desktop.html', abs = path.join(web, rel);
+        if (!abs.startsWith(web) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return r.fulfill({ status: 404, body: '' });
+        if (!abs.endsWith('.html')) return r.fulfill({ path: abs });
+        // The browser boundary on, as on a real box: app windows are opaque sandboxes (packaging/entrypoint.sh).
+        const top = q.isNavigationRequest() && !q.frame().parentFrame();
+        return r.fulfill({ contentType: 'text/html', body: fs.readFileSync(abs, 'utf8').replace('<meta name="wizard-shell-token" content="off">', `<meta name="wizard-shell-token" content="${top ? 'a'.repeat(64) : ''}">`) });
+      }
+      const settings = { agent: { name: 'Merlin' }, owner: { name: 'Ana' } };
+      const meet = { id: MEET, title: 'Meet Wizard', runtime: 'direct', status: 'completed', source: 'wizard-mobile', updated_at: iso(now), started_at: now / 1000 - 120, last_active: now / 1000 - 60, message_count: 0, wizard_pending_first_send: true };
+      if (p === '/wizard/v1/bootstrap') return json({ bootstrap: 1, settings, capabilities: {}, endpoints: { apps: '/wizard/v1/apps' } });
+      if (p === '/wizard/v1/settings') return json({ settings });
+      if (p === '/wizard/v1/apps') return json({ apps: box.installed ? [IMPORTER] : [] });
+      if (p === '/wizard/v1/setup') return json({ first_run: true, seen: false });
+      if (p === '/wizard/hermes/api/model/options') return json(MODEL_OPTIONS);
+      if (p === '/wizard/thread-seen') return json({ state: { initializedAt: 1, threads: {} } });
+      if (p === '/wizard/hermes/api/sessions') return json({ data: [meet], has_more: false });
+      if (p.endsWith('/messages')) return json({ messages: [] });
+      if (p.startsWith('/wizard/hermes/api/sessions/')) return json({ session: meet });
+      return json({});
+    });
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin + prefix + 'desktop.html?session=' + MEET);
+    const open = page.locator('[data-cob-open="importer"]').filter({ visible: true }).last();
+    await open.waitFor({ timeout: 40000 });
+    await open.click();
+    const pane = page.frameLocator('iframe[data-own-app="importer"]');
+    const shot = n => page.screenshot({ path: path.join(out, `${name}-${n}.png`) });
+    const says = async (re, what, ms = 20000) => {
+      const end = Date.now() + ms; let t = '';
+      while (Date.now() < end) { t = await pane.locator('body').innerText({ timeout: 3000 }).catch(() => ''); if (re.test(t)) return t; await nap(300); }
+      await shot('failed'); throw new Error(`${what}: the window says ${JSON.stringify(t)}`);
+    };
+    const button = () => pane.getByRole('button');
+    const gone = async () => assert.equal(await pane.locator('.spin').filter({ visible: true }).count(), 0, 'no spinner beside a reason');
+
+    if (name === 'refused' || name === 'narrow') {
+      await says(/Connect Tailscale first/, 'the reason'); await gone(); await nap(600); await shot('1-reason');
+      assert.equal(await button().innerText(), 'Connect Tailscale');
+      await button().click();
+      await says(/approve/, 'waiting for the sign-in');
+      const end = Date.now() + 8000; while (!box.opened.includes(signin) && Date.now() < end) await nap(200);
+      assert.deepEqual(box.opened, [signin], 'Tailscale\'s sign-in page opened once'); await shot('2-signin');
+      box.phone = 'serving';
+      await says(/Tailscale is connected/, 'signed in'); await shot('3-connected');
+      await button().click(); await nap(1500);
+      assert.ok(box.opened.at(-1).startsWith(own), 'the Wizard\'s own address opened: ' + box.opened.at(-1));
+    } else if (name === 'no-setup') {
+      const t = await says(/Connect Tailscale first/, 'the reason'); await gone(); await shot('1-reason');
+      assert.match(t, /sudo tailscale up/);
+      box.page = 200; await button().click(); await says(/^Importer$/, 'Try again opens it');
+    } else if (name === 'recovers') {
+      await says(/Connect Tailscale first/, 'the reason');
+      box.page = 200; await says(/^Importer$/, 'the app opens by itself');
+    } else if (name === 'missing') {
+      await says(/isn’t installed/, 'the reason'); await gone(); await shot('1-reason');
+      assert.equal(await button().innerText(), 'Install the Importer');
+      await button().click(); await says(/Installing/, 'installing'); await shot('2-installing');
+      await says(/^Importer$/, 'the installed app opens', 40000);
+    } else if (name === 'missing-off') {
+      await says(/isn’t installed/, 'the reason'); await button().click();
+      await says(/Connect Tailscale first/, 'the Store needs Tailscale'); await shot('1-store-needs-tailscale');
+    } else if (name === 'slow') {
+      await says(/getting ready/, 'still waiting at first');
+      await says(/taking longer/, 'a reason after a while', 110000); await gone(); await shot('1-slow');
+      assert.equal(await button().innerText(), 'Try again');
+      box.page = 200; await button().click(); await says(/^Importer$/, 'Try again opens it');
+    }
+    assert.deepEqual(errors, [], 'no page errors');
+    console.log('ok ' + name + ' (' + box.probes + ' reads of the app\'s page)');
+  } finally { await context.close(); }
+}
+
+(async () => {
+  const browser = await chromium.launch({ ...(process.env.QA_CHROMIUM ? { executablePath: process.env.QA_CHROMIUM } : {}), args: ['--no-sandbox'] });
+  let failed = 0;
+  for (const c of CASES) await runCase(browser, c).catch(e => { failed++; console.log('not ok ' + c + ': ' + e.message); });
+  await browser.close(); process.exit(failed ? 1 : 0);
+})();
