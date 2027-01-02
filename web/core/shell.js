@@ -51,5 +51,16 @@
     document.documentElement.style.visibility = 'hidden';
     try { window.stop(); } catch (e) {}
     location.replace(u.href);
+    return;
+  }
+  /* Safe mode (?safe=1, the Android app's recovery load; core/experience.js) lasts for this page only (wizard-ux issue
+   * 3463: a phone stayed in it for days). The address is a normal one from here on, before the Back guard copies it into
+   * more history entries, so a reload for a new release or a page Android restores opens the normal shell. */
+  const params = new URLSearchParams(location.search);
+  window.WIZ_SAFE = params.get('safe') === '1';
+  if (window.WIZ_SAFE) {
+    params.delete('safe');
+    const rest = params.toString();
+    try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch (e) {}
   }
 })();

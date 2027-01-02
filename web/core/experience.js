@@ -320,8 +320,9 @@
   const locked = () => channel === 'stable';
   /* Safe mode (wizard-ux issue 2312): the Android app opens the shell with ?safe=1 after a fresh load still didn't paint
    * (a hung page). It loads no Try new features switch and no shell view, only the release-wide defaults, so a switch that
-   * breaks the shell can't lock the owner out. Saved choices are untouched: the next normal open wears them again. */
-  let safe = false; try { safe = new URLSearchParams(globalThis.location?.search || '').get('safe') === '1'; } catch (_) {}
+   * breaks the shell can't lock the owner out. Saved choices are untouched: the next normal open wears them again.
+   * core/shell.js reads the address, and takes safe=1 out of it, before this file runs. */
+  const safe = window.WIZ_SAFE === true;
   const WHO = /^[a-z0-9][a-z0-9-]*$/, STANDARD = 'wizard';
   // The set a color used to bring before the split: only for a device that has no preset saved yet.
   function legacyOwner() {
@@ -631,7 +632,7 @@
     get state() {
       // Issue 2269 (switch on): a choice group's member reads on only while it is the one worn.
       const picked = choicesOn() ? wearing([...manifests.keys()].filter(x => !viewOf(x) && enabled(x))) : null;
-      return copy({ owner, busy, error, active: window.WosSkinHost?.tweakState || [],
+      return copy({ owner, busy, error, safe, active: window.WosSkinHost?.tweakState || [],
         shell: shellHere(),
         tweaks: [...manifests].filter(([id]) => shownInGroup(id)).map(([id, m]) => ({ id, name: m.name, description: m.description || '', area: typeof m.area === 'string' ? m.area : '', author: id.split('/')[0], filedBy: filedBy(m), builtin: globalIds().includes(id), layout: layoutForView(id), view: viewOf(id), setting: settingOf(id), settingGroup: settingGroupOf(id), on: groupOf(id) ? groupOn(id) : enabled(id) })).map(t => picked && choiceOf(t.id) ? { ...t, choice: choiceOf(t.id), on: picked.includes(t.id) } : t).map(t => t.view ? { ...t, shells: shellsOf(t.id), on: t.id === wornView() } : Array.isArray(manifests.get(t.id)?.shells) ? { ...t, shells: shellsOf(t.id) } : t).map(t => locked() && !t.builtin && !t.view && !t.setting ? { ...t, on: false, locked: true } : t), locked: locked(), channel });
     },
