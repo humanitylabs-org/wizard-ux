@@ -1606,7 +1606,7 @@
       // A detail read asked before the main list's last read is older than the row (wizard-ux issue 2017: a slow box
       // answered the detail he opened before replying after the list already showed his reply running): its status
       // must not put the row back to how it was before the reply.
-      const run = s.status && !(!agent && (this.listAskedAt || 0) > askedAt) ? { queueReason: s.queueReason, status: s.status } : {};
+      const run = s.status && !(!agent && (this.listAskedAt || 0) > askedAt) ? { queueReason: s.queueReason, status: s.status, failedModel: s.failedModel } : {};
       if (i >= 0) list[i] = { ...list[i], title: s.title, request: s.request, retryRunId: s.retryRunId, ...run, safeError: s.safeError, reconnect: s.reconnect, renames: s.renames, detailNeeded: false,
         // A read that names no provider never wipes the one the row already has for the same model (wizard-ux issue 1973).
         ...(s.model ? { model: s.model, provider: s.provider || (list[i].model === s.model ? list[i].provider || '' : ''), modelLockAt: s.modelLockAt || (list[i].model === s.model ? list[i].modelLockAt || 0 : 0) } : {}) };
