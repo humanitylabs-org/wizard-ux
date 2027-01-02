@@ -1,4 +1,4 @@
-/* A credential request as a card in the chat (secret-drop issue 3, switch wizard/chat-secret-requests, off by default).
+/* A credential request as a card in the chat (secret-drop issue 3).
  *
  * An agent's reply carries a WIZARD_ACTION_V1 line whose app is `secret-drop`; core/action-cards.js draws that card from
  * here. The line holds only a request id. Who asks, for what and whether it is still open come from the Agent Service
@@ -11,10 +11,9 @@
 (() => {
   'use strict';
   if (window.WosSecretRequest) return;
-  const ID = 'wizard/chat-secret-requests', APP = 'secret-drop', PATH = '/wizard/v1/secret-requests/', SRC = document.currentScript?.src || location.href;
+  const APP = 'secret-drop', PATH = '/wizard/v1/secret-requests/', SRC = document.currentScript?.src || location.href;
   const KEY = /^[0-9a-f]{64}$/, OPEN = ['pending', 'submitted'], FRESH_MS = 15000, RETRY_MS = 5000, MAX_BYTES = 32 * 1024;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const on = () => (document.documentElement?.dataset?.tweaks || '').split(' ').includes(ID);
   const cards = new Map(); // id -> { doc, at, reading, timer, gone, busy, err, turn, tell }: turn counts Submits; tell = what a Submit
   // whose answer got lost still owes the agent
   const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, timer: 0, gone: false, busy: false, err: '', turn: 0, tell: null }); return c; };
@@ -39,7 +38,7 @@
     const c = cardOf(id); clearTimeout(c.timer); c.timer = 0;
     if (c.gone || (c.doc && !OPEN.includes(c.doc.status))) return;
     const left = c.doc?.status === 'pending' ? c.doc.expires_at * 1000 - Date.now() : Infinity;
-    c.timer = setTimeout(() => { c.timer = 0; if (on() && shown(id)) void read(id, true); }, left > 0 ? Math.min(left + 500, c.doc ? FRESH_MS : RETRY_MS) : RETRY_MS);
+    c.timer = setTimeout(() => { c.timer = 0; if (shown(id)) void read(id, true); }, left > 0 ? Math.min(left + 500, c.doc ? FRESH_MS : RETRY_MS) : RETRY_MS);
   }
 
   let crypto = null;
@@ -111,8 +110,7 @@
       if (e.key !== 'Enter' || e.isComposing || !e.target?.matches?.('input.sr-value')) return;
       e.preventDefault(); e.target.closest('[data-action-card]')?.querySelector('[data-act="sr-submit"]')?.click();
     });
-    document.addEventListener('visibilitychange', () => { if (on()) for (const id of cards.keys()) if (shown(id)) void read(id, true); });
-    addEventListener('wos:tweak-choice', () => setTimeout(paint, 0));
+    document.addEventListener('visibilitychange', () => { for (const id of cards.keys()) if (shown(id)) void read(id, true); });
   } catch (_) {}
-  window.WosSecretRequest = Object.freeze({ APP, label: 'Secure request', on, rows, tap });
+  window.WosSecretRequest = Object.freeze({ APP, label: 'Secure request', rows, tap });
 })();
