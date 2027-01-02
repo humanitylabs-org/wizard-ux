@@ -88,4 +88,8 @@ export function orbitApps(api, counts = {}) {
 const GUESS = [[/crm|contact|people|profile/i, 'profile'], [/command|console|terminal/i, 'console'], [/board|\bpr\b|project|kanban/i, 'projects'], [/money|bank|finance|monarch|simplefin|teller/i, 'dollar'],
   [/health|whoop|fit/i, 'gauge'], [/music|tube|audio|podcast/i, 'music'], [/mail|google/i, 'mail'], [/home|house/i, 'home'], [/backup|cloud/i, 'cloud'], [/twitter|social|\bx\b/i, 'social'], [/data|web|bright/i, 'globe']];
 export const glyphOf = a => { const m = /sg-([a-z-]+)/.exec(a.icon || ''); return m && !/\bsgl\b/.test(a.icon || '') ? m[1] : (GUESS.find(([re]) => re.test(a.id + ' ' + a.name)) || [0, 'spark'])[1]; };
+/* The icon element every layout tile draws, one source for all of them: that glyph plus the app's product mark (Google's G,
+ * YouTube Music, Claude, …: `sgb sgb-<mark>` of WizSigil's own markup), so a tile never falls back to the plain glyph of an
+ * app that wears its brand everywhere else (wizard-ux issue 3474). */
+export const sigilClass = a => `sgi sg-${glyphOf(a)}${(/\bsgb sgb-[a-z-]+/.exec(a.icon || '') || [''])[0].replace(/^(?=s)/, ' ')}`;
 export const colourOf = a => (/--c:\s*([^;"]+)/.exec(a.icon || '') || [0, 'var(--wz-accent)'])[1].trim();

@@ -143,7 +143,7 @@ test('Ready threads of a standard agent are saved ahead like main ones, a privat
 test('reads of other threads never push out the threads opened last by hand; at most 40 copies stay', async () => {
   const d = device({ main: 60 }), { L } = d.launch();
   d.box.lists.philosopher = ['ph-1']; await L.refresh(); await L.messages('ph-1'); await until(() => d.kept.has('ph-1'), 'copy stored');
-  for (let i = 0; i < 60; i++) { await L.peekMessages('main-' + i); await tick(1); }
+  for (let i = 0; i < 60; i++) { L.warm('main-' + i); await tick(5); }
   await tick(50); assert.ok(d.kept.size <= 40, `${d.kept.size} copies`);
   assert.ok(d.kept.has('ph-1'), 'the thread opened by hand kept its copy');
   assert.ok(d.kept.has('main-59'), 'the newest reads stay too');

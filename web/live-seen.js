@@ -96,6 +96,8 @@ window.WizCore.liveParts.seen = function ({  }) {
     const one = (x, n) => (typeof x === 'string' ? x : '').replace(/\s+/g, ' ').trim().slice(0, n);
     return { code: v.code, provider: one(v.provider, 60), message: one(v.message, 200) };
   }
+  // A scheduled report's own request (WizCore.isAutomaticPrompt) is never a row's line; Retry still sends it.
+  const autoAsk = s => !!globalThis.WizCore?.isAutomaticPrompt?.(s, true);
   function normalize(item) {
     if (item.listVersion === 1) {
       const s = { safeError:'', reconnect:null, runError:null, critical:false, waitingOn:'', helperStatus:null, attention:null, ...item, runError: runErrorOf(item.runError), status: globalThis.WizChatsListModel.executionStatus(item.status, item.runId, item.lastRunStatus), runtime: 'direct', request: '', renames: [], detailNeeded: true };
@@ -104,6 +106,7 @@ window.WizCore.liveParts.seen = function ({  }) {
       // Tags (wizard-agent-service issue 608, on for everyone): every channel the chat carries, primary first.
       if (Array.isArray(s.tags)) s.tags = s.tags.filter(t => typeof t === 'string' && /^[a-z0-9-]{1,48}$/.test(t)).slice(0, 200); else delete s.tags;
       if (typeof s.firstRequest === 'string') s.firstRequest = s.firstRequest.slice(0, 400); else delete s.firstRequest;
+      if (s.previewRole === 'user' && autoAsk(s.preview)) { s.preview = ''; s.previewRole = undefined; }
       // wizard-ux issue 1808: the box's quiet-reply mark (live.js quietReply), only ever true.
       if (s.quietReply !== true) delete s.quietReply;
       // wizard-ux issue 3349: a project chat's reply that only recaps the threads it opened (core/chats-projects.js), only ever true.
@@ -120,9 +123,12 @@ window.WizCore.liveParts.seen = function ({  }) {
     const latest = item.latest_message && typeof item.latest_message === 'object' ? item.latest_message : null;
     const lastUser = item.last_user_message && typeof item.last_user_message === 'object' ? item.last_user_message : null;
     const working = WORKING.has(status) || status === 'waiting_for_approval';
-    const latestText = clean(text(latest?.content ?? latest?.text));
-    const userText = clean(text(lastUser?.content ?? lastUser?.text) || text(item.wizard_request_preview));
-    const preview = working ? (item.wizard_helper_status ? (latestText || clean(text(item.preview)) || userText) : (userText || latestText)) : (latestText || userText || clean(text(item.preview)));
+    const shown = s => autoAsk(s) ? '' : s;
+    const latestAuto = latest?.role === 'user' && autoAsk(text(latest.content ?? latest.text));
+    const latestText = latestAuto ? '' : clean(text(latest?.content ?? latest?.text));
+    const request = clean(text(lastUser?.content ?? lastUser?.text) || text(item.wizard_request_preview)), userText = shown(request);
+    const lineText = latest?.role === 'assistant' ? clean(text(item.preview)) : shown(clean(text(item.preview)));
+    const preview = working ? (item.wizard_helper_status ? (latestText || lineText || userText) : (userText || latestText)) : (latestText || userText || lineText);
     const latestAt = optIso(latest?.timestamp ?? latest?.created_at);
     const userAt = optIso(lastUser?.timestamp ?? lastUser?.created_at);
     return {
@@ -154,7 +160,7 @@ window.WizCore.liveParts.seen = function ({  }) {
       // The idempotency key of the newest run Wizard knows for this thread (= the outbox item id for our sends).
       lastRunKey: String(item.wizard_last_run_idempotency_key || ''),
       lastRunStatus: ALIASES[item.wizard_last_run_status] || String(item.wizard_last_run_status || ''),
-      preview, previewRole: latest?.role === 'assistant' ? 'assistant' : latest?.role === 'user' ? 'user' : undefined,
+      preview, previewRole: latestAuto ? undefined : latest?.role === 'assistant' ? 'assistant' : latest?.role === 'user' ? 'user' : undefined,
       previewAt: latestAt,
       requestAt: userAt || lastUserAt,
       assignedAt: optIso(item.wizard_assigned_at),
@@ -179,7 +185,7 @@ window.WizCore.liveParts.seen = function ({  }) {
       modelLockAt: Number(item.wizard_model_lock_updated_at) || 0,
       // The last thing asked (Retry on a failed thread sends it again: controller.ts retryServerFailedSession).
       retryRunId: typeof item.wizard_retry_run_id === 'string' ? item.wizard_retry_run_id : '',
-      request: typeof item.wizard_retry_input === 'string' ? item.wizard_retry_input : userText,
+      request: typeof item.wizard_retry_input === 'string' ? item.wizard_retry_input : request,
       // Agents MVP: the agent this thread is pinned to (server metadata). '' = the main agent.
       agent: typeof item.agent === 'string' ? item.agent : item.agent && typeof item.agent === 'object' && typeof item.agent.id === 'string' ? item.agent.id : '',
       ...(typeof item.channel === 'string' && /^[a-z0-9-]{1,48}$/.test(item.channel) ? { channel: item.channel } : {}),

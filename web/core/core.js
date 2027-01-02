@@ -28,9 +28,14 @@
     if (m < 1) return 'now'; if (m < 60) return m + 'm'; if (elapsed < 864e5) return Math.round(m / 60) + 'h';
     const d = root.WizConfig ? root.WizConfig.dayParts(t) : { dow: new Date(t).getDay(), d: new Date(t).getDate() }; return `${DOW[d.dow]} ${d.d}`;
   };
+  /* A scheduled report is asked for in the owner's name ("[AUTO] Please share the complete … report exactly as saved."),
+   * but he never wrote it (wizard-ux issue 3474, Robert's PR 911): Chats hides that request and shows the report. Narrow on
+   * purpose, so anything he does write after such a label stays. `line`: a one-line preview, which may be cut short. */
+  const AUTO_ASK = /^(?:\[AUTO\]|\[Nebula:?\])[ \t]+Please share the complete [^\r\n]{1,240}$/;
+  const isAutomaticPrompt = (s, line) => { s = String(s || '').trim(); return AUTO_ASK.test(s) && (s.endsWith(' report exactly as saved.') || (!!line && /(?:…|\.{3})$/.test(s))); };
   const emoOf = (() => {
     let EMO = {}, at = 0;
     return id => { if (Date.now() - at > 2000) { try { EMO = JSON.parse(localStorage.getItem('wizard.thread-emojis.v1') || '{}'); } catch (e) {} at = Date.now(); } return EMO[`direct:${id}`] || root.WizBrand.html; };
   })();
-  root.WizCore = Object.assign(root.WizCore || {}, { esc, clip, norm, store, ago, emoOf, DOW });
+  root.WizCore = Object.assign(root.WizCore || {}, { esc, clip, norm, isAutomaticPrompt, store, ago, emoOf, DOW });
 })(typeof window === 'object' ? window : globalThis);

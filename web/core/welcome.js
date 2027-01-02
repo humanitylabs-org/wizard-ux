@@ -121,6 +121,11 @@
     try { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; } catch (e) { return undefined; } };
   const read = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
   const write = v => { try { localStorage.setItem(KEY, v); } catch (e) {} };
+  /* Not now on Reconnect your AI (wizard-ux issue 3474, Robert's PR 980): a Wizard that is set up must stay usable with its
+   * AI signed out. Kept on this device until an AI is signed in again, so a later sign-out asks anew. */
+  const LATER_KEY = 'wos.welcome.reconnect.v1';
+  const reconnectLater = v => { try { if (v === undefined) return localStorage.getItem(LATER_KEY) === 'later'; if (v) localStorage.setItem(LATER_KEY, 'later'); else localStorage.removeItem(LATER_KEY); } catch (e) {} return !!v; };
+  const notNow = () => '<button type="button" class="wl-skip" data-wl="not-now">Not now</button>';
   let H = null, el = null, step = 'ai', provider = null, pollT = 0, connected = false, sending = false, booted = false, installing = '', installError = '', sendError = '';
   // The name step: asked = this Welcome starts with it; after = the step it hands over to.
   let asked = false, after = 'ai', saving = false, nameError = '', prefill = '';
@@ -290,7 +295,7 @@
     if (privateFirst()) return paintPrivateAI();
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Reconnect your AI</h2><p>${esc(RECONNECT_WORDS())}</p></header>
       <div class="wl-choices">${PROVIDERS.map(p => `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">${esc(p.name)}</span>${installing === p.app ? '<span class="wl-sub">Installing…</span>' : p.note ? `<span class="wl-tag${p.note === 'Recommended' ? '' : ' soft'}">${esc(p.note)}</span>` : ''}</button>`).join('')}</div>
-      ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}`;
+      ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}${notNow()}`;
   }
   function paintSignin() {
     const p = PROVIDERS.find(x => x.app === provider), a = H.app(provider), away = elsewhere(a.url);
@@ -386,7 +391,7 @@
       <div class="wl-choices">${choice(lead, true)}</div>
       <p class="wl-extras-h">Optional: a second agent</p>
       <div class="wl-choices wl-extras">${extras.map(p => choice(p, false)).join('')}</div>
-      ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}`;
+      ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}${notNow()}`;
   }
 
   // The same preview cards as Settings › Look (core/settings.js skinCard + core/skins.css .skp): every color, any author.
@@ -625,6 +630,7 @@
     const act = t.dataset.wl;
     if (act === 'provider') { pfSeen = 0; choose(t.dataset.app); }
     else if (act === 'skip-ai' && step === 'ai') { skipped = !linked.size; log('ai:skipped'); step = nextStep(); provider = null; paint(); }
+    else if (act === 'not-now' && reconnect) { reconnectLater(true); log('reconnect:later'); close(); }
     else if (act === 'offer' && step === 'private') answer(t.dataset.offer);
     else if (act === 'why') window.WosPrivacy?.open?.('why');
     else if (act === 'back') { clearTimeout(pollT); provider = null; paint(); }
@@ -778,6 +784,10 @@
       // A Wizard that is not new only needs its AI back (issue 1750). The box decides (a reset box says first_run true
       // again, whatever this browser remembers); this device having finished counts only when the box gives no answer.
       const existing = typeof setup?.first_run === 'boolean' ? !setup.first_run : state === 'done';
+      if (typeof reconnectLater === 'function') {
+        if (ok === true) reconnectLater(false);
+        else if (ok === false && existing && reconnectLater()) { log('boot:reconnect-later'); return; }
+      }
       if (ok === false) return open('ai', { reconnect: existing });
       // A Wizard that already has a chat is not new (try-wizard issue 342): the Mac's own setup made its first chat, or
       // another device said hello. Opening here never starts a second onboarding (no name, no Pick a skin, no Say hello:

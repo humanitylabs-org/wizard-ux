@@ -34,7 +34,7 @@
  * Every list comes from the shell (open apps = desks, the same as the Apps view's icons and the Orb's satellites;
  * chats = Chats' own Working / Ready), so switching views loses nothing. Colours are skin tokens (layout.css). */
 import { viewChrome, openApps, realApps, matches, CHATS } from '../apps/chrome.js';
-import { glyphOf, colourOf } from '../orb/shared.js';
+import { sigilClass, colourOf } from '../orb/shared.js';
 
 // one icon set and one row-menu order with the desktop sidebar (parts.js); the desktop has its own screen (desktop.js)
 import { ICON, ACTS, SVG, initial, SECTIONS, KINDS, EMPTY, sectionsOpen, gridSlot, gaugeInto, fuelOf,
@@ -260,7 +260,7 @@ export default function setup(api) {
   function appTile(id) {
     const a = metaOf(id), t = el('span', 'aa-tile', { 'aria-hidden': 'true' });
     t.style.setProperty('--c', colourOf(a));
-    t.append(el('i', `sgi sg-${glyphOf(a)}`, { 'aria-hidden': 'true' }));
+    t.append(el('i', sigilClass(a), { 'aria-hidden': 'true' }));
     api.apps.logo(id).then(url => {
       if (!url || !t.isConnected) return;
       const im = el('img', 'aa-logo', { alt: '', src: url, draggable: 'false' });
@@ -427,20 +427,10 @@ export default function setup(api) {
     }
     box.append(shade, card);
     drawer.append(box);
-    // A chat row's peek (wizard-ux issue 3181, on for everyone): its latest messages above the actions, drawn by Chats'
-    // own card (sessions.peek), the two stacked at the drawer's foot as in Chats; a tap on the card opens the chat.
-    const peek = el('div', 'aa-peek'), stack = el('div', 'aa-peek-stack');
-    if (peek) { stack.append(peek); box.append(stack); }
-    if (peek && api.sessions.peek?.(peek, s.id)) {
-      stack.append(card);
-      api.listen(peek, 'click', () => { if (Date.now() < swallow) return; closeMenu(); closeDrawer(); api.sessions.open(s.id); });
-    } else {
-      stack.remove();
-      // under the row, right-aligned in the drawer (above it when the row sits low), like their popovers
-      const dr = drawer.getBoundingClientRect(), rr = row.getBoundingClientRect(), h = acts.length * 48 + 12;
-      const below = rr.bottom - dr.top + 4, above = rr.top - dr.top - h - 4;
-      card.style.top = Math.max(8, below + h > dr.height - 8 ? above : below) + 'px';
-    }
+    // under the row, right-aligned in the drawer (above it when the row sits low), like their popovers
+    const dr = drawer.getBoundingClientRect(), rr = row.getBoundingClientRect(), h = acts.length * 48 + 12;
+    const below = rr.bottom - dr.top + 4, above = rr.top - dr.top - h - 4;
+    card.style.top = Math.max(8, below + h > dr.height - 8 ? above : below) + 'px';
     api.listen(shade, 'click', () => { if (Date.now() >= swallow) closeMenu(); });   // not the lift of the press that opened it
     api.listen(shade, 'pointerdown', e => e.preventDefault());
     menu = box; row.classList.add('is-held');
