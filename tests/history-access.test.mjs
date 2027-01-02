@@ -13,9 +13,9 @@ const agents = [{ id: 'private', label: 'Private <b>', private: true, can_read: 
 const doc = (readers = []) => ({ on: true, agents, histories: [{ id: ID, source: 'Hermes', agent: agents[0], readers: readers.map(id => ({ id })), counts: {} }] });
 
 function shell({ on = true } = {}) {
-  let readers = [], el = null, heard; const asked = [], frame = {};
+  let readers = [], el = null, heard; const asked = [], told = [], frame = {};
   const document = { documentElement: { dataset: { tweaks: on ? 'wizard/separate-history' : '' } }, activeElement: null, body: { appendChild() {} },
-    querySelectorAll: q => q === 'iframe[data-own-app="importer"]' ? [{ contentWindow: frame }] : [],
+    querySelectorAll: q => q === 'iframe[data-own-app="importer"]' ? [{ contentWindow: frame }] : q === 'iframe' ? [{ contentWindow: { postMessage: d => told.push(d.type) } }] : [],
     createElement: () => { const on_ = {}; return el = { open: false, innerHTML: '', setAttribute() {}, contains: () => false, querySelector: () => null, remove() {}, addEventListener: (t, f) => { on_[t] = f; }, showModal() { this.open = true; }, close() { this.open = false; on_.close(); }, on_ }; } };
   const ctx = vm.createContext({ document, location: { origin: 'https://box.test' }, console, crypto, AbortSignal, CSS: { escape: String }, addEventListener: (t, f) => { heard = f; },
     fetch: async (url, init = {}) => { asked.push({ url, key: init.headers?.['Idempotency-Key'], body: init.body && JSON.parse(init.body) });
@@ -23,7 +23,7 @@ function shell({ on = true } = {}) {
   ctx.window = ctx; vm.runInContext(fs.readFileSync(new URL('../web/core/history-access.js', import.meta.url), 'utf8'), ctx);
   const tell = async (data, more = {}) => { heard({ origin: 'null', source: frame, data: { source: 'wizard-importer', event: 'history-access', id: ID, ...data }, ...more }); await wait(); };
   const tap = async dataset => { el.on_.click({ target: { closest: () => ({ dataset }) } }); await wait(); };
-  return { ctx, asked, tell, tap, get html() { return el?.innerHTML || ''; }, get el() { return el; } };
+  return { ctx, asked, told, tell, tap, get html() { return el?.innerHTML || ''; }, get el() { return el; } };
 }
 const row = (html, id) => html.split(`data-ha-agent="${id}"`)[1]?.split('</div>')[0] || '';
 
@@ -48,5 +48,6 @@ test('letting an agent in and shutting it out; a standard agent and a private hi
   await s.tap({ haSet: 'hermes' });
   assert.deepEqual(s.asked[2].body, { agent: 'hermes', read: false }); assert.match(row(s.html, 'hermes'), /Can’t read it.*Allow/s);
   assert.notEqual(s.asked[1].key, s.asked[2].key);
+  assert.deepEqual(s.told, ['wizard:histories-changed', 'wizard:histories-changed'], 'an open Agents page reads it again');
   await s.tap({ haSet: 'second' }); assert.deepEqual(s.asked[3].body, { agent: 'second', read: true }, 'another private agent needs no warning');
 });

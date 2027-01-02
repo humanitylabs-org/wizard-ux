@@ -38,10 +38,12 @@
     window.WzSheet?.wire?.(s.el);
     if (focused) s.el.querySelector(`[data-ha-set="${CSS.escape(focused)}"]`)?.focus();
   }
+  // An Agents page that is open shows the same choice (web/agents/agents.js).
+  const tellFrames = () => { for (const f of document.querySelectorAll('iframe')) { try { f.contentWindow?.postMessage({ type: 'wizard:histories-changed' }, location.origin); } catch (_) {} } };
   async function set(s, agent, read) {
     if (s.busy) return;
     s.busy = true; s.err = ''; draw(s);
-    try { s.doc = await ask(`/${s.id}/readers`, { agent, read }); s.asking = ''; } catch (_) { s.err = 'That didn’t save. Try again.'; }
+    try { s.doc = await ask(`/${s.id}/readers`, { agent, read }); s.asking = ''; tellFrames(); } catch (_) { s.err = 'That didn’t save. Try again.'; }
     s.busy = false; if (sheet === s) draw(s);
   }
   function tap(s, e) {
