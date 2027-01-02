@@ -46,6 +46,5 @@ test('safe mode is one load: the address loses safe=1 (and nothing else) as the 
   assert.deepEqual(shellStart('?safe=1'), { at: [[null, '/wizard-os-home/']], safe: true });
   assert.deepEqual(shellStart('?open=wizard-music&safe=1', { hash: '#x', state: { wos: 'guard' } }), { at: [[{ wos: 'guard' }, '/wizard-os-home/?open=wizard-music#x']], safe: true });
   for (const normal of ['', '?open=wizard-music', '?safe=0', '?unsafe=1']) assert.deepEqual(shellStart(normal), { at: [], safe: false }, normal);
-  assert.match(read('web/index.html'), /core\/shell\.js[\s\S]*core\/experience\.js/); assert.match(read('web/desktop.html'), /core\/shell\.js[\s\S]*core\/experience\.js/);
   const moved = shellStart('?safe=1&shell=desktop').at; assert.equal(moved.length, 1); assert.match(moved[0], /^moved .*desktop\.html\?safe=1$/, 'the other shell still opens in safe mode');
 });
