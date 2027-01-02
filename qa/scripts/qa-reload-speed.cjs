@@ -114,7 +114,9 @@ const summary = (name, list) => {
   try {
     release(A); release(B, d => { for (const f of CHANGED) fs.appendFileSync(path.join(d, f), '\n/* next release */\n'); });
     box = await serve(); const home = box.origin + prefix;
-    browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    // No graphics card here: WebGL is drawn by the processor, and so is the page, but not through that same pretend card:
+    // leaving the old page waited 0.1 to 0.4 s for it, which a phone's own card does at once.
+    browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'] });
     const visit = async () => { // a phone with nothing saved: its first visit, until the worker has saved the shell
       const ctx = await browser.newContext({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true, serviceWorkers: 'allow', colorScheme: 'dark',
         userAgent: 'Mozilla/5.0 (Linux; Android 16; SM-S938B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/145.0.0.0 Mobile Safari/537.36' });
