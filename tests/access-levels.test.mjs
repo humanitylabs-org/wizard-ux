@@ -14,16 +14,19 @@ const state = (more = {}) => ({ schema: 'wizard.access-levels/1', on: true, sepa
   level('app-access', { agent: 'hermes', ai: CLAUDE, kept_by: 'shared' }), level('no-app-access'), level('machine-access')], ...more });
 const REPAIR = 'repair_' + 'a1'.repeat(12);
 
+// The rest of the shell is the real one where a stand-in could behave differently: the write guard every POST goes through
+// (core/write-guard.js) and the app registry (core/apps.js), which reads its apps from this device's copy.
 function shell({ on = true, answer } = {}) {
+  const kept = new Map([['wux.apps.v1', JSON.stringify([{ id: 'wizard-mail', name: 'Mail', url: '/wizard-mail/', kind: 'wizard', source: 'apps.json' }])]]);
   const asked = [], features = [], timers = [], on_ = {};
   const document = { currentScript: null, documentElement: { dataset: { tweaks: on ? 'a/b wizard/access-levels' : 'a/b' } }, visibilityState: 'visible', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
   const ctx = vm.createContext({ document, location: new URL('https://box.test/wizard-os-home/'), URL, Error, console, AbortController, Event, dispatchEvent() {}, addEventListener: (t, f) => { on_[t] = f; }, CSS: { escape: String },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    localStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k) }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length; }, clearTimeout() {}, WosSettings: { register: f => features.push(f), refresh() {} },
-    WizCore: { apps: k => ({ APPS: k === 'mobile' ? [{ id: 'wizard-mail', name: 'Mail' }] : [] }) }, // the real one's shape (core/apps.js appsFor)
-    fetch: async (url, init = {}) => { const row = { url, method: init.method || 'GET', body: init.body && JSON.parse(init.body) }; asked.push(row); const r = answer(row); if (!r) throw Error('offline'); if (r.hang) return new Promise((_, no) => init.signal.addEventListener('abort', () => no(init.signal.reason))); return { ok: (r.status || 200) < 400, status: r.status || 200, json: async () => r.body }; } });
+    WizCore: { norm: String }, CustomEvent, Response, crypto,
+    fetch: async (url, init = {}) => { if (!/\/wizard\/v1\/(access-levels|repairs)/.test(url)) throw Error('offline'); const row = { url, method: init.method || 'GET', body: init.body && JSON.parse(init.body), key: init.headers?.['Idempotency-Key'] }; asked.push(row); const r = answer(row); if (!r) throw Error('offline'); if (r.hang) return new Promise((_, no) => init.signal.addEventListener('abort', () => no(init.signal.reason))); return new Response(JSON.stringify(r.body), { status: r.status || 200 }); } });
   ctx.window = ctx;
-  for (const f of ['web/core/action-cards.js', 'web/core/access-levels.js']) vm.runInContext(read(f), ctx);
+  for (const f of ['web/core/write-guard.js', 'web/core/apps.js', 'web/core/action-cards.js', 'web/core/access-levels.js']) vm.runInContext(read(f), ctx);
   const [feature] = features;
   return { ctx, asked, feature, timers, flip: async to => { document.documentElement.dataset.tweaks = to ? 'wizard/access-levels' : ''; on_['wos:tweak-choice'](); timers.pop().run(); await wait(); }, skip: ms => vm.runInContext(`{ const was = Date.now; Date.now = () => was() + ${ms}; }`, ctx), page: async () => { feature.html(); await wait(); return feature.html(); },
     tap: async spec => { const r = feature.act({}, { closest: () => ({ dataset: { alPick: spec } }) }); await wait(); return r; } };
@@ -120,7 +123,11 @@ test('an agent that did not start: the same AI can be tapped again; one that run
   const s = shell({ answer: () => ({ body: state({ levels: state().levels.map(l => l.level === 'no-app-access' ? { ...l, agent: l.level, ai: GPT, status: 'error' } : l) }) }) });
   assert.match(row(await s.page(), 'no-app-access'), /Tap its AI to try again/);
   await s.tap('no-app-access:chatgpt'); await s.tap('app-access:claude');
-  assert.deepEqual(s.asked.filter(a => a.method === 'POST').map(a => a.body.level), ['no-app-access']);
+  const posts = () => s.asked.filter(a => a.method === 'POST');
+  assert.deepEqual(posts().map(a => a.body.level), ['no-app-access']);
+  // It failed again: every further tap reaches the box, each with a key of its own, also within the guard's 10 s and 10 min.
+  for (const later of [0, 11000, 1000, 60000]) { s.skip(later); await s.tap('no-app-access:chatgpt'); }
+  assert.equal(posts().length, 5); assert.equal(new Set(posts().map(a => a.key).filter(Boolean)).size, 5);
 });
 
 test('"the same AI as your assistant" only when it is', async () => {
@@ -167,9 +174,9 @@ test('a repair read before Approve never brings the question back', async () => 
 const welcome = async ({ answer, pf } = {}) => {
   const picks = [], box = fakeBox(pf ? { pf } : {}), d = device(box, { apps: { 'wizard-claude': { id: 'wizard-claude', url: '/wizard-claude/' }, 'wizard-tinfoil': { id: 'wizard-tinfoil', url: '/wizard-tinfoil/' } } });
   const real = box.fetch; box.fetch = async (u, i = {}) => { if (!String(u).endsWith('/wizard/v1/access-levels')) return real(u, i);
-    if (i.method === 'POST') picks.push(JSON.parse(i.body)); const r = answer(i.method || 'GET'); return { ok: r.status < 400, status: r.status, json: async () => r.body }; };
-  Object.assign(d.ctx, { WosSettings: { register() {}, refresh() {} } }); d.doc.documentElement.dataset = { tweaks: 'wizard/access-levels' };
-  vm.runInContext(read('web/core/access-levels.js'), d.ctx); await d.boot();
+    if (i.method === 'POST') picks.push(JSON.parse(i.body)); const r = await answer(i.method || 'GET'); return new Response(JSON.stringify(r.body), { status: r.status }); };
+  Object.assign(d.ctx, { crypto, WosSettings: { register() {}, refresh() {} } }); d.doc.documentElement.dataset = { tweaks: 'wizard/access-levels' };
+  for (const f of ['web/core/write-guard.js', 'web/core/access-levels.js']) vm.runInContext(read(f), d.ctx); await d.boot();
   return { d, picks, title: () => /<h2[^>]*>([^<]*)/.exec(d.html())?.[1], order: () => [...d.html().matchAll(/data-wl="provider" data-app="([^"]+)"/g)].map(m => m[1]),
     sign: async (app, slug) => { d.press('provider', { app }); await d.advance(0); box.providers.push({ slug, authenticated: true }); await d.advance(60000); } };
 };
@@ -178,6 +185,12 @@ test('the Welcome asks for the assistant’s AI only, a private one first, and m
   const w = await welcome({ answer: () => ({ status: 200, body: state() }) });
   assert.equal(w.title(), 'Which AI should be your assistant?'); assert.deepEqual(w.order(), ['wizard-tinfoil', 'wizard-claude', 'wizard-chatgpt']);
   await w.sign('wizard-claude', 'anthropic'); assert.deepEqual(w.picks, [{ level: 'app-access', ai: 'claude' }]); assert.notEqual(w.title(), 'Which AI should be your assistant?');
+});
+
+test('the Welcome says what it waits for while the pick is under way', async () => {
+  let done; const w = await welcome({ answer: m => m === 'GET' ? { status: 200, body: state() } : new Promise(go => { done = () => go({ status: 200, body: state() }); }) });
+  await w.sign('wizard-claude', 'anthropic'); assert.match(w.d.html(), /Claude is connected\. Making it your assistant’s AI/);
+  done(); await wait(); await w.d.advance(0); assert.doesNotMatch(w.d.html(), /Making it/); await w.d.advance(5000); assert.notEqual(w.title(), 'Sign in to Claude');
 });
 
 test('the Welcome: Back right after a pick; the AI in use is marked and the other one can be picked again', async () => {

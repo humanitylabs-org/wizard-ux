@@ -103,7 +103,7 @@
   // offered: this Welcome shows the Private AI step (decided when it opens); solo: opened for that step alone (Settings).
   // skipped: Skip for now with nothing connected; linked: providers connected in this Welcome.
   let offered = false, solo = false, skipped = false, offerBusy = '', offerError = '';
-  const linked = new Set(); let assistant = ''; // assistant: the AI picked for it here (access levels)
+  const linked = new Set(); let assistant = '', picking = ''; // assistant: the AI picked for it here (access levels); picking: the one being set
   const offerDue = () => sfFirst() && !pf?.private_agent && !pf?.offer;
   async function offerPost(choice) {
     const r = await fetch(PF_STATE, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ offer: choice }), signal: tsig(8000) });
@@ -297,7 +297,7 @@
     return `${brand()}${dots()}<header class="wl-head wl-row"><button type="button" class="wl-back" data-wl="back" aria-label="Back">‹</button><h2 tabindex="-1">Sign in to ${esc(p.name)}</h2></header>
       ${away ? `<p class="wl-status err" role="alert">${esc(p.name)}\u2019s page can\u2019t open here: this Wizard put it on an address of its own (${esc(away)}) instead of this Wizard\u2019s address, and a Wizard window can only show this Wizard\u2019s address. Run <code>wam doctor</code> on the box to see what is in the way.</p>`
         : `<div class="wl-frame"><iframe src="${esc(signinUrl(a.url))}"${sbx(signinUrl(a.url), provider)} allow="geolocation 'none'" title="${esc(p.name)} sign-in"></iframe></div>`}
-      ${away && !connected ? '' : `<p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`}`;
+      ${away && !connected ? '' : `<p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.${picking === p.app ? ' Making it your assistant’s AI. This can take a minute.' : ''}` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`}`;
   }
 
   // Standard first's Connect your AI: Claude and ChatGPT on the standard agent; Skip for now (no model yet) is allowed.
@@ -537,8 +537,9 @@
         // question is back with why. A private agent of its own (private first) stays as it is. A box without levels goes on.
         const L = at === 'ai' && !own ? levels() : null;
         if (L) {
-          connected = true; linked.add(chosen); paint(false); // signed in, whatever becomes of the pick
+          connected = true; linked.add(chosen); picking = chosen; paint(false); // signed in, whatever becomes of the pick
           let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); if (el === mine) assistant = chosen; } catch (e) { failed = L.absent(e) ? null : e || {}; }
+          if (picking === chosen) picking = '';
           if (el && el === mine && step === at && !provider) paint(false); // gone Back meanwhile: the list says which AI it is
           if (!el || el !== mine || step !== at || provider !== chosen) return;
           log('assistant:' + (failed ? failed.code || 'failed' : chosen));
@@ -561,7 +562,7 @@
     // Standard first: the Private AI step on its own (Settings › Privacy), or once after Connect your AI. A box whose AI
     // was connected before the Welcome (a Mac's setup) starts at it instead of the skin.
     solo = at === 'private';
-    offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear(); assistant = '';
+    offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear(); assistant = picking = '';
     // A first-run Welcome (Connect your AI first, too) arms the private-data watch: the offer follows the first private data.
     if (!reconnect && !solo && H) privateDataWatch(H, true);
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();

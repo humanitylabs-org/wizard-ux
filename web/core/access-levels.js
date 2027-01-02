@@ -15,10 +15,12 @@
   const ID = 'wizard/access-levels', STATE = '/wizard/v1/access-levels', REPAIRS = '/wizard/v1/repairs/', FRESH_MS = 15000, LIVE_MS = 2500, WAIT_MS = 120000;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const on = () => { try { return String(document.documentElement?.dataset?.tweaks || '').split(' ').includes(ID); } catch (_) { return false; } };
+  // A key per tap: without it the shell's write guard (core/write-guard.js) answers the same pick from its cache.
+  const newKey = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
   async function ask(url, body, ms = 15000) {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
     try {
-      const r = await window.fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: stop.signal, ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+      const r = await window.fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: stop.signal, ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': newKey() }, body: JSON.stringify(body) } : {}) });
       const d = await r.json().catch(() => null);
       if (r.ok && d && typeof d === 'object') return d;
       throw Object.assign(Error(String(d?.error || r.status)), { status: r.status, code: d?.error });
