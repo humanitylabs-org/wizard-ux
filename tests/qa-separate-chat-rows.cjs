@@ -92,9 +92,9 @@ const SIZES = [['phone', 393, 852], ['phone', 320, 700], ['desktop', 1440, 900],
       assert.deepEqual([col(on.on[1]), col(on.barBg)], [rgb('#666174'), rgb('#17151e')], 'grey-violet tabs'); assert.match(on.barEdge, /inset/, 'outline'); assert.ok(on.fits, 'no cut-off tab');
       assert.ok(contrast(col(on.on[0]), rgb('#666174')) >= 4.5 && contrast(col(on.off[0]), rgb('#17151e')) >= 4.5, 'readable tabs');
       // the fade: a row behind and below the tabs is still told from the page, dimmer the lower it is
-      await scrollTo(b, 150); await nap(400); const m = await list(b), end = m.list.b, strip = [];
+      await scrollTo(b, Math.max(0, on.rows.find(r => r.id === 'x4').box.y - on.bar.y + 90)); await nap(400); const m = await list(b), end = m.list.b, strip = [];
       await b.screenshot({ path: path.join(out, `${tag}-scrolled.png`) });
-      for (const r of m.rows.filter(r => r.u)) { const y = r.box.y + 3; if (y < end - 4 && y > m.bar.y - 130) strip.push([y, [r.box.x + 14, y]]); }
+      for (const r of m.rows.filter(r => r.u)) { const y = r.box.y + 14; if (y < end - 4 && y > m.bar.y - 130) strip.push([y, [r.box.x + 3, y]]); }
       const lum = (await pixels(b, strip.map(s => s[1]))).map((c, i) => [Math.round(end - strip[i][0]), c[0] + c[1] + c[2]]); e.fade = lum;
       assert.ok(lum.length >= 3, 'rows down there'); lum.slice(1).forEach((v, i) => assert.ok(v[1] <= lum[i][1] + 2, 'ever dimmer: ' + JSON.stringify(lum)));
       assert.ok(lum.at(-1)[1] > 22, 'the lowest row still shows: ' + JSON.stringify(lum));
