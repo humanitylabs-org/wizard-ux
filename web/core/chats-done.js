@@ -124,7 +124,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const smartOn = () => { try { return !!window.WizChatsListModel?.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } };
   const needsShown = s => { const a = needsAsk(s); return a && !(a.state === 'check' && smartOn()) ? a : null; };
   // Reply on any message (the quote above the composer) is standard for the main agent's threads with this switch.
-  const replyStd = agent => (!agent || agent === 'hermes');
+  const replyStd = agent => (!agent || agent === 'hermes') || !!globalThis.WosChat?.reply?.any?.(); // every agent's with wizard/reply-any-message (issue 3475)
   /* One compact row (wizard-ux issue 3224, Miguel 23 Dec 2026: "so many words on the screen"; replaces the per-item title
    * and ask rows of issues 3058 and wizard-os 1688): the state chip, the ask on one line (its full text on hover, and a tap
    * unfolds it), Mark done, and the other open items only as a small "+N more" chip. Items whose ask is the main ask

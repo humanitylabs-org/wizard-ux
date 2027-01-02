@@ -1,0 +1,17 @@
+{
+  "id": "wizard/reply-any-message",
+  "name": "Reply to any message",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "preference",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "chats",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3475"
+  ],
+  "filed_by": "James",
+  "description": "Reply under every message in every agent's chats, not only the main agent's, and under messages you sent while the agent was working. The quote shows above the box and on the message you send, and the agent is told in plain words which message you are answering. Suggested by Novaire."
+}
