@@ -8,7 +8,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let R, installer, current = null, overlay = null, links = null, alternative = null;
   let hooks = {}, serial = 0, pending = false;
-  const moduleURL = path => { const u = new URL(path, base); if (script.searchParams.has('v')) u.searchParams.set('v', script.searchParams.get('v')); return u.href; };
+  const moduleURL = path => { const u = new URL(path, base); if (script.searchParams.has('v')) u.searchParams.set('v', window.WizFileVersions?.of(u) || script.searchParams.get('v')); return u.href; };
   const ready = Promise.all([import(moduleURL('store/store-router.js')), import(moduleURL('store/store-install.js'))]).then(([r, i]) => { R = r; installer = i; });
   // Keep a failed dynamic import handled, too: older/offline boxes must still open apps.
   ready.catch(() => {});

@@ -5,6 +5,8 @@
   <!-- Browser owner boundary (wizard-os#133): empty unless the box switched it on; nginx fills it on a real page load. -->
   <meta name="wizard-shell-token" content="off">
   <script src="core/shell-token.js"></script>
+  <!-- Each shell file's own version (wizard-ux issue 3459), for what the shell loads by name. -->
+  <script src="core/file-versions.js"></script>
   <!-- One clock for background reads (wizard-ux issue 2332): before any module starts a timer. -->
   <script src="core/poll-clock.js"></script>
   <script src="core/browser-boundary.js"></script>

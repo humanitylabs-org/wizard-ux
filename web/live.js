@@ -76,22 +76,34 @@
   const SEARCH_CLIENT=globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Math.random().toString(36).slice(2);
   const LIST_DEADLINE = 30000;
   const listSignal = () => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(LIST_DEADLINE) } : {};
+  /* The first page, asked for while the rest of the shell is still loading (issue 3459): a reload's first read then finds it
+   * waiting. Used once, by the first full read; a read that begins later than that asks anew. */
+  let early = null, walked = 0;
+  const readPage = q => req(`/wizard/hermes/api/sessions?${q}`, listSignal()).then(r => r.json());
+  const firstPage = (agent = '') => `view=list&window=archive-50&overrides=${encodeURIComponent(overridesFor(agent))}&limit=100&offset=0&include_children=false${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
+  function readEarly() { const q = firstPage(), p = readPage(q); p.catch(() => {}); early = { q, p, at: Date.now() }; }
+  const takeEarly = q => { const e = early; early = null; return e && e.q === q && Date.now() - e.at < 5000 ? e.p.catch(() => readPage(q)) : null; };
   async function fetchSessions(full, agent = '', onFirst = null) {
     const read = ++titleRead;
     const out = []; let snapshot = '', meta = null, resets = 0, refused = 0, build = '';
     let overrides = overridesFor(agent);
+    // A long list is several pages, one answer after the other. How long the main one was last time is known (kept with
+    // the stored list), so that many are asked for together (issue 3459): pages of one snapshot, the same rows either way.
+    const ahead = new Map();
     for (let offset = 0; offset < 100000; ) {
       const slim = LIST_SUPPORT.get(agent) !== false;
-      const q = `${slim ? `view=list&window=archive-50&overrides=${encodeURIComponent(overrides)}&` : ''}limit=100&offset=${offset}&include_children=false${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
+      const qAt = at => `${slim ? `view=list&window=archive-50&overrides=${encodeURIComponent(overrides)}&` : ''}limit=100&offset=${at}&include_children=false${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
+      const q = qAt(offset);
+      if (full && !agent && snapshot && offset) for (let at = offset; at < Math.min(walked, offset + 1000); at += 100) { const next = qAt(at); if (!ahead.has(next)) { const p = readPage(next); p.catch(() => {}); ahead.set(next, p); } }
       let p;
       // A read that hangs must not leave Chats looking current: give up after LIST_DEADLINE and say so (offline).
-      try { p = await (await req(`/wizard/hermes/api/sessions?${q}`, listSignal())).json(); }
+      try { p = await (ahead.get(q) || (!agent && takeEarly(q)) || readPage(q)); }
       catch (e) {
         // A proxy refused the URL as too long (wizard-ux issue 2425): read again from the top with fewer overrides,
         // and only when there is nothing left to drop, use the older list like any other refusal.
-        if (slim && URL_REFUSED.includes(e.status) && refused++ < 6) { if (!shrinkOverrides(agent)) LIST_SUPPORT.set(agent,false); overrides=overridesFor(agent); offset=0; snapshot=''; out.length=0; continue; }
+        if (slim && URL_REFUSED.includes(e.status) && refused++ < 6) { if (!shrinkOverrides(agent)) LIST_SUPPORT.set(agent,false); overrides=overridesFor(agent); offset=0; snapshot=''; out.length=0; ahead.clear(); continue; }
         if (slim && offset === 0 && [400,404].includes(e.status)) { LIST_SUPPORT.set(agent,false); continue; }
-        if (e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; continue; } // snapshot expired: read again from the top
+        if (e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; ahead.clear(); continue; } // snapshot expired: read again from the top
         throw e;
       }
       if (slim && p.list_version === 1 && p.window !== 'archive-50') { LIST_SUPPORT.set(agent,false); snapshot=''; out.length=0; offset=0; continue; }
@@ -106,7 +118,7 @@
       out.push(...rows.map(normalize).filter(Boolean));
       offset += rows.length;
       const more = typeof p.has_more === 'boolean' ? p.has_more : typeof p.pagination?.has_more === 'boolean' ? p.pagination.has_more : rows.length >= 100;
-      if (!more) return { sessions:out, complete:true, meta, titleRead:read };
+      if (!more) { if (!agent) walked = offset; return { sessions:out, complete:true, meta, titleRead:read }; }
       if (!rows.length) throw new Error('Incomplete session window');
       if (!full) return { sessions:out, complete:false, meta, titleRead:read };
       if (onFirst && offset === rows.length) await onFirst({ sessions:out.slice(), complete:false, meta, titleRead:read });
@@ -712,16 +724,36 @@
   }
   // Private first (wizard-ux issue 1728): the main list is the default private agent's, so it is never kept on disk.
   const mainPrivate = () => { const A = AG(), d = A?.defaultId?.(); return !!d && !!A.isPrivate?.(A.get?.(d)); };
-  function writeSnap(store) {
+  /* The picture of the list a reload opens on (core/boot-picture.js, issue 3459): only the chats these two stored lists
+   * keep. Drawn when the phone has a moment; at once when the page is about to go (leaving). */
+  let pictureDue = 0, pictured = ''; // (pictured: what the last drawing was of; leaving with the same draws nothing, or every reload starts with it, issue 3459)
+  /* The chats a picture may show: those already in the stored lists. Two agents can each have a chat of the same id, and the
+   * picture is taken from the screen: an id that is also in the list of an agent not stored here (a private one) is left out. */
+  function pictureIds(store) {
+    const A = AG(), kept = readAgentSnap()?.lists || {}, ids = new Set([...(readSnap()?.sessions || []), ...Object.values(kept).flatMap(l => l?.rows || [])].map(s => s?.id).filter(Boolean));
+    for (const [agent, rows] of Object.entries(store.agentSessions || {})) if (!kept[agent] || A?.isPrivate?.(A.get?.(agent))) for (const s of rows || []) ids.delete(s?.id);
+    return ids;
+  }
+  function writePicture(store, leaving) {
+    const P = typeof window === 'undefined' ? null : window.WizBootPicture; if (!P) return;
+    const of = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`;
+    const draw = () => { pictureDue = 0; pictured = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`; P.save(mainPrivate() ? null : pictureIds(store)); };
+    if (mainPrivate()) return draw();
+    if (leaving) { if (pictured !== of || P.moved?.()) draw(); return; }
+    if (!pictureDue) pictureDue = (window.requestIdleCallback || (f => setTimeout(f, 2000)))(draw, { timeout: 10000 });
+  }
+  let bootQuiet = null; // LIVE.quietBoot
+  function writeSnap(store, leaving = false) {
     if (!store.ok || store.cached) return;
     writeAgentSnap(store);
-    if (mainPrivate()) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} return; }
+    if (mainPrivate()) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} writePicture(store, true); return; }
     try {
       const act = s => Date.parse(s.activityAt || s.updatedAt || '') || 0;
       const rows = store.sessions.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && !(s.agent && otherAgent(s.agent)) && !strayRow(s.id))
         .sort((a, b) => act(b) - act(a)).slice(0, SNAP_N).map(s => clipDeep(s.listVersion === 1 ? { ...s, request:'', renames:[], detailNeeded:true } : s));
-      localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {} }));
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {}, ...(walked ? { walked } : {}) }));
       store.snapAt = Date.now();
+      writePicture(store, leaving);
     } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} }
   }
   /* The other agents' lists too (wizard-ux issue 3360): an app reopened while Wizard can't be reached listed the main
@@ -862,7 +894,53 @@
     onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
     // ticks: how many times the list changed (Chats keys its derived channel membership on it).
     ticks: 0,
-    emit() { this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); for (const fn of this.listeners) { try { fn(this); } catch (e) { console.error(e); } } },
+    emit() {
+      if (bootQuiet) { bootQuiet.due = true; this.quiet(); return; } // (over by now: quiet() has started the one repaint)
+      this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3);
+      this.oneLook(() => { for (const fn of this.listeners) { try { fn(this); } catch (e) { console.error(e); } } });
+    },
+    /* One repaint asks for the same lists many times (the list, its badges, Home, the Sent tab): while `fn` paints,
+     * LIVE.look keeps what was worked out once, core/chats-ready.js groups and ids (wizard-ux#3459: a third of the long
+     * task after a reload). Anything that changes a chat emits, and that starts over. */
+    look: null,
+    oneLook(fn) { this.look = new Map(); try { return fn(); } finally { this.look = null; } },
+    /* A reload into the list (issue 3459): app.js has just drawn the stored list, and the first read is on its way. The
+     * small reads that land before it repainted that same stored list up to ten times, in the seconds the owner wants
+     * to tap. They wait for the read: one repaint with everything. Over at once on a touch or a key, on a failed
+     * read, or after `ms`. The look's switches, still loading, redraw the same list: they count too. quiet(true): what the caller would draw is in that repaint; quiet(fn): runs fn then, once. */
+    quietBoot(ms = 8000) {
+      if (!this.cached || this.error || bootQuiet) return;
+      const end = () => this.quietEnd();
+      bootQuiet = { due: true, later: new Set(), end, timer: setTimeout(end, ms) };
+      for (const t of ['pointerdown', 'keydown']) addEventListener(t, end, true);
+      addEventListener('wos:experience', bootQuiet.look = () => { if (this.quietOver()) end(); });
+    },
+    // While the other agents' lists have their head start, so the one repaint holds them too.
+    quietHold(on) { if (bootQuiet) bootQuiet.held = on; },
+    quietOver() { return !!this.error || (!this.cached && !bootQuiet?.held && window.WosExperience?.loading !== true); },
+    quiet(fn) {
+      if (bootQuiet && this.quietOver()) this.quietEnd();
+      if (!bootQuiet) return false;
+      if (fn === true) bootQuiet.due = true; else if (fn) bootQuiet.later.add(fn);
+      return true;
+    },
+    quietEnd() {
+      const q = bootQuiet; if (!q) return; bootQuiet = null; clearTimeout(q.timer);
+      for (const t of ['pointerdown', 'keydown']) removeEventListener(t, q.end, true);
+      removeEventListener('wos:experience', q.look);
+      for (const fn of q.later) setTimeout(fn, 0);
+      if (!q.due) return;
+      // The same repaint as emit(), a listener at a time, so a tap never waits for all of them; what was worked out is
+      // shared between them. Anything that emits meanwhile paints everything itself.
+      this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); this.quietTicks = this.ticks;
+      const at = this.ticks, look = new Map(), todo = [...this.listeners];
+      const next = () => {
+        if (this.ticks !== at || !todo.length) return;
+        this.look = look; try { todo.shift()(this); } catch (e) { console.error(e); } finally { this.look = null; }
+        setTimeout(next, 0);
+      };
+      next();
+    },
     // Archived threads are read (James, 24 Oct 2026): Archive (Done, or aged past archiveAfterDays) never shows unread.
     // An old chat still in Inbox that he marked unread himself does (humanitylabs-org/wizard-ux#3376: markedUnread).
     isNew(s) { return (!this.inArchive(s) || !!this.markedUnread?.(s)) && !this.quietReply?.(s) && hasNew(s, this.seenOf(s)); },
@@ -886,7 +964,14 @@
     seenRecord(s) { return this.seen?.threads?.[seenKeyOf(s)]; },
     // The box's snooze record for a thread (thread-dispositions), also for one the list never carries (issue 1928).
     dispositionOf(s) { return (s && this.deferred?.[seenKeyOf(s)]) || null; },
-    workGroups(sessions, now) { return groupWork(sessions || this.unified(), now); },
+    workGroups(sessions, now) {
+      const rows = sessions || this.unified(); if (!this.look || now) return groupWork(rows, now);
+      // Within one repaint (oneLook) the same rows come several times: grouped once, each caller its own lists.
+      const seen = this.look.get('groups') || []; this.look.set('groups', seen);
+      let hit = seen.find(x => x.rows.length === rows.length && x.rows.every((s, i) => s === rows[i]));
+      if (!hit) seen.push(hit = { rows: rows.slice(), groups: groupWork(rows) });
+      return Object.fromEntries(Object.entries(hit.groups).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
+    },
     readyByPriority: byPriority,
     readyRank,
     readyByOldest: byOldest,
@@ -956,10 +1041,11 @@
         const st = Object.fromEntries(Object.entries(this.agentStatus || {}).map(([k, v]) => [k, [v?.ok, v?.error]]));
         return JSON.stringify([this.ok, this.error, this.errorAt || 0, this.cached, this.sessions, this.deferred, this.seen, this.agentSessions, st, this.windows]);
       } catch (_) { return ''; } };
-      let shown = sig(), shownTicks = this.ticks;
+      let shown = this.cached ? '' : sig(), shownTicks = this.ticks;
       const emitIfChanged = () => {
         const s = sig();
-        if (s && s === shown && this.ticks === shownTicks && this.paintMinute === Math.floor(Date.now() / 60e3)) return;
+        // (held back by quietBoot: painted since, with exactly this)
+        if (s && s === shown && (this.ticks === shownTicks || this.ticks === this.quietTicks) && this.paintMinute === Math.floor(Date.now() / 60e3)) return;
         this.emit(); shown = s; shownTicks = this.ticks;
       };
       this.loading = (async () => {
@@ -1013,6 +1099,7 @@
           const early = !this.ok && full ? async page => { const [d, r] = await side; if (!merge(readLocal(), merge(this.seen, r))) return; apply(page, d, r); emitIfChanged(); } : null;
           const got = await fetchSessions(full, '', early);
           const [deferred, remote] = await side;
+          if (fromSnap) this.quietHold?.(true);
           apply(got, deferred, remote);
           // Paint the ordinary list and start routed reads without waiting for saved-result discovery.
           void mergeBackgroundResults(() => this.sessions).then(() => {
@@ -1025,7 +1112,8 @@
           const A = typeof AG === 'function' ? AG() : null; if (A?.ready && (A.restored || A.error)) void A.load?.();
           const agents = this.refreshAgents(deferred);
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
-          emitIfChanged();
+          this.quietHold?.(false);
+          emitIfChanged(); this.quiet?.(); // (nothing new since the hold: the wait ends here all the same)
           await agents;
           if (typeof writeAgentSnap === 'function' && Date.now() - (this.agentSnapAt || 0) > SNAP_EVERY) { this.agentSnapAt = Date.now(); writeAgentSnap(this); } // (tests slice refresh without it)
           setTimeout(preload, 0); // the other agents' lists are in: their Ready threads too (issue 3360)
@@ -1744,7 +1832,8 @@
   // Wizard (in its desk, or another tab) writes the same key when a chat is opened.
   addEventListener('storage', e => { if (e.key === SEEN_KEY || e.key === SEEN_BASE) { L.seen = merge(L.seen, readLocal()); L.emit(); } });
   // Open on the last snapshot (see SNAP_KEY). at stays 0, so the connection banner never counts it as a live read.
-  { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
+  { const snap = readSnap(); if (snap && snap.sessions.length) { walked = Number(snap.walked) || 0; L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
+  if (L.cached && typeof window !== 'undefined' && window.WizBootPicture?.shown) readEarly();
   // ...and the other standard agents' lists (issue 3360), with the agent records they need until the live list is read.
   { const snap = readAgentSnap(), A = AG();
     if (snap && A?.restore?.(snap.agents)) for (const a of A.others()) {
@@ -1754,8 +1843,8 @@
       L.agentStatus[a.id] = { ok: true, error: '', at: Number(kept.at) || 0, cached: true };
       if (rows.length && !L.ok) { L.ok = true; L.cached = true; L.cachedAt = Number(kept.at) || 0; }
     } }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) writeSnap(L); });
-  addEventListener('pagehide', () => writeSnap(L));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) writeSnap(L, true); });
+  addEventListener('pagehide', () => writeSnap(L, true));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) L.refresh(); });
   // wizard-ux issue 2332: a box that answers the change number (core/poll-clock.js) has the list read when something it
   // shows changed (within ~2 s) and on the 2-minute safety beat; any other box every 15 s, as before. Never while hidden.
@@ -1998,6 +2087,7 @@
   async function preload() {
     if (pfBusy) { pfAgain = true; return; }
     if (document.hidden || !L.ok || L.cached || L.error || saving()) return;
+    if (L.quiet?.(() => setTimeout(preload, 1200))) return; // (after a reload's one repaint, quietBoot)
     pfBusy = true;
     try {
       await tcReady;
@@ -2092,11 +2182,11 @@
     const scope = new URL('./', KEEP_SW).href, sw = KEEP_SW.href.split('?')[0], need = [], more = [];
     const urls = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll('link[rel~="stylesheet"][href]')].map(x => x.href),
       performance.getEntriesByType('resource').filter(e => !(e.responseStatus >= 400)).map(e => e.name), window.WosExperience?.readFiles?.() || []);
-    const all = new Set(urls), stamp = document.querySelector('meta[name="wos-release"]')?.content;
+    const all = new Set(urls), stampedToo = new Set([...all].filter(u => /\?v=/.test(u)).map(u => u.split('?')[0]));
     for (const u of all) {
       let x; try { x = new URL(u, location.href); } catch (_) { continue; }
       x.hash = ''; const href = x.href;
-      if (stamp && !x.search && all.has(href + '?v=' + stamp)) continue; // the update check's own read of a file already listed
+      if (!x.search && stampedToo.has(href)) continue; // the update check's own read of a file already listed
       if (!href.startsWith(scope) || href.split('?')[0] === sw || need.includes(href) || more.includes(href)) continue;
       // Data files the shell reads at start live in folders (tweaks/catalog.json, core/*.json); the scope's top-level
       // ones (build.json, my-release.json, installed-apps.json) are read fresh each time and never saved.

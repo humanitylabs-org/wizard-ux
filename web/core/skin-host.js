@@ -332,7 +332,7 @@
   const BOOT_GUESS_MS = 20000;
   let tweaksAsked = false;  // set once the experience asks for the real list; until then the boot preload is a guess
   /* A tweak's stylesheet, the API a tweak receives and loading every tweak; core/skin-host-tweaks.js. */
-  const { bounded, cssReady, expected, loadTweaks, paintTweaks, preCss, tweakApi, tweakCss } = window.WizCore.skinHostParts.tweaks({ fault, guard, inboxThreads, interceptors, isDoc, layoutOf, loadTweaksNow, makeApi, overlays, panelSync, REPLY_LENGTHS, replySummary, safeTweakId, setLayout, skinHostVars, summaryUsers, tweaks, tweakUrl });
+  const { bounded, cssReady, expected, loadTweaks, paintTweaks, preCss, tweakAhead, tweakApi, tweakCss } = window.WizCore.skinHostParts.tweaks({ fault, guard, inboxThreads, interceptors, isDoc, layoutOf, loadTweaksNow, makeApi, overlays, panelSync, REPLY_LENGTHS, replySummary, safeTweakId, setLayout, skinHostVars, summaryUsers, tweaks, tweakUrl });
   apiLate({ paintTweaks });
   async function loadTweaksNow(entries, contract, { teamAuthors = [], trustedAuthors = [] } = {}) {
     const seq = ++tweakSeq; slotContract = contract; tweaksAsked = true;
@@ -392,5 +392,5 @@
     paintTweaks(); lastRoute = ''; emitRoute(); window.dispatchEvent?.(new Event('wos:prefs')); return true;
   }
   /* The skin host object the shells call; core/skin-host-host.js. */
-  window.WizCore.skinHostParts.host({ backClaims, BOOT_GUESS_MS, bootGiveUp, booting, builtinDefs, builtins, chatArchiveOrders, chatListBesides, chatListOwners, chatsClaimed, claims, clock, commandUis, cssLinks, disabled, dispose, emit, emitBeside, emitRoute, emptyHomes, ensureCss, env, escapeSurfaces, EXPECT_KEY, expected, homeHtml, inboxThreads, interceptors, isDoc, keyGuides, keyHandlers, layers, LAYOUT_KEY, layoutOf, LAYOUTS, levels, load, loadLayout, loadTweaks, NOTE_ID, openRoutes, orbSwipeHolders, orbTaps, overlays, paintLayout, paintTweaks, panelHolders, preCss, release, REPLY_LENGTHS, replySummary, requested, safeTweakId, scriptProblem, setLayout, skinHostVars, startBoot, startBuiltin, taps, tweakCss, tweaks, unload });
+  window.WizCore.skinHostParts.host({ backClaims, BOOT_GUESS_MS, bootGiveUp, booting, builtinDefs, builtins, chatArchiveOrders, chatListBesides, chatListOwners, chatsClaimed, claims, clock, commandUis, cssLinks, disabled, dispose, emit, emitBeside, emitRoute, emptyHomes, ensureCss, env, escapeSurfaces, EXPECT_KEY, expected, homeHtml, inboxThreads, interceptors, isDoc, keyGuides, keyHandlers, layers, LAYOUT_KEY, layoutOf, LAYOUTS, levels, load, loadLayout, loadTweaks, NOTE_ID, openRoutes, orbSwipeHolders, orbTaps, overlays, paintLayout, paintTweaks, panelHolders, preCss, release, REPLY_LENGTHS, replySummary, requested, safeTweakId, scriptProblem, setLayout, skinHostVars, startBoot, startBuiltin, taps, tweakAhead, tweakCss, tweaks, unload });
 })();

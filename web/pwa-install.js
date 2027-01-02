@@ -89,8 +89,12 @@
   // What goes over is live.js's list of every file this page needs to start (WizLive.shellHandOver). A page whose live.js
   // never ran did not start, so it hands over nothing: a saved copy of it could not start either.
   const send = worker => { for (const urls of window.WizLive?.shellHandOver?.() || []) worker?.postMessage({ type: 'wos-shell-warm', urls }); };
+  const started = !!navigator.serviceWorker?.controller;
   const warm = reg => {
     send(reg.active);
+    // A page that started on a saved worker asks for the new one, well after the start: Chrome looks only once the worker
+    // is idle, and this page's own reads keep it busy (wizard-ux#3459). A first visit has just downloaded it.
+    if (started) setTimeout(() => Promise.resolve(reg.update?.()).catch(() => {}), 20000);
     const fresh = reg.installing || reg.waiting;
     fresh?.addEventListener('statechange', () => { if (fresh.state === 'activated') send(fresh); });
     navigator.serviceWorker.addEventListener('controllerchange', () => send(navigator.serviceWorker.controller), { once: true });

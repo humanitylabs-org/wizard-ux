@@ -187,7 +187,8 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
   window.addEventListener('resize', measure, true); window.visualViewport?.addEventListener('resize', measure);
   window.addEventListener('blur', appTypingLater); document.addEventListener('focusin', appTypingLater); // focus moved into an app's frame, or out of it
   try { window.WizBrowserBoundary?.onField?.(appTypingLater); } catch (e) {}
-  measure();
+  // (the first one right before the first frame: here it would lay the page out in the middle of the start, issue 3459)
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(measure); else measure();
   if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); if (kbUp) appTypingSync(); }).observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
   else typingT = setInterval(typingCheck, 400);
   document.addEventListener('focusin', e => { if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) typingCheck(); });

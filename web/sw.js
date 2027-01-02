@@ -14,7 +14,7 @@ const SCOPE = new URL(self.registration.scope).pathname;
 // Private media and byte-range requests stay with the browser's own network stack: routing a 15 MB video through
 // respondWith(fetch()) made Share/Save wait ~30 s on Android (18 Oct 2026).
 const PRIVATE_MEDIA = /^\/wizard\/(?:attachments\/|files\/)/;
-const RELEASE = /<meta name="wos-release" content="([^"]+)"/;
+const RELEASE = /<meta (?:name="wos-release" content="([^"]+)"|content="([^"]+)" name="wos-release")/;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil((async () => {
   // Own prefix only: never touch another app's caches on this origin.
@@ -47,17 +47,45 @@ const pageKey = url => { const u = new URL(url); u.search = ''; u.hash = ''; ret
 const cacheable = res => !!res && res.ok && res.status === 200 && res.type === 'basic' && !res.redirected &&
   !/no-store/i.test(res.headers.get('cache-control') || '');
 
-// One copy per release: once a newer release's page AND all its files are saved (stamped ?v=<token>,
-// tools/stamp-assets.sh), files stamped with any other token go, so an offline start never mixes two releases.
-async function prune(release) {
-  const cache = await caches.open(CACHE), keys = await cache.keys();
-  let left = keys.length;
+const versionOf = url => new URL(url).searchParams.get('v') || '';
+// The stamped files a page names and loaded, by path: `Map(path → Set of versions)`.
+function namedBy(html, page, urls) {
+  const named = new Map();
+  const add = url => { const u = new URL(url), v = u.searchParams.get('v'); if (v) named.set(u.pathname, (named.get(u.pathname) || new Set()).add(v)); };
+  for (const m of html.matchAll(/(?:src|href)="([^"]+[?&]v=[^"]+)"/g)) { try { add(new URL(m[1], page).href); } catch (_) {} }
+  // What the page loaded by name (skins, tweaks, modules). A file the page itself names has only the page's version.
+  const own = new Set(named.keys());
+  for (const u of urls) if (!own.has(new URL(u).pathname)) add(u);
+  return named;
+}
+// One version of each file: once a newer release's page AND all its files are saved, every other version of the files
+// it uses goes, so an offline start never mixes two releases. A file that did not change keeps its address
+// (tools/stamp_assets.py) and its copy. Past the limit the oldest files this page does not use go first.
+async function prune(named) {
+  const cache = await caches.open(CACHE), keys = await cache.keys(), spare = [], used = [];
   for (const key of keys) {
-    const v = new URL(key.url).searchParams.get('v');
-    if (release && v && v !== release) { await cache.delete(key); left--; }
+    const u = new URL(key.url), v = u.searchParams.get('v'), now = named.get(u.pathname);
+    if (v && now && !now.has(v)) await cache.delete(key); else (now ? used : spare).push(key);
   }
-  if (left <= MAX_ENTRIES) return;
-  for (const key of (await cache.keys()).slice(0, left - MAX_ENTRIES)) await cache.delete(key);
+  for (const key of [...spare, ...used].slice(0, Math.max(0, spare.length + used.length - MAX_ENTRIES))) await cache.delete(key);
+}
+/* Is this answer the file its address names (?v=<the start of its SHA-1>)? Not while a deploy swaps the files: the old
+ * page's address then answers with the new file, and saving that would hand it out again after a rollback. */
+const HASH = /^[0-9a-f]{12}$/;
+async function exact(url, res) {
+  const v = versionOf(url), subtle = self.crypto?.subtle;
+  if (!HASH.test(v) || !subtle || !res?.ok) return true;
+  const sum = new Uint8Array(await subtle.digest('SHA-1', await res.clone().arrayBuffer()));
+  return [...sum.subarray(0, 6)].map(b => b.toString(16).padStart(2, '0')).join('') === v;
+}
+// A stamped file read as its address promises. The browser's own copy of it is as good as a new download; a copy that
+// turns out to be another release's is asked for once more, past that copy.
+async function readStamped(req, cache) {
+  const url = typeof req === 'string' ? req : req.url, how = { credentials: 'same-origin' };
+  const res = await (cache ? fetch(url, { ...how, cache }) : fetch(req));
+  if (await exact(url, res)) return { res, good: true };
+  const again = await fetch(url, { ...how, cache: 'reload' }).catch(() => null);
+  return again?.ok ? { res: again, good: await exact(url, again) } : { res, good: false };
 }
 
 // A link that is up but crawling (hotel wifi, one bar) would keep Wizard on a blank screen until the network gave
@@ -68,18 +96,22 @@ async function savedCopy(req) {
   if (req.mode !== 'navigate') return cache.match(req);
   return await cache.match(pageKey(req.url)) || await cache.match(new URL('index.html', self.registration.scope).href) || await cache.match(self.registration.scope);
 }
+// Opened once per start of this worker: a reload asks for every part at once, and each waited for an open of its own.
+let opened = null;
+const shellCache = () => opened ||= caches.open(CACHE).catch(e => { opened = null; throw e; });
 async function shell(event) {
   const req = event.request, page = req.mode === 'navigate';
   // An explicit no-store read (update checks) is never answered from a saved copy, so it is never saved either.
   if (req.cache === 'no-store') return fetch(req);
-  // A stamped file (?v=<release token>, tools/stamp-assets.sh) never changes under its URL: its saved copy is exact.
-  if (!page && new URL(req.url).searchParams.has('v')) { const hit = await (await caches.open(CACHE)).match(req); if (hit) return hit; }
+  // A stamped file (?v=<version>, tools/stamp_assets.py) never changes under its URL: its saved copy is exact.
+  if (!page && new URL(req.url).searchParams.has('v')) { const hit = await (await shellCache()).match(req); if (hit) return hit; }
   let timer = 0;
-  const network = fetch(req).then(res => {
-    if (cacheable(res)) {
+  const stampedFile = !page && HASH.test(versionOf(req.url));
+  const network = (stampedFile ? readStamped(req) : fetch(req).then(res => ({ res, good: true }))).then(({ res, good }) => {
+    if (good && cacheable(res)) {
       const copy = res.clone();
       event.waitUntil((async () => {
-        // Files go straight in (stamped per release, so they never displace another release's copy); the page waits
+        // Files go straight in (stamped by content, so they never displace another release's copy); the page waits
         // in NEXT until the page reports its files loaded.
         if (!page) return (await caches.open(CACHE)).put(req, copy);
         await (await caches.open(NEXT)).put(pageKey(req.url), copy);
@@ -102,26 +134,27 @@ async function shell(event) {
 
 // After load, every page hands over what it loaded (pwa-install.js): on the first visit that is the only copy the
 // worker gets; after an update it is the proof the new release is complete. Copies come from the browser's HTTP
-// cache (a revalidation at most). Only this scope's files; never sw.js, never no-store.
+// cache, as the page just loaded them: no file is downloaded twice (wizard-ux#3459). Only this scope's files; never sw.js, never no-store.
 const inScope = url => { try { const u = new URL(url); return u.origin === self.location.origin && u.pathname.startsWith(SCOPE) && u.pathname !== SCOPE + 'sw.js'; } catch (_) { return false; } };
 const isPage = url => { const p = new URL(url).pathname; return !/\.[a-z0-9]+$/i.test(p) || /\.html$/i.test(p); };
 async function complete(urls) {
   const cache = await caches.open(CACHE), next = await caches.open(NEXT);
   const pages = urls.filter(isPage), files = urls.filter(u => !isPage(u));
-  let release = '', missing = 0;
+  let named = null, release = '', missing = 0;
   for (const url of pages) {
     const key = pageKey(url);
     let res = await next.match(key);
     if (!res) {
-      try { const r = await fetch(url, { credentials: 'same-origin' }); if (cacheable(r)) { await next.put(key, r.clone()); res = r; } } catch (_) {}
+      try { const r = await fetch(url, { credentials: 'same-origin', cache: 'force-cache' }); if (cacheable(r)) { await next.put(key, r.clone()); res = r; } } catch (_) {}
     }
-    if (res) release = (await res.clone().text()).match(RELEASE)?.[1] || release;
+    if (res) { const html = await res.clone().text(); const is = html.match(RELEASE); if (is) { named = namedBy(html, url, files); release = is[1] || is[2]; } }
   }
   for (const url of files) {
-    const v = new URL(url).searchParams.get('v');
-    if (release && v && v !== release) continue; // another release's leftover: not part of this shell
+    const u = new URL(url), v = versionOf(url);
+    if (v && named?.has(u.pathname) && !named.get(u.pathname).has(v)) continue; // another release's leftover: not part of this shell
     if (await cache.match(url)) continue;
-    try { const r = await fetch(url, { credentials: 'same-origin' }); if (cacheable(r)) await cache.put(url, r); else missing++; }
+    // (a file the release has no version for carries the release's own token: nothing to check it against)
+    try { const { res: r, good } = v && v === release ? { res: await fetch(url, { credentials: 'same-origin' }), good: true } : await readStamped(url, 'force-cache'); if (good && cacheable(r)) await cache.put(url, r); else missing++; }
     catch (_) { missing++; }
   }
   // Anything missing: keep the complete older set and leave the new page waiting; the next load tries again.
@@ -130,7 +163,7 @@ async function complete(urls) {
     const key = pageKey(url), res = await next.match(key);
     if (res) { await cache.put(key, res); await next.delete(key); }
   }
-  if (release) await prune(release);
+  if (named) await prune(named);
   return true;
 }
 self.addEventListener('message', event => {

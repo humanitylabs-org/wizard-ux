@@ -21,6 +21,12 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
     l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.setAttribute('blocking', 'render');
     document.head.append(l); preCss.set(id, l); return l;
   }
+  // Its script too, fetched while the shell still loads (never run from here): loadTweaks imports it at the end of the start
+  // and found nothing there yet, so the list waited for it (wizard-ux issue 3459).
+  function tweakAhead(id) {
+    const href = isDoc && tweakUrl(id, 'tweak.js'); if (!href) return;
+    const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.append(l);
+  }
   // Wait (briefly) for a package's stylesheet before its setup runs, so its view never shows unstyled.
   const cssReady = l => !l || l.sheet !== null || typeof l.addEventListener !== 'function' ? Promise.resolve() : new Promise(done => {
     const t = setTimeout(done, 1500), end = () => { clearTimeout(t); done(); };
@@ -345,5 +351,5 @@ window.WizCore.skinHostParts.tweaks = function ({ fault, guard, inboxThreads, in
       if (summaryOffLater && !tweakReloads) { summaryOffLater = false; if (!summaryUsers.size) void replySummary.on(false); }
     }
   }
-  return { bounded, cssReady, expected, loadTweaks, paintTweaks, preCss, tweakApi, tweakCss };
+  return { bounded, cssReady, expected, loadTweaks, paintTweaks, preCss, tweakAhead, tweakApi, tweakCss };
 };

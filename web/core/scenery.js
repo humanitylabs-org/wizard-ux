@@ -113,7 +113,8 @@
       }
       x.globalAlpha = 1;
     }
-    size();
+    // (sized in the first frame: measured here it laid the page out in the middle of the start, issue 3459)
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (size()) still('stars'); }); else size();
     addEventListener('resize', () => { if (size()) still('stars'); });
     const nebula = () => { const s = document.documentElement.dataset.skin; return !s || s === 'nebula'; };
     return {

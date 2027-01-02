@@ -87,9 +87,9 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
   // never re-parents a section (which would reload every app in it).
   function secOf(i) { const d = appVars.desks[i]; return d ? track.querySelector(`.desk[data-did="${d.id}"]`) : null; }
   function isReviewDesk(i) { const d = appVars.desks[i]; return !!(d && d.wins.some(id => appVars.W[id]?.from?.sid)); }
-  function deskShell(i) {
+  function deskShell(i, filled = false) { // filled: renderDesk draws the desk's page right after
     const d = appVars.desks[i];
-    return `<section class="desk${d.home ? ' home-desk' : ''}" data-did="${d.id}" data-desk="${i}" style="order:${i}" aria-label="${esc(deskTitle(i))}"><div class="glance">${d.home ? renderHome() : renderEmpty(i)}</div><div class="tiles" data-n="0"></div></section>`;
+    return `<section class="desk${d.home ? ' home-desk' : ''}" data-did="${d.id}" data-desk="${i}" style="order:${i}" aria-label="${esc(deskTitle(i))}"><div class="glance">${filled && !d.wins.length ? '' : d.home ? renderHome() : renderEmpty(i)}</div><div class="tiles" data-n="0"></div></section>`;
   }
   function syncDesks() {
     const ids = new Set(appVars.desks.map(d => d.id));
@@ -103,9 +103,9 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     placeTrack(0, false); renderDots(); parkDesks(false);
   }
   function buildDesks() {
-    track.innerHTML = appVars.desks.map((_, i) => deskShell(i)).join('');
-    appVars.desks.forEach((_, i) => renderDesk(i));
-    placeTrack(0, false); renderDots(); renderMoons(); parkDesks(true);
+    track.innerHTML = appVars.desks.map((_, i) => deskShell(i, true)).join('');
+    const draw = () => { appVars.desks.forEach((_, i) => renderDesk(i)); placeTrack(0, false); renderDots(); renderMoons(); parkDesks(true); };
+    if (LIVE?.oneLook) LIVE.oneLook(draw); else draw();
   }
   /* Sync one desk's DOM with its window list without reloading live windows. */
   function renderDesk(i) {

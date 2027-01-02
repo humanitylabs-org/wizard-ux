@@ -712,7 +712,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     // Working chats wait in Sent (wizard-ux issue 2123, on for everyone): no Working section here.
     const work = workInSent(w) ? [] : g.working.filter(s => !globalThis.WizReach?.restartHeld?.(s));
     const row = x => x.r ? ibRecRow(x.r) : x.n ? ibNoteRow(x.n) : ibThreadRow(x.s || x.v, x.pin);
-    const SEC_PAGE = 50, page = (k, list) => { const shown = c.more?.[k] ? list : list.slice(0, SEC_PAGE); return shown.map(row).join('') + (list.length > shown.length ? `<button class="ch-more" data-secmore="${k}">Show all ${list.length}</button>` : ''); };
+    const SEC_PAGE = window.WizBootPicture?.short ? 16 : 50, page = (k, list) => { const shown = c.more?.[k] ? list : list.slice(0, SEC_PAGE); return shown.map(row).join('') + (list.length > shown.length ? `<button class="ch-more" data-secmore="${k}">Show all ${list.length}</button>` : ''); };
     // The title bar (wizard-ux issue 1836) names Inbox and carries its count, sort and search: no section row, no fold.
     const ibTitled = c.tbar === 'inbox';
     // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): the distinct unread chats the Inbox

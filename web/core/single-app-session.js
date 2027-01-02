@@ -52,7 +52,7 @@
     return new Promise(done => {
       if (window.WizCore.appParts?.chatsswitchDesk) return done();
       const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
-      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', window.WizFileVersions?.of(u) || release);
       s.src = u.href; s.onload = s.onerror = () => done(); document.head.appendChild(s);
     }).then(() => {
       const make = window.WizCore.appParts?.chatsswitchDesk;
@@ -89,7 +89,7 @@
         const box = document.createElement('div'); box.hidden = true; box.dataset.orbStandIn = ''; box.append(c, f); document.body.append(box);
       }
       const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
-      const u = new URL('orb.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      const u = new URL('orb.js', document.baseURI); if (release) u.searchParams.set('v', window.WizFileVersions?.of(u) || release);
       s.src = u.href;
       s.onload = () => { if (standIn) try { window.Orb?.sleep?.(true); } catch (_) {} done(typeof window.Orb?.create === 'function'); };
       s.onerror = () => { orbLib = null; done(false); };

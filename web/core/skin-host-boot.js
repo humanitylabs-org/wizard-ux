@@ -19,7 +19,8 @@ window.WizCore.skinHostParts.boot = function ({ cssLinks, isDoc, requested }) {
   // The image build stamps each page with its release (tools/stamp-assets.sh); skin and layout files loaded here
   // carry it too, so a phone never mixes one release's shell with another's cached skin code.
   const releaseToken = () => { try { const v = isDoc && document.querySelector('meta[name="wos-release"]')?.content; return v && /^[0-9a-f]{6,40}$/.test(v) ? v : ''; } catch (_) { return ''; } };
-  const stamp = h => { const v = releaseToken(); return v ? h + (h.includes('?') ? '&' : '?') + 'v=' + v : h; };
+  // each file by its own version (core/file-versions.js, wizard-ux#3459), so a release leaves the unchanged ones saved
+  const stamp = h => { const v = releaseToken() && (window.WizFileVersions?.of(h) || releaseToken()); return v ? h + (h.includes('?') ? '&' : '?') + 'v=' + v : h; };
   const url = (dir, file) => isDoc ? stamp(new URL(`skins/${dir}/${file}`, document.baseURI).href) : `skins/${dir}/${file}`;
   /* orb.js draws its main orb on #orb as it loads. A page without one (desktop) gets a hidden stand-in that is put
    * to sleep at once, so only the orbs a layout creates ever draw. Loaded once per page, never on Classic. */
