@@ -153,7 +153,9 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     };
     root.addEventListener('pointerup', lpEnd); root.addEventListener('pointercancel', lpCancel);
     // Right-click (a mouse) opens the same sheet; a finger or pen hold already did (its contextmenu comes ~20 ms after).
-    root.addEventListener('contextmenu', e => { const row = e.target.closest(ROW_MENU); if (!row) return; e.preventDefault(); if (chatVars.lp?.touch && chatVars.lp.row === row && stillHeld(chatVars.lp, HOLD_EARLY)) { holdNow(); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
+    // Its edge and the controls beside its button (pin, Sign in) are the row too, never the browser's menu (issue 3474).
+    const menuRow = t => t.closest(ROW_MENU) || t.closest('.ch-list .ch-row-wrap')?.querySelector(ROW_MENU);
+    root.addEventListener('contextmenu', e => { const row = menuRow(e.target); if (!row) return; e.preventDefault(); if (chatVars.lp?.touch && chatVars.lp.row === row && stillHeld(chatVars.lp, HOLD_EARLY)) { holdNow(); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
     // Paste, drag/drop and the Enter policy come from the shared WizComposerInput (web/core/composer-input.js), the
     // same implementation apps get as WizardApp.composer: files go to addFiles (the paperclip upload path), text
     // pastes insert from the event snapshot (dictation-app safe), an empty paste explains how to get the take back.

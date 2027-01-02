@@ -64,7 +64,8 @@
    * the list is read again. Decide at the tap: an app that has a page now opens; otherwise read the box's list once
    * and open the page if it appeared, else show the settings sheet. A slow read shows the sheet after WAIT ms; if the
    * read then brings the page while that sheet is still up, the sheet gives way to the app. */
-  const hasPage = (APP, id) => !!APP[id] && (!!APP[id].url || APP[id].kind !== 'wizard');
+  const opensScreen = a => !!a && (!!a.url || a.kind !== 'wizard' || a.screen === true); // `screen`: the shell draws it (Pages)
+  const hasPage = (APP, id) => opensScreen(APP[id]);
   const WAIT = 800;
   function pageOrSheet(APP, id, name, open) {
     if (hasPage(APP, id)) { open(APP[id]); return; }
@@ -82,5 +83,5 @@
     });
     if (typeof setTimeout === 'function') setTimeout(() => { if (!settled && !shown) { shown = true; sheet(); } }, WAIT);
   }
-  window.WosAppKinds = Object.freeze({ inChats, hasScreen, isSystem, isConnector, inDev, byName, kinds, sysFirst, rows, openRow, hasPage, pageOrSheet, LABELS, GET, storeUrl });
+  window.WosAppKinds = Object.freeze({ inChats, hasScreen, isSystem, isConnector, inDev, byName, kinds, sysFirst, rows, openRow, opensScreen, hasPage, pageOrSheet, LABELS, GET, storeUrl });
 })();
