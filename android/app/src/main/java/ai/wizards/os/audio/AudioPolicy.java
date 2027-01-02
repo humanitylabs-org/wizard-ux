@@ -6,7 +6,7 @@ import java.util.Set;
 /** Generic transport for the explicitly admitted installed media apps (Music; Podcasts since wizard-ux issue 1661). */
 public final class AudioPolicy {
     private AudioPolicy() {}
-    public static final Set<String> METHODS = Set.of("capabilities", "attach", "state", "load", "play", "pause", "seek", "next", "previous", "jump", "enqueueNext", "removeCurrent", "removeUpcoming", "volume", "rate", "detach", "stop");
+    public static final Set<String> METHODS = Set.of("capabilities", "attach", "state", "load", "play", "pause", "seek", "next", "previous", "jump", "enqueueNext", "removeCurrent", "removeUpcoming", "volume", "rate", "sleep", "detach", "stop");
     public static final String MUSIC = "wizard-music", PODCASTS = "wizard-podcasts";
     /** Exactly these apps get the phone's media player, the way only Maps gets location. Never widen this from the registry. */
     public static final Set<String> APPS = Set.of(MUSIC, PODCASTS);

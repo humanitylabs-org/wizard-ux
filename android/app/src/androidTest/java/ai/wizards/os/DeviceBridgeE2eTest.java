@@ -109,6 +109,11 @@ public class DeviceBridgeE2eTest {
         SendHoldScenario.run();
     }
 
+    /** wizard-ux#3453: the device player's sleep timer stops a podcast by itself with the screen off. */
+    @Test public void sleepTimerStopsThePlayerWithTheScreenOff() throws Exception {
+        ai.wizards.os.audio.SleepTimerScenario.run();
+    }
+
     @Test public void genericPackagesAndLegacyCompatibility() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
