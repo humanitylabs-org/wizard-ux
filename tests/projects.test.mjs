@@ -99,7 +99,7 @@ test('#3379 Needs you in a project is the Inbox row\'s yellow dot, by the same r
       const s = row(own, 1, { ...agent, ...extra }), t = projects({ chans: [CHAN(id, { coordinator: 'c-' + id, pinned: true })], rows: [s], ibNeeds: inbox.ibNeeds, ibLine: inbox.ibLine }), p = t.page('c-' + id);
       const g = groups(p.side); assert.equal(g.length, 1); assert.deepEqual(g[0].ids, [own]);
       assert.equal(g[0].state === 'needs', yellow(s), `${id}: the same dot in both`);
-      for (const words of [said(t.P.homeBody(t.W.w)), said(t.P.inboxPins(t.W.w))]) assert.equal(/need/.test(words[id]), g[0].state === 'needs', `${id}: ${words[id]}`);
+      const words = said(t.P.homeBody(t.W.w))[id]; assert.equal(/need/.test(words), g[0].state === 'needs', `${id}: ${words}`);
       assert.equal(/aria-label="1 needs you"/.test(p.head), g[0].state === 'needs', 'the Threads number');
       return [g[0].state, /<small>([^<]*)<\/small><\/span><time>/.exec(p.side)[1]];
     };
@@ -174,19 +174,15 @@ test('#3317 the Projects home: New project, then a card per project with its cou
   assert.match(none.P.homeBody(none.W.w), /data-pjnew[\s\S]*Projects keep an ongoing effort in one place/);
 });
 
-test('#3368 the pinned projects stand on top of Inbox: the home\'s own words, once each, in pin order, in the chat rows\' own frame with no pin mark (#3377)', () => {
-  const pins = [CHAN('ops', { pinned: true, pinOrder: 1, coordinator: 'c-ops' }), CHAN('trip', { pinned: true, pinOrder: 0, coordinator: 'coord', note: 'Lisbon in April.' }), CHAN('boxed'), CHAN('locked', { pinned: true, pinOrder: 2, archived: true })];
-  const t = projects({ chans: pins }), html = t.P.inboxPins(t.W.w), ids = [...html.matchAll(/data-chchan="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(ids, ['trip', 'ops'], 'not the unpinned one, not the archived one');
-  assert.doesNotMatch(html, /ch-ib-pin|Lisbon/);
-  assert.equal(html.match(/<div class="ch-ib-wrap ch-ib-slim ch-pjw[^"]*"[^>]*><button type="button" class="ch-row ch-ib-row ch-pjc"/g).length, 2, 'the row\'s frame'); assert.doesNotMatch(t.P.homeBody(t.W.w), /ch-pjw/, 'Projects keeps its own card');
-  const home = t.P.homeBody(t.W.w); assert.deepEqual(said(html), Object.fromEntries(Object.entries(said(home)).filter(([k]) => ids.includes(k))), 'a routed agent\'s project too: the same words in both places');
-  assert.equal(home.match(/data-chchan="(trip|ops|boxed)"/g).length, 3, 'Projects keeps them all'); assert.equal(home.match(/ch-ib-pin/g).length, 2);
-  assert.equal(said(html).ops, '3 chats · 1 needs you · 1 running');
+test('#3460 pinned projects stand first on Projects, in pin order, and the list draws them nowhere else', () => {
+  const pins = [CHAN('ops', { pinned: true, pinOrder: 1, coordinator: 'c-ops' }), CHAN('boxed'), CHAN('trip', { pinned: true, pinOrder: 0, coordinator: 'coord', note: 'Lisbon in April.' }), CHAN('locked', { pinned: true, pinOrder: 2, archived: true })];
+  const t = projects({ chans: pins }), ids = () => [...t.P.homeBody(t.W.w).matchAll(/ch-pjc[^"]*" data-chchan="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(ids(), ['trip', 'ops', 'boxed'], 'pinned first, in pin order; not the archived one');
+  const home = t.P.homeBody(t.W.w); assert.equal(home.match(/ch-ib-pin/g).length, 2); assert.doesNotMatch(home, /Lisbon/);
+  assert.equal(said(home).ops, '3 chats · 1 needs you · 1 running', 'a routed agent\'s project too');
   assert.deepEqual(t.calls.filter(c => c[0] === 'feed'), [], 'no read per card');
-  pins[1].pinned = false; assert.doesNotMatch(t.P.inboxPins(t.W.w), /"trip"/); assert.match(t.P.homeBody(t.W.w), /"trip"/, 'unpinned: only the shortcut goes');
-  assert.equal(projects().P.inboxPins({ id: 'w' }), '', 'no pins: nothing'); assert.equal(projects({ on: false, chans: pins }).P.inboxPins({ id: 'w' }), '', 'off: nothing');
-  assert.equal(said(projects({ chans: [CHAN('trip', { pinned: true, pinOrder: 0 })], rows: [] }).P.inboxPins({ id: 'w' })).trip, 'No chats yet');
+  pins[2].pinned = false; assert.equal(ids()[0], 'ops'); assert.ok(ids().includes('trip'), 'unpinned: still a project');
+  assert.equal(said(projects({ chans: [CHAN('trip', { pinned: true, pinOrder: 0 })], rows: [] }).P.homeBody({ id: 'w' })).trip, 'No chats yet');
 });
 
 test('#3317 Chats opens on Projects once; the view the owner picks after that stays. Off: nothing settles, opens or draws', () => {
