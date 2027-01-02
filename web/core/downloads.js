@@ -85,7 +85,7 @@
   const toast = (i, t, ms) => { try { (window.__wos || window.__wux)?.toast?.(i, t, ms); } catch (_) {} };
   const nextFrame = fn => (window.requestAnimationFrame || (f => setTimeout(f, 16)))(fn);
 
-  let items = [], loaded = false, seenAt = 0, sheet = null, bannerEl = null, bannerId = '', rowItem = new WeakMap(), bannerTimer = 0, poll = 0, opening = new Set();
+  let items = [], loaded = false, seenAt = 0, sheet = null, bannerEl = null, bannerId = '', rowItem = new WeakMap(), poll = 0, opening = new Set();
   let runEl = null, runId = '', runPoll = 0;                // the progress banner of a running download
   const hidden = new Set(), told = new Set();               // ids whose progress was put away · whose end the poll announced before the event
   try { seenAt = Number(localStorage.getItem(SEEN)) || 0; } catch (_) {}
@@ -189,15 +189,16 @@
   // Phone shell only: on desktop the banner sits top-right and the sheet is a centred dialog, both closed as before.
   const swipeOn = () => { try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; } };
   // Each returns a check for the click handler: true once for the click that ends a drag (a drag is never also a tap).
-  // Any press on the banner stops its auto-hide, as before (also on the desktop).
+  // A finger on the "Downloaded" banner only pauses its auto-hide: it always leaves by itself, also after a failed Open.
   const bannerSwipe = (el, dismiss) => SWIPE ? SWIPE(el, { x: true, y: 'up', enabled: swipeOn, prop: 'transform', dragClass: 'wdl-dragging', eatClick: false,
-    onPress: () => { clearTimeout(bannerTimer); bannerTimer = 0; }, onDismiss: dismiss }) : () => false;
+    onHold: on => { if (bannerEl === el) endTimer.hold(on); }, onDismiss: dismiss }) : () => false;
+  const endTimer = SWIPE?.timer() || (() => { let t = 0; return { set: (f, ms) => { clearTimeout(t); t = setTimeout(f, ms); }, clear: () => clearTimeout(t), hold() {} }; })();
   const sheetSwipe = (el, onPress) => SWIPE ? SWIPE.pull(el, { panel: el.querySelector('.wdl-panel'), scrim: el.querySelector('.wdl-scrim'), enabled: swipeOn,
     handle: t => !!t?.closest?.('.wdl-grip, .wdl-title'), dragClass: 'wdl-dragging', onPress, onDismiss: () => { if (sheet === el) hide(); } }) : () => false;
   /* ---- banner ---- */
   function fadeOut(el) { el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 180); }
   function clearBanner() {
-    clearTimeout(bannerTimer); bannerTimer = 0;
+    endTimer.clear();
     const el = bannerEl; bannerEl = null; if (el) fadeOut(el);
   }
   function hideBanner() { clearBanner(); follow(); }        // another download may still be running
@@ -221,7 +222,7 @@
     const el = card(ICON.file, `<b>Downloaded</b><small>${esc(it.name)}${size ? ' · ' + esc(size) : ''}</small>`,
       '<button type="button" class="wdl-open">Open</button>', '.wdl-open', btn => openTap(btn, it.id), putAway);
     bannerEl = el; bannerId = it.id;
-    bannerTimer = setTimeout(() => { if (bannerEl === el) hideBanner(); }, BANNER_MS);
+    endTimer.set(() => { if (bannerEl === el) hideBanner(); }, BANNER_MS);
     return true;
   }
   // One floating banner: its text (a tap opens the sheet) and one button beside it. Used by "Downloading" and "Downloaded".
@@ -366,7 +367,8 @@
       const want = String(ev.item?.id ?? '');
       refresh().then(() => { if (sheet) paint(); const it = items.find(i => i.id === want); if (it && !told.delete(want)) banner(it); });
     }
-    else if (ev.type === 'start') refresh().then(() => { if (sheet) paint(); });   // refresh() shows the progress banner
+    // The newest news wins the one banner place: a start takes it from a "Downloaded" that is still up.
+    else if (ev.type === 'start') refresh().then(() => { if (sheet) paint(); else if (bannerEl && items.some(inFlight)) hideBanner(); });
     else if (ev.type === 'sync') refresh().then(() => { if (sheet) paint(); const f = freshUnseen(); if (f) banner(f); });
     return true;
   }

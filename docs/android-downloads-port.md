@@ -38,7 +38,10 @@ anything else never reaches native. Native events (`start | done | failed | sync
 shell is the top page in the same page load. There is no global entry point: an earlier version had `window.__wosDownloads`,
 which a hosted app could call to make the shell read the native list and paint the real name of any id it guessed
 (PR #1143 review). On `start` the shell shows a live progress banner read from the list; Android's tray shows the same
-progress (`DownloadsPolicy.trayVisibility`), without Android's "complete" pop-up while the shell listens (issues 3473, 1342). The first `list` the module sends at load is what tells native which document to post to.
+progress (`DownloadsPolicy.trayVisibility`), without Android's "complete" pop-up while the shell listens (issues 3473, 1342).
+One banner place, newest news first: a `start` takes it from a "Downloaded" that is still up, and a "Downloaded" always
+leaves by itself (`BANNER_MS`), also after a press or an Open no app takes. A file is named by the server, else by its
+address, else by Android's guess (`DownloadsPolicy.fileName`); a file link the server refuses inside a frame says so in a toast. The first `list` the module sends at load is what tells native which document to post to.
 
 ## What the tests do and do not prove
 

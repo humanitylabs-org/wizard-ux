@@ -336,6 +336,26 @@ test('a finished banner that leaves by itself gives way to a download still runn
   }
 });
 
+test('a new download takes the place of a finished banner, also after a press on it or an Open that failed', async () => {
+  for (const before of ['nothing', 'press', 'open']) {
+    const r = await settle(load({ items: [pdf()], failOpen: 'none' }));
+    pushEv(r.window, { type: 'done', item: pdf() }); await flush();
+    const b = ended(r.body)[0];
+    if (before !== 'nothing') press(b);
+    if (before === 'open') { b.listeners.click.forEach(f => f({ target: b.querySelector('.wdl-open'), isTrusted: true })); r.timers.filter(t => t.ms === 0).forEach(t => t.f()); await flush(); }
+    assert.equal(r.W.bannerOpen(), true);
+    r.itemsRef.unshift(moving()); pushEv(r.window, { type: 'start', item: { id: '30' } }); await flush();
+    assert.equal(r.W.bannerOpen(), false, before); assert.equal(says(running(r.body)[0]), 'Downloading…App.apk · 37%', before);
+  }
+});
+
+test('a finished banner still leaves by itself after a press that did nothing', async () => {
+  const r = await settle(load({ items: [pdf()] })); pushEv(r.window, { type: 'done', item: pdf() }); await flush();
+  const n = r.timers.length; press(ended(r.body)[0]);
+  const again = r.timers.slice(n).find(t => t.ms >= 1200); assert.ok(again, 'the auto-hide runs again after the finger lifts');
+  again.f(); assert.equal(r.W.bannerOpen(), false);
+});
+
 test('progress: a tap opens the sheet and closing it brings the banner back; Hide or a swipe keeps it away, nothing is cancelled', async () => {
   for (const away of ['hide', 'swipe']) {
     const r = await started(); let b = running(r.body)[0];
@@ -611,6 +631,7 @@ const drag = (node, from, to, steps = 4) => {
   for (let i = 1; i <= steps; i++) fire(node, 'pointermove', { clientX: from[0] + (to[0] - from[0]) * i / steps, clientY: from[1] + (to[1] - from[1]) * i / steps });
   fire(node, 'pointerup', { clientX: to[0], clientY: to[1] });
 };
+const press = node => drag(node, [100, 700], [100, 700], 0);
 const touchPull = (sheet, from, to, target = {}, steps = 4) => {
   const p = sheet.panel, t = (x, y) => ({ clientX: x, clientY: y }), prevented = [];
   const ev = (type, touches) => ({ type, target: { closest: s => (target.handle && /wdl-grip/.test(s) ? {} : null) }, touches, cancelable: true, preventDefault() { prevented.push(type); } });

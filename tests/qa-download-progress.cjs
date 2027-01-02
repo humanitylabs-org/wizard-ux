@@ -2,7 +2,7 @@
 // A running download is visible in Wizard from its start (wizard-ux issue 3473). The real phone shell (390 x 844, touch) and desktop shell
 // (1440 x 900, 900 x 800) with a FAKE Android downloads port (protocol v1) whose transfer the test moves along: banner "Downloading · name · n%" on `start`,
 // live, tap opens the sheet, back after the sheet closes, away after a swipe or Hide, then "Downloaded · Open"; a start
-// that fails says "Couldn't download". Nothing is ever cancelled. ~40 s.
+// that fails says "Couldn't download". In a row: done, an Open no app takes, a new start; and two at once. Nothing is ever cancelled. ~90 s.
 // QA_OUT=<dir> saves screenshots. QA_WEB=<checkout>/web points at another build (main before the fix fails at the first check).
 const { chromium } = require('../tools/qa-playwright.cjs');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ function fakePort() {
   window.__dlPush = (type, id) => send({ event: { v: 1, type, item: { id } } });
   window.wizardDownloadsPort = { addEventListener(t, f) { if (t === 'message') handlers.push(f); }, postMessage(text) {
     const m = JSON.parse(text); let result = 'ok';
-    if (m.method === 'list') result = { v: 1, items: window.__dlItems }; else window.__dlCalls.push(m.method + ':' + m.params.id);
+    if (m.method === 'list') result = { v: 1, items: window.__dlItems }; else { window.__dlCalls.push(m.method + ':' + m.params.id); if (m.method === 'open') result = 'none'; }
     setTimeout(() => send({ id: m.id, ok: true, result }), 5);
   } };
 }
@@ -82,7 +82,19 @@ function fakePort() {
         assert.equal(await banner(), '', `${skin}: no running banner for a failed download`);
         if (event) await shot('failed');
       }
-      assert.deepEqual(await pg.evaluate(() => window.__dlCalls), [], `${skin}: nothing was cancelled, opened or removed`);
+      // 6. The finished banner never holds the place: after a failed Open a new download shows at once, and its end again.
+      await set('25', 'Small.bin', 172e6, 'done'); await push('done', '25'); await until('finished', b => /Downloaded.*Small/.test(b));
+      await pg.locator('.wdl-banner.on .wdl-open').click();
+      await pg.waitForFunction(() => document.body.innerText.includes('No app can open this file'), null, { timeout: 4000 }); await shot('open-failed');
+      await set('26', NAME, 17.2e6, 'running'); await push('start', '26');
+      await until('a new download after a failed Open', b => b.includes(NAME) && b.includes('10%') && !/Downloaded/.test(b), 1500); await shot('after-failed-open');
+      // 7. Two at once: the newest shows; its end is said, leaves by itself (also after a failed Open) and the other one is back.
+      await set('27', 'Second.zip', 86e6, 'running'); await push('start', '27'); await until('the newest of two', b => b.includes('Second.zip') && b.includes('50%'));
+      await set('27', 'Second.zip', 172e6, 'done'); await push('done', '27'); await until('its end', b => /Downloaded.*Second/.test(b) && !b.includes(NAME));
+      await pg.locator('.wdl-banner.on .wdl-open').click(); await until('the other one is back by itself', b => b.includes(NAME) && !/Downloaded/.test(b), 9000);
+      await set('26', NAME, 172e6, 'done'); await push('done', '26'); await until('the last end', b => /Downloaded/.test(b) && b.includes(NAME));
+      await until('nothing stays', b => b === '', 8000);
+      assert.deepEqual(await pg.evaluate(() => window.__dlCalls), ['open:25', 'open:27'], `${skin}: nothing was cancelled or removed`);
       assert.deepEqual(errors, []); assert.equal(await pg.evaluate(() => document.documentElement.dataset.shell), shell);
       console.log(`ok ${skin}: announced ${ms} ms after the start`);
       await ctx.close();

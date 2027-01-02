@@ -561,6 +561,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest req, android.webkit.WebResourceResponse resp) {
+                // A file link in a page (Pages, an app) the server refused or doesn't have: say so, it never becomes a download (issue 3473).
+                String file = resp == null ? null : ai.wizards.os.downloads.DownloadsPolicy.failedLink(req.isForMainFrame(), req.hasGesture(),
+                        req.getRequestHeaders() == null ? null : req.getRequestHeaders().get("Accept"), resp.getStatusCode(), req.getUrl().getLastPathSegment());
+                if (file != null) Toast.makeText(MainActivity.this, ai.wizards.os.downloads.DownloadsPolicy.failedText(file), Toast.LENGTH_LONG).show();
                 // The gateway answered but the Wizard behind it didn't (502 while it restarts): same screen, it retries.
                 if (!req.isForMainFrame() || resp == null || !ReachPolicy.httpFailure(resp.getStatusCode())) return;
                 mainFailed = true;
@@ -894,10 +898,10 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme())) { openOutside(u); return; }
         String name = ai.wizards.os.downloads.DownloadsPolicy.saveName(null);
         try {
-            // The server's own name first (filename* included); Android's guess reads only a lone attachment; filename="x"
-            // and otherwise names the file after the URL, e.g. Messenger's long random media id (issue 1342).
-            String given = ai.wizards.os.downloads.DownloadsPolicy.dispositionName(disposition);
-            name = ai.wizards.os.downloads.DownloadsPolicy.saveName(given != null ? given : android.webkit.URLUtil.guessFileName(url, disposition, mime));
+            // The server's own name first (filename* included), then the address's; Android's guess reads only a lone
+            // attachment; filename="x" (issue 1342) and renames an .apk sent as octet-stream to .bin (issue 3473).
+            name = ai.wizards.os.downloads.DownloadsPolicy.saveName(ai.wizards.os.downloads.DownloadsPolicy.fileName(
+                    disposition, u.getLastPathSegment(), mime, android.webkit.URLUtil.guessFileName(url, disposition, mime)));
             if (ai.wizards.os.downloads.GallerySavePolicy.toGallery(android.os.Build.VERSION.SDK_INT, u.getScheme(), mime, name)) {
                 saveToGallery(url, userAgent, name, ai.wizards.os.downloads.GallerySavePolicy.mediaType(mime, name));
                 return;

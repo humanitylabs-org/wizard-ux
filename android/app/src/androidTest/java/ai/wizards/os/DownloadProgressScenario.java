@@ -31,13 +31,13 @@ import static org.junit.Assert.*;
 /**
  * Wizard-ux issue 3473 in the real app on an emulator, against a disposable localhost Wizard (files/qa_home.txt): the page
  * runs the shell's real web/core/downloads.js, and the download links sit in a frame sandboxed the way Pages does it (no
- * same-origin). A tap reaches Android's download manager; while the file comes in, Wizard's banner shows the number and
+ * same-origin), sent without a name or a real type. A tap reaches Android's download manager; while the file comes in, Wizard's banner shows the number and
  * Android's tray holds the progress; when it is in, Wizard says Downloaded and Android adds no "complete" of its own; a
  * file the box refuses says it couldn't be downloaded. Run by {@link DeviceBridgeE2eTest}.
  */
 final class DownloadProgressScenario {
     private DownloadProgressScenario() { }
-    private static final String TAG = "WizardDownloadQa", FILE = "keyboard-3473.bin", REFUSED = "refused-3473.bin";
+    private static final String TAG = "WizardDownloadQa", FILE = "keyboard-3473.apk", REFUSED = "refused-3473.bin";
     private static final int CHUNK = 64 * 1024, CHUNKS = 60; // one chunk each 400 ms: about 24 s
 
     static void run() throws Exception {

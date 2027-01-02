@@ -99,6 +99,45 @@ public final class DownloadsPolicy {
         return n == null || n.trim().isEmpty() ? null : n;
     }
 
+    /**
+     * What a download is called (wizard-ux issue 3473): the server's own name, else the address's own file name, else
+     * Android's guess. The guess swaps the address's ending for one it knows for the type, so "App.apk" sent as
+     * octet-stream became "App.bin" and could not be opened. The address keeps its ending unless the type truly says
+     * something else (an "export.php" that sends a PDF). {@code segment}: the address's last path part, decoded.
+     */
+    public static String fileName(String disposition, String segment, String mime, String guess) {
+        String given = dispositionName(disposition);
+        if (given != null) return given;
+        String ext = ending(segment);
+        if (ext.isEmpty()) return guess;
+        String m = bareType(mime);
+        if (genericType(m)) return segment;
+        String own = typeOf(ext);
+        boolean loose = m.equals("text/plain") || m.equals("application/zip") || m.equals("application/x-zip-compressed") || m.equals("application/java-archive");
+        return own != null && (own.equals(m) || loose) ? segment : guess;
+    }
+
+    /**
+     * A tapped link to a file that the server answered with an error inside a page's frame: nothing reaches the download
+     * manager, so the app says so itself. The file's name, or null when this is no failed download (a page, a picture).
+     */
+    public static String failedLink(boolean mainFrame, boolean tapped, String accept, int status, String segment) {
+        if (mainFrame || !tapped || status < 400 || accept == null || !accept.contains("text/html")) return null; // text/html: the frame itself, not something in it
+        String ext = ending(segment), type = typeOf(ext);
+        boolean file = type != null ? type.startsWith("application/") && !ext.equals("json")
+                : java.util.Arrays.asList("bin", "dmg", "exe", "msi", "iso", "epub", "gz", "tar", "tgz", "7z", "rar").contains(ext);
+        return file ? saveName(segment) : null;
+    }
+
+    public static String failedText(String name) { return "Couldn't download " + name; }
+
+    /** The ending of a file name, lower case without the dot; "" when it has none that looks like one. */
+    private static String ending(String name) {
+        int dot = name == null ? -1 : name.lastIndexOf('.');
+        String ext = dot < 1 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        return ext.matches("[a-z0-9]{1,8}") ? ext : "";
+    }
+
     /** A name safe to save under Downloads: displayName, plus no characters Android's file systems refuse. */
     public static String saveName(String raw) {
         String n = displayName(raw).replaceAll("[\\\\/:*?\"<>|]", "_");
@@ -212,14 +251,26 @@ public final class DownloadsPolicy {
      * generic one (octet-stream, wildcard, empty) falls back to what the file name says, then to octet-stream.
      */
     public static String openMime(String stored, String name) {
-        String m = stored == null ? "" : stored.trim().toLowerCase(Locale.ROOT);
-        int semi = m.indexOf(';');
-        if (semi >= 0) m = m.substring(0, semi).trim();
-        boolean generic = m.isEmpty() || m.equals("application/octet-stream") || m.equals("binary/octet-stream") || m.contains("*");
-        if (!generic && m.matches("[a-z0-9.+-]+/[a-z0-9.+-]+")) return m;
+        String m = bareType(stored);
+        if (!genericType(m) && m.matches("[a-z0-9.+-]+/[a-z0-9.+-]+")) return m;
         String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
         int dot = n.lastIndexOf('.');
-        String ext = dot < 0 ? "" : n.substring(dot + 1);
+        String type = typeOf(dot < 0 ? "" : n.substring(dot + 1));
+        return type == null ? "application/octet-stream" : type;
+    }
+
+    private static String bareType(String mime) {
+        String m = mime == null ? "" : mime.trim().toLowerCase(Locale.ROOT);
+        int semi = m.indexOf(';');
+        return semi >= 0 ? m.substring(0, semi).trim() : m;
+    }
+
+    private static boolean genericType(String m) {
+        return m.isEmpty() || m.equals("application/octet-stream") || m.equals("binary/octet-stream") || m.contains("*");
+    }
+
+    /** The type a file ending stands for, or null for one this list does not know. */
+    private static String typeOf(String ext) {
         switch (ext) {
             case "pdf": return "application/pdf";
             case "jpg": case "jpeg": return "image/jpeg";
@@ -245,7 +296,7 @@ public final class DownloadsPolicy {
             case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
             case "ppt": return "application/vnd.ms-powerpoint";
             case "pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-            default: return "application/octet-stream";
+            default: return null;
         }
     }
 
