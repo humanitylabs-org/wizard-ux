@@ -41,10 +41,10 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Apps view**: Every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps.
 - **Orb view**: A view where your apps float as satellites around the orb (phone Home and a desktop scene).
 - **Desktop top bar (Desks view)**: Left: Home and your desks (+ New desktop). Right: search (⌥Space, also ⌘K), Talk about this (⌥S), Tell the computer (⌥C), Dictate (⌥D), New voice chat (⌥V), the Inbox count (⌥I, opens Chats), Settings (⌥,), Keys guide (⌥/). The AI apps view has no top bar.
-- **Desks (phone) / desktops**: Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks.
+- **Desks (phone) / desktops**: Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (hold: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks.
 - **Phone orb**: Tap: talk to Wizard (tap again to send). Hold: a command for the phone ('calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach.
 - **Spaces**: Named chat groups you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom).
-- **Snooze and Archive**: From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom.
+- **Snooze and Archive**: From a chat's menu (hold or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom.
 - **Update card**: At the top of Settings (and a pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress.
 - **My skin**: Your own skin, made with + New skin in Settings › Appearance › Skins; ask the agent to change it ('make my chat text a little bigger').
 
@@ -189,12 +189,13 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Keep the disk from filling up**: Clears caches, warns.
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole windows.
+- **Old history kept apart**: Apart.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Pick an AI per kind of work**: One AI for each.
 - **Projects**: They come first.
 - **Reply to any message**: All chats.
 - **Reply while offline**: Sends later.
-- **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Timed app read you approve. Where: Settings › Schedules › App checks.
 - **Send chat files in fewer taps**: Share on file cards.
 - **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools.
@@ -210,7 +211,7 @@ Switches that are ordinary settings or views:
 - **Private first setup**: New installs start on Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.
-- **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
+- **Share feature counts**: Shares switches tried. Where: Settings › Privacy › Feature counts.
 - **Smart inbox: only what needs you**: Only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
