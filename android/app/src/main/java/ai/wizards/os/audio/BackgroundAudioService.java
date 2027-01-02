@@ -58,7 +58,48 @@ public final class BackgroundAudioService extends MediaSessionService {
     private AudioManager audio;
     private AudioManager.OnModeChangedListener modeListener;
     private boolean resumedFromCall;
-    private void requestPlaying(boolean want) { userWant=want; calls.personActed(); syncIntent(); }
+    // The sleep timer (wizard-ux issue 3453). `volume` is the app's own volume: the fade never shows in it.
+    private final SleepTimer sleep = new SleepTimer();
+    private float volume = 1f;
+    private final Runnable sleepCheck = this::sleepTick;
+    private long sleepLeft() {
+        long d=player.getDuration();
+        return sleep.left(SystemClock.elapsedRealtime(), SleepTimer.trackLeft(d==C.TIME_UNSET ? 0 : d, player.getCurrentPosition(), player.getPlaybackParameters().speed));
+    }
+    /** Fade, stop or look again later; with no timer running the volume is the app's. */
+    private void sleepTick() {
+        main.removeCallbacks(sleepCheck);
+        if(destroyed || player==null) return;
+        if(!sleep.on()) { player.setVolume(volume); return; }
+        if(sleep.over(SystemClock.elapsedRealtime())) { sleepOver(); return; }
+        long left=sleepLeft();
+        player.setVolume(volume*SleepTimer.gain(left));
+        main.postDelayed(sleepCheck, sleep.nextCheck(left));
+    }
+    private void sleepOver() {
+        Log.i("WizardAudio","sleep timer over wanted="+userWant);
+        sleep.off(); player.setPauseAtEndOfMediaItems(false); requestPlaying(false);
+        // Full volume again only once the sound has really stopped.
+        main.removeCallbacks(sleepCheck); player.setVolume(0); main.postDelayed(sleepCheck, 400);
+    }
+    /** {afterMs} or {atEnd: true}; anything else turns it off. */
+    private void setSleep(@Nullable JSONObject p) {
+        if(p!=null && p.optBoolean("atEnd")) sleep.atEnd();
+        else if(p!=null && p.has("afterMs")) sleep.after(p.optDouble("afterMs"), SystemClock.elapsedRealtime());
+        else sleep.off();
+        player.setPauseAtEndOfMediaItems(sleep.atTrackEnd());
+        sleepTick();
+    }
+    private Object sleepState() throws JSONException {
+        if(!sleep.on()) return JSONObject.NULL;
+        long left=sleepLeft();
+        return new JSONObject().put("atEnd",sleep.atTrackEnd()).put("leftMs",left<0 ? JSONObject.NULL : left);
+    }
+    private void requestPlaying(boolean want) {
+        // The time passed while it was paused (the phone may have slept): this play is a new one, at full volume.
+        if(want) { if(sleep.over(SystemClock.elapsedRealtime())) sleep.off(); sleepTick(); }
+        userWant=want; calls.personActed(); syncIntent();
+    }
     private void syncIntent() {
         if(destroyed || player==null) return;
         transportActive=userWant && player.getMediaItemCount()>0;
@@ -179,6 +220,8 @@ public final class BackgroundAudioService extends MediaSessionService {
                 maybeRefill(); reportPlayed();
             }
             @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {
+                // The sleep timer's "end of this track": it stops here, also with more in the queue.
+                if(!ready && reason==Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) { saveProgress(true); sleepOver(); return; }
                 if(ready || (reason!=Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY && reason!=Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)) return;
                 long now=SystemClock.elapsedRealtime(); int mode=audioMode();
                 if(calls.paused(reason, mode, now, calls.inCall() || focusTaken(), generation, currentItem())) {
@@ -202,7 +245,7 @@ public final class BackgroundAudioService extends MediaSessionService {
             @Override public void onIsPlayingChanged(boolean playing) {
                 if (playing) { failure=null; noteRoute(); reportPlayed(); if(resumedFromCall) { resumedFromCall=false; saveProgress(false); } progressTick(); } else saveProgress(false);
             }
-            @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) { saveProgress(true); if(station==null) requestPlaying(false); else { advanceAfterRefill = true; maybeRefill(); } } }
+            @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_ENDED) { saveProgress(true); if(sleep.atTrackEnd()) sleepOver(); else if(station==null) requestPlaying(false); else { advanceAfterRefill = true; maybeRefill(); } } }
             @Override public void onPlayerError(@NonNull PlaybackException e) {
                 error = "This track could not be played. Skipping."; failure=e; final String event = playEvent;
                 Log.i("WizardAudio","error index="+player.getCurrentMediaItemIndex()+" wanted="+userWant);
@@ -289,7 +332,7 @@ public final class BackgroundAudioService extends MediaSessionService {
     }
     /** Another admitted app starts playing: the one device player becomes its own (the old app's queue is dropped). */
     private void adopt(String app) {
-        saveProgress(false); requestPlaying(false); generation++; station=null; advanceAfterRefill=false;
+        saveProgress(false); setSleep(null); requestPlaying(false); generation++; station=null; advanceAfterRefill=false;
         player.stop(); player.clearMediaItems(); tracks.clear(); revision++; error=""; failure=null;
         owner=app; skipBack=skipForward=0; lastIndex=-1; lastDurationMs=0; player.setPlaybackSpeed(1f); applyOwner();
         Log.i("WizardAudio","owner "+app+" session="+sessionId);
@@ -329,7 +372,7 @@ public final class BackgroundAudioService extends MediaSessionService {
         if(!owner.equals(app)) {
             // Another admitted app owns the player: this app sees an idle player it may load into, never the other queue.
             return new JSONObject().put("v",1).put("sessionId",sessionId).put("appId",app).put("index",-1).put("playing",false)
-                .put("wantPlaying",false).put("buffering",false).put("positionMs",0).put("durationMs",0).put("volume",player.getVolume()).put("rate",1)
+                .put("wantPlaying",false).put("buffering",false).put("positionMs",0).put("durationMs",0).put("volume",volume).put("rate",1).put("sleep",JSONObject.NULL)
                 .put("error","").put("station",JSONObject.NULL).put("queueRevision",-1).put("generation",generation)
                 .put("reporter","native").put("queue",new JSONArray());
         }
@@ -337,7 +380,7 @@ public final class BackgroundAudioService extends MediaSessionService {
             .put("index",tracks.isEmpty() ? -1 : player.getCurrentMediaItemIndex()).put("playing",player.isPlaying())
             .put("wantPlaying",userWant).put("buffering",player.getPlaybackState() == Player.STATE_BUFFERING)
             .put("positionMs",Math.max(0,player.getCurrentPosition())).put("durationMs",player.getDuration() == C.TIME_UNSET ? 0 : player.getDuration())
-            .put("volume",player.getVolume()).put("rate",(double)player.getPlaybackParameters().speed).put("error",error).put("station",station == null ? JSONObject.NULL : station)
+            .put("volume",volume).put("rate",(double)player.getPlaybackParameters().speed).put("sleep",sleepState()).put("error",error).put("station",station == null ? JSONObject.NULL : station)
             .put("queueRevision",revision).put("generation",generation).put("reporter","native");
         if (known != revision) o.put("queue",new JSONArray(tracks));
         return o;
@@ -388,7 +431,9 @@ public final class BackgroundAudioService extends MediaSessionService {
                 for (int i=history.size()-1;i>=0;i--) items.add(0,item(history.get(i)));
                 int index = Math.max(0,Math.min(q.length()-1,p.optInt("index",0))) + history.size();
                 tracks.clear(); tracks.addAll(history); tracks.addAll(add); station = st; generation++; revision++; refillAttempts=0; advanceAfterRefill=false;
-                refillKey=UUID.randomUUID().toString(); player.setMediaItems(items,index,Math.max(0,p.optLong("positionMs",0))); player.prepare(); requestPlaying(true); break;
+                refillKey=UUID.randomUUID().toString(); player.setMediaItems(items,index,Math.max(0,p.optLong("positionMs",0))); player.prepare();
+                if (p.has("sleep")) setSleep(p.optJSONObject("sleep"));
+                requestPlaying(true); break;
             }
             case "play": failure=null; if(player.getPlaybackState()==Player.STATE_ENDED) player.seekTo(0); if (player.getPlaybackState()==Player.STATE_IDLE) player.prepare(); requestPlaying(true); maybeRefill(); break;
             case "pause": advanceAfterRefill=false; requestPlaying(false); break;
@@ -415,8 +460,9 @@ public final class BackgroundAudioService extends MediaSessionService {
                 maybeRefill(); break;
             }
             case "rate": player.setPlaybackSpeed(AudioPolicy.rate(p.optDouble("value",1))); break;
-            case "volume": player.setVolume((float)Math.max(0,Math.min(1,p.optDouble("value",1)))); break;
-            case "stop": requestPlaying(false); generation++; station=null; player.stop(); player.clearMediaItems(); tracks.clear(); revision++; break;
+            case "volume": volume=(float)Math.max(0,Math.min(1,p.optDouble("value",1))); sleepTick(); break;
+            case "sleep": setSleep(p); break;
+            case "stop": setSleep(null); requestPlaying(false); generation++; station=null; player.stop(); player.clearMediaItems(); tracks.clear(); revision++; break;
             case "attach": case "state": case "detach": break;
             default: throw new IllegalArgumentException("Unknown audio method");
         }

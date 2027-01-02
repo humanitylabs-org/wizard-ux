@@ -107,7 +107,7 @@ final class WizardAudioBridge: NSObject, WKScriptMessageHandler {
         }
         if method == "capabilities" {
             answer(String(id), ["v": 1, "backgroundAudio": true, "methods": WizardAudioPolicy.methods.sorted(),
-                                "apps": WizardAudioPolicy.apps.sorted(), "skip": true, "rate": true, "platform": "ios"], nil)
+                                "apps": WizardAudioPolicy.apps.sorted(), "skip": true, "rate": true, "sleep": true, "platform": "ios"], nil)
             return
         }
         // The stream, artwork and progress requests carry this Wizard's login cookies, read fresh from the web view.
@@ -180,6 +180,9 @@ final class WizardAudioPlayer: NSObject {
     private var volume: Float = 1
     /// The owner app's playback speed (wizard-ux issue 2061); it carries to the next episode and resets when another app takes over.
     private var playbackRate: Float = 1
+    /// The sleep timer (wizard-ux issue 3453). `volume` stays the app's own: the fade never shows in it.
+    private var sleep = WizardSleepTimer()
+    private var sleepTimer: Timer?
     private var artwork: (url: String, art: MPMediaItemArtwork)?
     private var progressTimer: Timer?
     private var itemObservations: [NSKeyValueObservation] = []
@@ -219,7 +222,7 @@ final class WizardAudioPlayer: NSObject {
     func bind(origin new: String) {
         guard new != origin else { return }
         if !origin.isEmpty {
-            requestPlaying(false); generation += 1; station = nil; advanceAfterRefill = false
+            setSleep(nil); requestPlaying(false); generation += 1; station = nil; advanceAfterRefill = false
             player.replaceCurrentItem(with: nil); tracks.removeAll(); index = -1; revision += 1; error = ""
             owner = WizardAudioPolicy.music; controls = WizardAudioPolicy.controls(back: nil, forward: nil); applyOwner(); artwork = nil
             playbackRate = 1; player.defaultRate = 1; nowPlaying()
@@ -268,11 +271,12 @@ final class WizardAudioPlayer: NSObject {
             var i = tracks.count - 1
             while i > index { if drop.contains(tracks[i]["id"] as? String ?? "") { tracks.remove(at: i); revision += 1 }; i -= 1 }
             maybeRefill()
-        case "volume": volume = Float(max(0, min(1, number(p["value"], 1)))); player.volume = volume
+        case "volume": volume = Float(max(0, min(1, number(p["value"], 1)))); sleepTick()
+        case "sleep": setSleep(p)
         case "rate": setRate(WizardAudioPolicy.rate((p["value"] as? NSNumber)?.doubleValue))
         case "stop":
             saveProgress(completed: false)
-            requestPlaying(false); generation += 1; station = nil; tracks.removeAll(); index = -1; revision += 1
+            setSleep(nil); requestPlaying(false); generation += 1; station = nil; tracks.removeAll(); index = -1; revision += 1
             player.replaceCurrentItem(with: nil); nowPlaying()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         case "attach", "state", "detach": break
@@ -301,6 +305,7 @@ final class WizardAudioPlayer: NSObject {
         station = st.map { var s = $0; s["more"] = WizardAudioPolicy.absolute(s["more"] as? String ?? "", origin: origin); return s }
         generation += 1; revision += 1; refillAttempts = 0; advanceAfterRefill = false; refillKey = UUID().uuidString
         start(at: at, positionMs: max(0, number(p["positionMs"])))
+        if let s = p["sleep"] { setSleep(s as? [String: Any]) }
         requestPlaying(true)
     }
 
@@ -321,7 +326,7 @@ final class WizardAudioPlayer: NSObject {
 
     /// Another admitted app starts playing: the one device player becomes its own (the old app's queue is dropped).
     private func adopt(_ app: String) {
-        saveProgress(completed: false); requestPlaying(false)
+        saveProgress(completed: false); setSleep(nil); requestPlaying(false)
         generation += 1; station = nil; advanceAfterRefill = false
         player.replaceCurrentItem(with: nil); tracks.removeAll(); index = -1; revision += 1; error = ""
         owner = app; controls = WizardAudioPolicy.controls(back: nil, forward: nil); applyOwner()
@@ -332,13 +337,13 @@ final class WizardAudioPlayer: NSObject {
         if owner != app {
             // Another admitted app owns the player: this app sees an idle player it may load into, never the other queue.
             return ["v": 1, "sessionId": sessionId, "appId": app, "index": -1, "playing": false, "wantPlaying": false,
-                    "buffering": false, "positionMs": 0, "durationMs": 0, "volume": volume, "rate": 1, "error": "", "station": NSNull(),
+                    "buffering": false, "positionMs": 0, "durationMs": 0, "volume": volume, "rate": 1, "sleep": NSNull(), "error": "", "station": NSNull(),
                     "queueRevision": -1, "generation": generation, "reporter": "native", "queue": []]
         }
         var o: [String: Any] = ["v": 1, "sessionId": sessionId, "appId": owner, "index": tracks.isEmpty ? -1 : index,
                                 "playing": player.timeControlStatus == .playing, "wantPlaying": userWant,
                                 "buffering": player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
-                                "positionMs": Int(position * 1000), "durationMs": Int(duration * 1000), "volume": volume, "rate": playbackRate,
+                                "positionMs": Int(position * 1000), "durationMs": Int(duration * 1000), "volume": volume, "rate": playbackRate, "sleep": sleepState,
                                 "error": error, "station": station ?? NSNull(), "queueRevision": revision, "generation": generation,
                                 "reporter": "native"]
         if known != revision { o["queue"] = tracks }
@@ -362,12 +367,60 @@ final class WizardAudioPlayer: NSObject {
         })
         index = i; error = ""; playEvent = UUID().uuidString
         player.replaceCurrentItem(with: item)
-        player.volume = volume
+        sleepTick()
         if positionMs > 0 { item.seek(to: CMTime(seconds: positionMs / 1000, preferredTimescale: 1000), completionHandler: nil) }
         nowPlaying(); loadArtwork(); maybeRefill()
     }
 
+    // MARK: sleep timer
+
+    private var sleepLeft: Double? {
+        sleep.left(now: WizardSleepTimer.clock(), trackLeft: WizardSleepTimer.trackLeft(duration: duration, position: position, speed: playbackRate))
+    }
+
+    private var sleepState: Any {
+        guard sleep.on else { return NSNull() }
+        return ["atEnd": sleep.atTrackEnd, "leftMs": sleepLeft.map { Int($0 * 1000) as Any } ?? NSNull()] as [String: Any]
+    }
+
+    /// {afterMs} or {atEnd: true}; anything else turns it off.
+    private func setSleep(_ p: [String: Any]?) {
+        if (p?["atEnd"] as? NSNumber)?.boolValue == true { sleep.atEnd() }
+        else if p?["afterMs"] != nil { sleep.after(number(p?["afterMs"]) / 1000, now: WizardSleepTimer.clock()) }
+        else { sleep.off() }
+        sleepTick()
+    }
+
+    /// Fade, stop or look again later; with no timer running the volume is the app's. (Audio keeps the app awake with
+    /// the screen locked; paused, iOS may suspend it, and the next look or play finds the time passed.)
+    private func sleepTick() {
+        sleepTimer?.invalidate(); sleepTimer = nil
+        guard sleep.on else { player.volume = volume; return }
+        if sleep.over(now: WizardSleepTimer.clock()) { sleepOver(); return }
+        let left = sleepLeft
+        player.volume = volume * WizardSleepTimer.gain(left)
+        sleepAgain(in: sleep.nextCheck(left))
+    }
+
+    private func sleepAgain(in seconds: Double) {
+        sleepTimer?.invalidate()
+        let t = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in self?.sleepTick() }
+        RunLoop.main.add(t, forMode: .common)
+        sleepTimer = t
+    }
+
+    private func sleepOver() {
+        sleep.off(); interruptedWhilePlaying = false; requestPlaying(false)
+        // Full volume again only once the sound has really stopped.
+        player.volume = 0; sleepAgain(in: 0.4)
+    }
+
     private func requestPlaying(_ want: Bool) {
+        if want {
+            // The time passed while it was paused (iOS may have suspended the app): this play is a new one, at full volume.
+            if sleep.over(now: WizardSleepTimer.clock()) { sleep.off() }
+            sleepTick()
+        }
         userWant = want && !tracks.isEmpty
         if userWant {
             let session = AVAudioSession.sharedInstance()
@@ -423,6 +476,7 @@ final class WizardAudioPlayer: NSObject {
         DispatchQueue.main.async { [self] in
             guard (note.object as? AVPlayerItem) === player.currentItem else { return }
             saveProgress(completed: true)
+            if sleep.atTrackEnd { sleepOver(); return }  // "end of this track": it stops here, also with more in the queue
             if index + 1 < tracks.count { start(at: index + 1, positionMs: 0); requestPlaying(userWant) }
             else if station != nil { advanceAfterRefill = true; maybeRefill() }
             else { requestPlaying(false) }
