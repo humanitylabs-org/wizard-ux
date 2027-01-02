@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Timed app reads, no agent. Owner approves.",
+      "help": "Timed read of one app. You approve.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
@@ -455,7 +455,7 @@
       "where": "Settings › Try new features › Ignored offers stop asking"
     },
     "wizard/access-levels": {
-      "help": "Your pick.",
+      "help": "One AI for each.",
       "where": "Settings › Try new features › Pick an AI per kind of work"
     },
     "wizard/chat-secret-requests": {

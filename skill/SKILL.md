@@ -191,10 +191,10 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole windows.
 - **Phone steps in Devices**: Tailscale, app, pair.
-- **Pick an AI per kind of work**: Your pick.
+- **Pick an AI per kind of work**: One AI for each.
 - **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
-- **Scheduled app checks**: Timed app reads, no agent. Owner approves. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
 - **Secure credential cards**: Keys by card.
 - **Send chat files in fewer taps**: Share on file cards; Messages + too.
 - **Set up an external drive**: Photos to USB.
