@@ -29,7 +29,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.desktopParts = window.WizCore.desktopParts || {};
-window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars, focusWin, LIVE, newWin, remount, save, winEl, wsOf }) {
+window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars, focusWin, LIVE, newWin, openDevices, remount, save, winEl, wsOf }) {
   const ID = 'importer', MARKER = 'importer-beside-once';
   const PREFS = '/wizard/v1/ui-preferences', SEED = PREFS + '/seed';
   // Chats the box makes by itself (agent-service: scheduler wizard_schedule_, onboarding wizard_tips_, app and agent
@@ -43,7 +43,7 @@ window.WizCore.desktopParts.importer = function ({ APP, C, closeWin, desktopVars
   const mine = (id = ID) => Object.values(desktopVars.W).find(x => x.app === 'frame' && x.appId === id && wsOf(x.id) >= 0) || null;
   // The getting-ready page: when it turns into the app, and what it says until then (core/app-ready.js).
   const { answers, isReady, known, listed, ready, readyUrl, resume, watch } = window.WosAppReady.create({ C, app: id => APP[id] || null, win: id => mine(id), wins: () => Object.values(desktopVars.W),
-    frame: w => winEl(w.id)?.querySelector('iframe') || null, save, log, rebuild: w => !!remount?.(w.id) });
+    frame: w => winEl(w.id)?.querySelector('iframe') || null, save, log, rebuild: w => !!remount?.(w.id), openDevices });
   async function until(ok, ms) { const end = Date.now() + ms; while (Date.now() < end) { if (ok()) return true; await nap(250); } return ok(); }
   async function marked() {
     const r = await fetch(PREFS, { credentials: 'same-origin', cache: 'no-store' });

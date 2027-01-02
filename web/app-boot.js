@@ -113,7 +113,7 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
   // An app that can't open yet: its window on the getting-ready page, which says why (core/app-ready.js, issue 3467).
   const waitingWin = id => Object.values(appVars.W).find(w => w?.app === 'frame' && w.appId === id && !w.from && deskOf(w.id) >= 0) || null;
   const WAITING = window.WosAppReady.create({ C: window.WizCore, app: id => APP[id] || null, win: waitingWin, wins: () => Object.values(appVars.W), save,
-    frame: w => winEl(w.id)?.querySelector('iframe') || null,
+    frame: w => winEl(w.id)?.querySelector('iframe') || null, openDevices: () => openSettings('phones'),
     rebuild: w => { const el = winEl(w.id); if (!el) return false; el.querySelector('iframe')?._appDetach?.(); el.remove(); renderDesk(deskOf(w.id)); return true; } });
   async function openWaiting(id, name) {
     if (!WAITING.listed(id)) await Promise.resolve(window.WizCore.refreshApps?.()).catch(() => {});
