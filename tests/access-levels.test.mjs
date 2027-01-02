@@ -130,6 +130,16 @@ test('an agent that did not start: the same AI can be tapped again; one that run
   assert.equal(posts().length, 5); assert.equal(new Set(posts().map(a => a.key).filter(Boolean)).size, 5);
 });
 
+test('starting, then not running, then running again: the page follows to the end', async () => {
+  let status = 'starting';
+  const s = shell({ answer: () => ({ body: state({ levels: state().levels.map(l => l.level === 'no-app-access' ? { ...l, agent: l.level, ai: GPT, status } : l) }) }) });
+  s.ctx.document.querySelector = q => q === '[data-al-levels]' ? {} : null;
+  const next = async () => { const t = s.timers.at(-1); s.timers.length = 0; t.run(); await wait(); return row(s.feature.html(), 'no-app-access'); };
+  assert.match(row(await s.page(), 'no-app-access'), /Starting…/);
+  status = 'error'; assert.match(await next(), /Not running right now/);
+  status = 'running'; assert.match(await next(), /container of its own/);
+});
+
 test('"the same AI as your assistant" only when it is', async () => {
   const levels = state().levels.map(l => l.level === 'app-access' ? { ...l, ai: TIN } : l);
   const h = row(await shell({ answer: () => ({ body: state({ levels }) }) }).page(), 'no-app-access');
@@ -202,6 +212,12 @@ test('the Welcome: Back right after a pick; the AI in use is marked and the othe
   await pick('wizard-tinfoil', 'wizard-tinfoil'); const now = again();
   assert.deepEqual(now['wizard-tinfoil'], [true, 'Your assistant']); assert.deepEqual(now['wizard-claude'], [false, 'Connected']);
   await pick('wizard-claude', 'anthropic'); assert.deepEqual(w.picks.map(p => p.ai), ['claude', 'tinfoil', 'claude']);
+});
+
+test('the Welcome: a refusal that comes after Back still says why', async () => {
+  let no; const w = await welcome({ answer: m => m === 'GET' ? { status: 200, body: state() } : new Promise(go => { no = () => go({ status: 409, body: { error: 'ai_set_in_hermes' } }); }) });
+  await w.sign('wizard-claude', 'anthropic'); w.d.press('back'); assert.doesNotMatch(w.d.html(), /role="alert"/);
+  no(); await wait(); await w.d.advance(0); assert.match(w.d.html(), /role="alert">Your assistant uses an AI address set in Hermes/); assert.match(w.d.html(), /Connected</);
 });
 
 test('the Welcome: a refusal keeps the question with why; a box without levels goes on', async () => {

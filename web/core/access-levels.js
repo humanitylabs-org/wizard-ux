@@ -50,10 +50,12 @@
     const turn = S.turn;
     return S.reading = ask(STATE).then(d => { if (S.turn !== turn) return; S.doc = d; S.down = false; }, e => { if (S.turn !== turn) return; S.down = e.status !== 404; if (!S.down) S.doc = { on: false }; }).finally(() => { S.reading = null; S.at = Date.now(); follow(); repaint(); });
   }
-  // An agent that is starting, a box that did not answer, or one that has not seen the switch yet: asked again while the page is open.
+  // An agent that is starting or not running (it may come back by itself), a box that did not answer, or one that has not seen the switch yet: asked again while the page is open.
   function follow() {
     clearTimeout(S.timer); S.timer = 0;
-    if (S.down || (S.doc?.on === false && settling()) || S.doc?.levels?.some(l => l.status === 'starting')) S.timer = setTimeout(() => { S.timer = 0; if (on() && shown()) void read(true); }, LIVE_MS);
+    const some = status => S.doc?.levels?.some(l => l.status === status);
+    const ms = S.down || (S.doc?.on === false && settling()) || some('starting') ? LIVE_MS : some('error') ? FRESH_MS : 0;
+    if (ms) S.timer = setTimeout(() => { S.timer = 0; if (on() && shown()) void read(true); }, ms);
   }
   const WHY = { ai_set_in_hermes: 'Your assistant uses an AI address set in Hermes. Change it there first.', ai_not_connected: 'That AI isn’t connected any more.', runtime_unavailable: 'This Wizard can’t start another agent yet. Update it, then try again.',
     unclear: 'No clear answer from your Wizard. Try again.' };

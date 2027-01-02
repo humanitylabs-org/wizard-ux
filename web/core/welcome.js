@@ -540,7 +540,7 @@
           connected = true; linked.add(chosen); picking = chosen; paint(false); // signed in, whatever becomes of the pick
           let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); if (el === mine) assistant = chosen; } catch (e) { failed = L.absent(e) ? null : e || {}; }
           if (picking === chosen) picking = '';
-          if (el && el === mine && step === at && !provider) paint(false); // gone Back meanwhile: the list says which AI it is
+          if (el && el === mine && step === at && !provider) { if (failed) installError = L.why(failed); paint(false); } // gone Back meanwhile: the list says which AI it is, or why not
           if (!el || el !== mine || step !== at || provider !== chosen) return;
           log('assistant:' + (failed ? failed.code || 'failed' : chosen));
           if (failed) { connected = false; provider = null; installError = L.why(failed); paint(); return; }
