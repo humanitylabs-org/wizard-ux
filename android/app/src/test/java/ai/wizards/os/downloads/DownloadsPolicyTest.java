@@ -51,11 +51,22 @@ public class DownloadsPolicyTest {
         DownloadsPolicy.Item running = item(6, "running", 1);
         running.quiet = true;
         assertFalse(DownloadsPolicy.awayNotice(running, false));
+        DownloadsPolicy.Item cancelled = item(8, "gone", 1);
+        cancelled.quiet = true;
+        assertFalse(DownloadsPolicy.awayNotice(cancelled, false)); // cancelled from the tray: no "Downloaded"
         // quiet survives the saved list but is never sent to the page
         List<DownloadsPolicy.Item> l = new ArrayList<>();
         DownloadsPolicy.Item q = item(7, "done", 2); q.quiet = true; l.add(q);
         assertTrue(DownloadsPolicy.parse(DownloadsPolicy.serialize(l)).get(0).quiet);
         assertFalse(new JSONObject(DownloadsPolicy.listJson(l)).getJSONArray("items").getJSONObject(0).has("quiet"));
+    }
+
+    @Test public void aRunningDownloadOfUnknownSizeSendsNoSize() throws Exception { // or the page would show 100% from the first byte
+        DownloadsPolicy.Item it = item(9, "running", 1);
+        it.total = -1; it.got = 5000;
+        assertEquals(-1, it.toJson().getLong("size"));
+        it.status = "done";
+        assertEquals(5000, it.toJson().getLong("size"));
     }
 
     @Test public void savedNamesAreSafeOnDisk() {
@@ -66,12 +77,39 @@ public class DownloadsPolicyTest {
         assertEquals("download", DownloadsPolicy.saveName(null));
     }
 
-    @Test public void downloadsSkipAndroidsPopUpWhenWizardShowsThem() throws Exception { // issue 1342
-        String main = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/ai/wizards/os/MainActivity.java")), "UTF-8");
-        assertTrue(main.contains("shellShows ? android.app.DownloadManager.Request.VISIBILITY_HIDDEN"));
-        assertTrue(main.contains("DownloadsPolicy.dispositionName(disposition)"));
-        String manifest = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/AndroidManifest.xml")), "UTF-8");
-        assertTrue(manifest.contains("android.permission.DOWNLOAD_WITHOUT_NOTIFICATION")); // VISIBILITY_HIDDEN throws without it
+    /** A link in a Pages page: no server name, a generic type. Android's guess for it (here as on Android 11) cannot be opened. */
+    @Test public void aFileKeepsTheAddressOwnNameUnlessTheTypeSaysOtherwise() { // issue 3473
+        String octet = "application/octet-stream";
+        assertEquals("WizardKeyboard-1.apk", DownloadsPolicy.fileName(null, "WizardKeyboard-1.apk", octet, "WizardKeyboard-1.bin"));
+        assertEquals("application/vnd.android.package-archive", DownloadsPolicy.openMime(octet, "WizardKeyboard-1.apk")); // what Open hands over
+        assertEquals("App.apk", DownloadsPolicy.fileName("attachment", "App.apk", "application/zip", "App.zip"));
+        assertEquals("App.apk", DownloadsPolicy.fileName(null, "App.apk", null, "App.bin"));
+        assertEquals("data.xyz", DownloadsPolicy.fileName(null, "data.xyz", "binary/octet-stream", "data.bin"));
+        assertEquals("notes.md", DownloadsPolicy.fileName(null, "notes.md", "text/plain; charset=utf-8", "notes.txt"));
+        assertEquals("given.pdf", DownloadsPolicy.fileName("attachment; filename=\"given.pdf\"", "media.apk", octet, "media.bin"));
+        assertEquals("export.pdf", DownloadsPolicy.fileName(null, "export.php", "application/pdf", "export.pdf"));
+        assertEquals("plan.pdf", DownloadsPolicy.fileName(null, "plan.docx", "application/pdf", "plan.pdf"));
+        assertEquals("a1b2c3.bin", DownloadsPolicy.fileName(null, "a1b2c3", octet, "a1b2c3.bin"));
+        assertEquals("downloadfile.bin", DownloadsPolicy.fileName(null, null, octet, "downloadfile.bin"));
+    }
+
+    @Test public void aTappedFileTheServerRefusesInAFrameIsNamed() { // issue 3473
+        String frame = "text/html,application/xhtml+xml,*/*;q=0.8";
+        assertEquals("gone-1.apk", DownloadsPolicy.failedLink(false, true, frame, 404, "gone-1.apk"));
+        assertEquals("gone.epub", DownloadsPolicy.failedLink(false, true, frame, 401, "gone.epub"));
+        assertEquals(null, DownloadsPolicy.failedLink(true, true, frame, 404, "gone-1.apk"));      // the shell itself
+        assertEquals(null, DownloadsPolicy.failedLink(false, false, frame, 404, "gone-1.apk"));    // nobody tapped
+        assertEquals(null, DownloadsPolicy.failedLink(false, true, "*/*", 404, "gone-1.apk"));     // a script's own fetch
+        assertEquals(null, DownloadsPolicy.failedLink(false, true, frame, 200, "here.apk"));
+        for (String page : new String[] { "index.html", "about", "photo.png", "data.json", null })
+            assertEquals(null, DownloadsPolicy.failedLink(false, true, frame, 404, page));
+        assertEquals("Couldn't download gone-1.apk", DownloadsPolicy.failedText("gone-1.apk"));
+    }
+
+    @Test public void theTrayAlwaysShowsProgressAndAndroidsPopUpStaysOut() { // issues 3473 and 1342
+        assertEquals(android.app.DownloadManager.Request.VISIBILITY_VISIBLE, DownloadsPolicy.trayVisibility(true));
+        assertEquals(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED, DownloadsPolicy.trayVisibility(false));
+        assertTrue(DownloadsPolicy.refusedText("a.zip").startsWith("Couldn't download a.zip"));
     }
 
     @Test public void namesAreSafeToShow() {

@@ -85,7 +85,7 @@ Back: `WizEscapeBack`,`WosBack`,`WizEdgeBack` (iOS); `WizChatsHost.registerBack`
 | App tiles | `WosAppKinds` |
 | Brand hat | `WizBrand` |
 | Links: `opens_links`→app; else panel (Android `links.panel:false`)/browser/`links.reader`; sheet/win/hold; `data-wizard-browse`=original | `WizLinks` (`links.js`; `openIn*`/`follow`/`popup`) |
-| Downloads banner+sheet; Android photo Save→Gallery | `WosDownloads` (`downloads.js`); `GallerySave` (Android) |
+| Download banners+sheet; Android photo Save→Gallery | `WosDownloads` (`downloads.js`); `GallerySave` (Android) |
 | Swipe a pop-up away (Undo, toast, notice, Downloads) | `WizCore.swipeAway` (`swipe-away.js`) |
 | Notices (top-right cards, phone banners) | `WosNotify` (`notify.js`) |
 | Selection menu/chips, Look up | `WosSelMenu`, `WosLookup` (`lookup-pop.js`) |
