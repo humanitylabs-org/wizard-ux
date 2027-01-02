@@ -73,6 +73,12 @@ test('ordinary tap still opens the alert and right-click opens the same sheet', 
   assert.deepEqual(h.opened, [['open', 'sample-alert']]); assert.equal(h.calls.length, 0);
   h.event('contextmenu'); assert.match(h.sheets[0], /aria-label="Alert actions"/);
 });
+// wizard-ux issue 3474 (from Robert's #977): the row's edge and the controls beside its button are the row too.
+test('a right-click beside the row\'s button opens the row\'s sheet; outside any row it is the browser\'s', async () => {
+  const h = await harness(), prevented = []; const at = wrap => ({ target: { closest: s => s === '.ch-list .ch-row-wrap' ? wrap : null }, preventDefault: () => prevented.push(1) });
+  h.event('contextmenu', at(null)); assert.equal(h.sheets.length, 0); assert.equal(prevented.length, 0);
+  h.event('contextmenu', at({ querySelector: () => h.row })); assert.match(h.sheets[0], /aria-label="Alert actions"/); assert.equal(prevented.length, 1);
+});
 test('failed Archive restores the Ready row; unread uses only the supported read mark', async () => {
   const h = await harness({ fail: true }); await h.ctx.api.noteRowAct('sample-alert', 'done');
   assert.equal(h.ctx.api.notes().awake.length, 1);

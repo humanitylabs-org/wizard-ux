@@ -51,6 +51,8 @@ window.WizCore.chatsParts.posts = function ({ ch, CH, CHAN_TEXT_MAX, chanChanged
     return { text: heard.slice(0, CHAN_TEXT_MAX), media: chanMedia(files, t.u.images || []), at: t.u.at, ...(voice ? { voice: true } : {}) };
   }
   function firstPost(s) {
+    // A scheduled report asked for itself (WizCore.isAutomaticPrompt): no owner words, the post carries the chat's title.
+    if (!s.firstAttachments?.length && window.WizCore?.isAutomaticPrompt?.(s.firstRequest, true)) return { text: '', media: [], none: true };
     if (typeof s.firstRequest === 'string' && (s.firstRequest.trim() || chanMedia(s.firstAttachments || []).length)) return { text: s.firstRequest, media: chanMedia(s.firstAttachments || []) };
     const k = firstKey(s);
     if (FIRST.has(k)) {
@@ -65,7 +67,7 @@ window.WizCore.chatsParts.posts = function ({ ch, CH, CHAN_TEXT_MAX, chanChanged
   }
   // Placeholders the list and outbox put where a message's words will be (live.js pendText, synthetic rows).
   const CHAN_STAND_IN = /^(?:🎙\s*Voice (?:note|reply)|📎\s*Attachment)$/u, CHAN_VOICE_IN = /^🎙/u;
-  const chanSaid = v => { v = String(v || '').trim(); return v && !CHAN_STAND_IN.test(v) && !window.WizCore.isAutomaticPrompt?.(v, true) ? v : ''; };
+  const chanSaid = v => { v = String(v || '').trim(); return v && !CHAN_STAND_IN.test(v) && !window.WizCore?.isAutomaticPrompt?.(v, true) ? v : ''; };
   /* What a post says: the owner's own words (Agent Service firstRequest, the first-message read, the message sent from
    * the box), else the list's owner text meanwhile; once shown, those words stay through stale list refreshes. A voice
    * note with no words yet says "Voice note". The chat's title only for a thread the agent started itself. */
