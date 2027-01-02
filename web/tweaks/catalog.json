@@ -30,6 +30,7 @@
     "wizard/lookup-own-context",
     "wizard/keep-chats-offline",
     "wizard/offline-replies",
+    "wizard/reply-any-message",
     "wizard/compact-settings",
     "wizard/projects",
     "wizard/quick-file-share",

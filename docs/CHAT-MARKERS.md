@@ -10,7 +10,7 @@ in `web/core/chat-kit.js` (`cleanText` and the per-marker readers).
 | `[WIZARD_FILES_V1]…` / `[WIZARD_FILE_CHIPS_V1]…` | Wizard, on the owner's message | attachment chips |
 | `[WIZARD_CLOSE_AND_FILE_V1]…` | Wizard | close-and-file instruction, hidden |
 | `[WIZARD_IMAGE_INTENT_V1]…` | Wizard | image intent, hidden |
-| `[WIZARD_REPLY_V1]` / `[WIZARD_REPLY_TO_V1]` | Wizard | Notifications Reply card / Thread tracker quote |
+| `[WIZARD_REPLY_V1]` / `[WIZARD_REPLY_TO_V1]` | Wizard | Notifications Reply card / the quote of Reply on a message. With `wizard/reply-any-message` on (wizard-ux issue 3475) the quote also carries a plain sentence for the agent, in every agent's chats |
 | `[WIZARD_TWEAK_V1]{"id":"<tweak id>"}[/WIZARD_TWEAK_V1]` | agent, on its own line | a live tweak switch in the message (below) |
 | `[WIZARD_ACTION_V1]{"app":"<app id>","id":"<item id>"}[/WIZARD_ACTION_V1]` | agent, on its own line (an app's propose tool gives it) | an app's proposed action as a card: Approve, Edit, Open in app (below) |
 | `[WIZARD_BUTTONS_V1]{"group":"<ask>","buttons":[{"id","label"}]}[/WIZARD_BUTTONS_V1]` | agent, on its own line | tap-to-answer buttons in place (below); elsewhere its labels as text, `[Done]` |
