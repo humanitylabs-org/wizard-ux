@@ -163,7 +163,7 @@ test('every glyph the frame draws has Agents\' ink box and line, and New message
   const ref = ink(AGENTS.search), refSize = px(Math.max(ref.w, ref.h));
   assert.ok(Math.abs(refSize - px(ink(AGENTS.filter).w)) < 0.01); // Agents' own pair: the box the frame matches
   const glyphs = {};
-  for (const icon of ['search', 'compose', 'settings', 'qr', 'more', 'prev', 'next']) {
+  for (const icon of ['search', 'compose', 'tagplus', 'settings', 'qr', 'more', 'prev', 'next']) {
     const f = fixture(), tools = icon === 'search' ? [SEARCH] : [SEARCH, { id: 'x', kind: 'button', icon, label: icon }];
     f.service.titlebar.set(tools);
     glyphs[icon] = drawn(box(f).children.find(c => c.dataset.slot === (icon === 'search' ? 'search' : 'action'))._html);
