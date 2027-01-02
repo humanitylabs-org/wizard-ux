@@ -41,7 +41,6 @@ export const NOT_RENDERED = {
   'core/skin-host-tweaks.js': 'part of core/skin-host.js: the options a tweak or desktop view adds for itself',
   'core/looks.js': 'the Looks grid shows only while the wizard/looks switch is on; documented with that switch',
   'core/external-drive.js': 'the external drive card shows only while the wizard/external-drive switch is on; documented with that switch',
-  'core/secret-request.js': 'the secure credential card shows only while the wizard/chat-secret-requests switch is on; documented with that switch',
   'core/app-checks.js': 'App checks show only while the wizard/scheduled-app-checks switch is on; documented with that switch',
 };
 

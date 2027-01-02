@@ -41,7 +41,7 @@ html:root .msg.a .ch-act .xd-bar { width: 100%; height: 8px; accent-color: var(-
 .xd-sheet .xd-err { margin: 10px 0 0; min-height: 1.4em; color: var(--wz-danger); line-height: 1.4; }
 .xd-sheet .wz-button.xd-danger { background: var(--wz-danger); border-color: var(--wz-danger); color: var(--wz-base); }
 .xd-sheet .wz-button:disabled { opacity: .5; }
-/* A credential request (core/secret-request.js, switch wizard/chat-secret-requests). */
+/* A credential request (core/secret-request.js). */
 html:root .msg.a .ch-act[hidden] { display: none; }
 html:root .msg.a .ch-act .sr-facts { margin: 0; display: grid; gap: 4px; }
 html:root .msg.a .ch-act .sr-facts > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }

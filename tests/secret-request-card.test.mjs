@@ -1,5 +1,5 @@
-// A credential request as a card in the chat (secret-drop issue 3, switch wizard/chat-secret-requests): drawn only from
-// what the Agent Service says, the value leaves the browser encrypted only, and nothing is asked while the switch is off.
+// A credential request as a card in the chat (secret-drop issue 3): drawn only from
+// what the Agent Service says, the value leaves the browser encrypted only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,9 +25,9 @@ function open({ enc, ct }, info) {
 const pending = (more = {}) => ({ id: ID, key: 'DUMMY_API_KEY', label: 'Dummy <key>', requester: 'Scout', status: 'pending', expires_at: Math.floor(Date.now() / 1000) + 600,
   suite: 'HPKE-base/DHKEM-X25519-HKDF-SHA256/HKDF-SHA256/AES-256-GCM', info: `wizard-secret-drop/v1|${ID}|DUMMY_API_KEY`, public_key: PUBLIC, ...more });
 
-function shell({ on = true, answer = pending(), status = 200, reply = null, service = null } = {}) {
+function shell({ answer = pending(), status = 200, reply = null, service = null } = {}) {
   const asked = [], sent = [], toasts = [], timers = [], saved = [], state = { answer, status, reply };
-  const document = { currentScript: { src: 'https://box.test/wizard-os-home/core/x.js' }, documentElement: { dataset: { tweaks: on ? 'a/b wizard/chat-secret-requests' : 'a/b' } },
+  const document = { currentScript: { src: 'https://box.test/wizard-os-home/core/x.js' }, documentElement: { dataset: { tweaks: '' } },
     visibilityState: 'visible', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ remove() {} }),
     head: { appendChild(s) { vm.runInContext(read('web/vendor/secret-drop/' + s.src.split('/').pop()), ctx); s.onload(); } } };
   const store = { getItem: () => null, setItem: (...a) => saved.push(a), removeItem() {} };
@@ -48,11 +48,6 @@ function shell({ on = true, answer = pending(), status = 200, reply = null, serv
       await wait(); return html();
     } };
 }
-
-test('switched off, the line is an unknown app as before and nothing is asked', async () => {
-  const s = shell({ on: false }), html = await s.card();
-  assert.match(html, /isn’t installed on this Wizard/); assert.doesNotMatch(html, /sr-value/); assert.deepEqual(s.asked, []);
-});
 
 test('text alone makes no card: an id the box does not know, or a malformed one, draws nothing', async () => {
   const s = shell({ status: 404, answer: { error: 'not_found' } });

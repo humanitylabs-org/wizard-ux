@@ -964,7 +964,7 @@
         "phone",
         "desktop"
       ],
-      "note": "Direct entrypoint import; the chat's credential request card (switch wizard/chat-secret-requests)"
+      "note": "Direct entrypoint import; the chat's credential request card"
     },
     "core/app-checks.js": {
       "loadedBy": [
