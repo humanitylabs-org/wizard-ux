@@ -1031,6 +1031,13 @@
       ],
       "note": "Direct entrypoint import: the Get Wizard on your phone banner (wizard-ux#2569)"
     },
+    "core/app-ready.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: what an app's window says while the app can't open yet, and the one button that fixes it (wizard-ux issue 3467)"
+    },
     "core/chat-onboarding.js": {
       "loadedBy": [
         "phone",
@@ -1892,6 +1899,7 @@
     "core/app-checks.js",
     "core/app-kinds.js",
     "core/app-reading-position.js",
+    "core/app-ready.js",
     "core/app-route.css",
     "core/app-route.js",
     "core/app-services-boundary.js",
