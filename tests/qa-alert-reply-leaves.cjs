@@ -2,9 +2,10 @@
 // A chat started by replying to an alert leaves Inbox while its run goes, also after a short wait (an approval that
 // clears by itself), in a real browser (humanitylabs-org/wizard-ux#3462). Disposable synthetic transport only. Phone
 // 412x915 and the Classic desktop Chats (1440x960), `wizard/smart-inbox` on, three Notifications alerts in Inbox.
-// The stand-in box answers as the Agent Service does: GET /wizard/v1/changes says that the chats moved, and the first
-// list read after that still gets the previous list. He opens an alert, replies, steps back; the run waits for 1.5 s
-// and then works on with nothing else moving. The chat is a working row in Sent and not in Inbox within 7 s, for the rest of
+// The stand-in box answers as the Agent Service does: GET /wizard/v1/changes says that the chats moved, and the list
+// it hands out is an older one: a new one is built only when one is asked for and the last is 3 s old, and the read that
+// starts it still gets the old one. GET /v1/runs/<id> says what the run does now. He opens an alert, replies, steps back; the run waits for 1.5 s
+// and then works on with nothing else moving. The chat is a working row in Sent and not in Inbox within 4 s, for the rest of
 // the run; the alert he answered is gone; the finished answer is in Inbox.
 // Other agents' lists (host profile, container, restricted) are read on the same call: a chat of each that waits and works
 // on at the same moments is running there too, not still waiting.
@@ -47,7 +48,7 @@ const report = { web, cases: [] };
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = shell;
       const entry = { stem, errors: [], writes: [] }; report.cases.push(entry);
-      THREADS = fresh(); NOTES = alerts(); REV = 1; RSTATUS = 'completed'; RLISTED = Object.fromEntries(ROUTED.map(a => [a, { rev: 1, status: RSTATUS }])); WAITERS = []; LISTED = { rev: 1, rows: listing() }; SENT = Object.entries(THREADS).map(([id, s], i) => ({ id: sid(String.fromCharCode(97 + i)), at: s.at - 60e3, source: 'typed', text: s.msgs[0][1], route: 'thread', decided_by: 'owner_words', rules_matched: ['typed'], tags: [], urgent: false, thread_id: id, record_id: null, state: 'done', wants_reply: true, answer: s.msgs[1][1] }));
+      THREADS = fresh(); NOTES = alerts(); REV = 1; RSTATUS = 'completed'; RLISTED = Object.fromEntries(ROUTED.map(a => [a, { rev: 1, at: Date.now(), status: RSTATUS }])); WAITERS = []; LISTED = { rev: 1, at: Date.now(), rows: listing() }; SENT = Object.entries(THREADS).map(([id, s], i) => ({ id: sid(String.fromCharCode(97 + i)), at: s.at - 60e3, source: 'typed', text: s.msgs[0][1], route: 'thread', decided_by: 'owner_words', rules_matched: ['typed'], tags: [], urgent: false, thread_id: id, record_id: null, state: 'done', wants_reply: true, answer: s.msgs[1][1] }));
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -108,12 +109,14 @@ const report = { web, cases: [] };
           if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
           const of = u.searchParams.get('agent');
           if (p === '/wizard/hermes/api/sessions' && ROUTED.includes(of)) {
-            const was = RLISTED[of]; if (was.rev !== REV) RLISTED[of] = { rev: REV, status: RSTATUS };
+            const was = RLISTED[of]; if (was.rev !== REV && Date.now() - was.at >= 3000) RLISTED[of] = { rev: REV, at: Date.now(), status: RSTATUS };
             return r.fulfill({ json: { data: [{ id: 'qa-' + of, agent: of, title: of, status: was.status, ...(was.status === 'completed' ? {} : { wizard_run_id: 'run-' + of, wizard_last_run_status: was.status }), updated_at: iso(now - M), message_count: 1, preview: 'hi' }], has_more: false } });
           }
-          if (p === '/wizard/hermes/api/sessions') { const rows = LISTED.rows; if (LISTED.rev !== REV) LISTED = { rev: REV, rows: listing() }; return r.fulfill({ json: { data: rows, has_more: false } }); }
+          if (p === '/wizard/hermes/api/sessions') { const rows = LISTED.rows; if (LISTED.rev !== REV && Date.now() - LISTED.at >= 3000) LISTED = { rev: REV, at: Date.now(), rows: listing() }; return r.fulfill({ json: { data: rows, has_more: false } }); }
           const ev = /^\/wizard\/hermes\/v1\/runs\/([^/]+)\/events$/.exec(p);
           if (ev) return r.fulfill({ status: 200, contentType: 'text/event-stream', body: THREADS[entry.chat]?.status !== 'completed' ? ': working\n\n' : 'event: run.completed\ndata: {"status":"completed"}\n\n' });
+          const rr = /^\/wizard\/hermes\/v1\/runs\/run-(host-profile|container|restricted)$/.exec(p);
+          if (rr) return r.fulfill({ json: { run_id: 'run-' + rr[1], session_id: 'qa-' + rr[1], status: RSTATUS } });
           const rm = /^\/wizard\/hermes\/v1\/runs\/([^/]+)$/.exec(p);
           if (rm) { return r.fulfill({ json: { run_id: rm[1], session_id: entry.chat, status: THREADS[entry.chat]?.status || 'completed' } }); }
           const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
@@ -149,8 +152,8 @@ const report = { web, cases: [] };
         for (let i = 0; i < 50 && !entry.chat; i++) await nap(100);
         assert.ok(entry.chat, 'the reply started a chat: ' + JSON.stringify(entry.writes.slice(-6)));
         await nap(900); if (phone) await vis('[data-chback]').click();
-        // From 7 s after the wait ended until the run answers, nothing on the box moves: the chat is not an Inbox row.
-        while (!entry.goesOnAt || Date.now() < entry.goesOnAt + 7000) await nap(100);
+        // From 4 s after the wait ended until the run answers, nothing on the box moves: the chat is not an Inbox row.
+        while (!entry.goesOnAt || Date.now() < entry.goesOnAt + 4000) await nap(100);
         entry.working = [];
         while (!entry.doneAt && Date.now() < entry.goesOnAt + 14000) { entry.working.push(await look()); await nap(500); }
         entry.routed = await page.evaluate(ids => ids.map(id => (window.WizLive.agentSessions[id] || []).map(s => s.status).join()), ROUTED);

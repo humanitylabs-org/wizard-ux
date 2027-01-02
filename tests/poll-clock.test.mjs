@@ -214,12 +214,12 @@ test('a part that stops moving is told once more, and again for a slow box, neve
   for (let i = 0; i < 6; i++) { await move(); await h.advance(2990); }
   assert.deepEqual(at, []);
   await h.advance(60000);
-  assert.deepEqual(at.map(x => x[0]), [4510, 12010], 'counted from the last change, then nothing more');
+  assert.deepEqual(at.map(x => x[0]), [3210, 5010, 12010], 'counted from the last change, then nothing more');
   assert.deepEqual(at[0][1], ['sessions']);
   assert.equal(other.length, 0, 'a part that did not move is not told');
   // Hidden meanwhile: nothing is read (showing the page reads everything).
   await move(); h.setHidden(true); await h.advance(60000);
-  assert.equal(at.length, 2);
+  assert.equal(at.length, 3);
   h.setHidden(false); off(); await h.advance(10); await move(); await h.advance(60000);
-  assert.equal(at.length, 2, 'unsubscribed');
+  assert.equal(at.length, 3, 'unsubscribed');
 });

@@ -96,9 +96,10 @@
   const PARTS = ['sessions', 'seen', 'inbox', 'schedules', 'preferences', 'workspaces', 'agents', 'channels', 'restart'];
   const feed = { state: 'unknown', rev: '', parts: null, at: 0, fails: 0 };
   const subs = new Map(), stateSubs = new Set(), quietSubs = new Map();
-  // After a part's last change: longer than the 2-4 s between two changes of a working run, so a busy box is not read
-  // twice; the second one is for a box that was slow to build its new list.
-  const QUIET = [4500, 12000];
+  // After a part's last change. The box builds a new list only when one is asked for and its last is 3 s old, so the
+  // first of these can still get the old one (and starts the new one), the second gets the new one, and the third is for
+  // a box that was slow to build it. A working run moves every 2-4 s, which puts them off.
+  const QUIET = [3200, 5000, 12000];
   let quietTs = [], quietParts = new Set();
   function settleLater(changed) {
     const mine = changed.filter(p => quietSubs.get(p)?.size); if (!mine.length) return;

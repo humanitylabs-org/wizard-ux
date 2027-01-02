@@ -405,6 +405,7 @@
     const mv = typeof MOVED !== 'undefined' && MOVED.get(s.id); if (mv && (mv.agent ? s.agent === mv.agent : !otherAgent(s.agent || ''))) s.hidden = false; // wizard-ux#2816
     if (typeof holdApply === 'function') holdApply(s); // wizard-ux issue 2063 (tests slice applyLocal without it)
     if (typeof doneApply === 'function') doneApply(s); // wizard-ux issue 2166 (tests slice applyLocal without it)
+    if (typeof runWait === 'function') runWait(s); // wizard-ux issue 3462 (tests slice applyLocal without it)
     applyPend(s);
     // A Stop James asked for shows as “Stopping…” until Wizard reports the run settled (max 2 min).
     const st = s.runId && STOPPING.get(s.runId);
@@ -537,6 +538,7 @@
    * exists, released if the take turns out empty or becomes a phone command, and never longer than TAP_MAX. */
   const TAPS = new Map(); // sessionId -> { at, until }
   const CANCELLING = new Set(); // sessionIds whose pending send the owner stopped before its run existed
+  let runWait = null; // set beside stopMarks: a row the list calls waiting is asked about by its run (live-streams.js waitApply, issue 3462)
   let stopMarks = null; // set by L.cancelSend's block below
   const TAP_MAX = 60e3;
   const RELEASED = new Set(); // outbox item ids whose hold is over (so a later outbox change doesn't re-hold them)
@@ -1762,8 +1764,8 @@
   LIST_CLOCK?.onTick(() => { if (!document.hidden && LIST_CLOCK.changes.live() && Date.now() - (L.at || 0) >= 110e3) L.refresh(); });
   // outbox.js loads after this file: follow it once every script has run.
   /* streams: moved to live-streams.js (wizard-ux issue 1665), called once here */
-  const { applyStopMarks, pendingFor, STOP_MARK_MS, STOP_MARKS, withdrawSends } = window.WizCore.liveParts.streams({ AG, iso, L, otherAgent, PEND, PEND_MAX, RELEASED, req, syncPending, unPend });
-  stopMarks = applyStopMarks;
+  const { applyStopMarks, pendingFor, STOP_MARK_MS, STOP_MARKS, waitApply, withdrawSends } = window.WizCore.liveParts.streams({ AG, iso, L, otherAgent, PEND, PEND_MAX, RELEASED, req, syncPending, unPend });
+  stopMarks = applyStopMarks; runWait = waitApply;
   L.cancelSend = async (sid, runId = '') => {
     const OB = window.WosOutbox;
     if (!sid || CANCELLING.has(sid)) return { outcome: 'busy', runIds: [], items: [] };
