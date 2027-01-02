@@ -54,8 +54,9 @@ window.WizCore.chatsParts.readylist = function ({ agentName, agentRec, ago, AGS,
   const notesNow = () => { try { return JSON.stringify(window.WosBell?.items?.() || []); } catch (_) { return ''; } };
   function notes() {
     const on = !!window.WosSkinHost?.inboxList;
-    // (told at every read of the bell, also one that brought nothing new: the list already shows those, issue 3459)
-    if (on && !notesOff && window.WosBell?.watch) { notesSig = notesNow(); notesOff = window.WosBell.watch(() => { const sig = notesNow(); if (sig && sig === notesSig) return; notesSig = sig; clearTimeout(notesT); notesT = setTimeout(() => { for (const id of Object.keys(CH)) { const w = W[id]; if (w && !w.thread && !holdList(id)) renderChats(w); } }, 60); }); }
+    // The first read after a start brings what the list already shows: no redraw (issue 3459). Only that one: later the list
+    // also moves with these reads, such as a finished answer coming back to Inbox (tests/qa-alert-reply-leaves.cjs).
+    if (on && !notesOff && window.WosBell?.watch) { notesSig = notesNow(); notesOff = window.WosBell.watch(() => { const same = notesSig && notesSig === notesNow(); notesSig = ''; if (same) return; clearTimeout(notesT); notesT = setTimeout(() => { for (const id of Object.keys(CH)) { const w = W[id]; if (w && !w.thread && !holdList(id)) renderChats(w); } }, 60); }); }
     else if (!on && notesOff) { notesOff(); notesOff = null; }
     if (!on) return null;
     const all = (window.WosBell?.items?.() || []).filter(i => i && i.id && !i.archived);
