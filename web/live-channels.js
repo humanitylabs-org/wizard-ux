@@ -505,11 +505,14 @@ window.WizCore.liveParts.channels = function () {
      * feedback(id, action): PATCH <id> {action: not_urgent | should_alert}; the box answers with the record and how many
      * examples each kind now has. A 404 (WIZARD_AGENT_INBOX=0, an older box) is an empty list. */
     const FB = new Set(['not_urgent', 'should_alert']), LATER = new Set(['fyi', 'note']);
+    // Where an alert came from (wizard-os#2046): a page of this box or an https page. The Alerts and Later list links
+    // (?inbox=) are no source: they say only where the record itself is listed.
+    const source = v => { const l = href(v) || (typeof v === 'string' && /^https:\/\/\S{1,600}$/i.test(v) ? v : ''); return /\/wizard-os-home\/\?inbox=/.test(l) ? '' : l; };
     const alertRec = r => r && typeof r === 'object' && RID.test(r.id) && typeof r.kind === 'string'
       ? { id: r.id, kind: r.kind, agent: typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', thread: typeof r.thread_id === 'string' && SID.test(r.thread_id) ? r.thread_id : '',
         title: str(r.title, 120), ask: str(r.ask || r.last_update, 300), severity: str(r.severity, 12), collapsed: r.alert_collapsed === true, extra: cnt(r.alert_extra),
-        feedback: FB.has(r.feedback) ? r.feedback : '', link: href(r.link), state: str(r.state, 12), updatedAt: num(r.updated_at) || num(r.created_at), ...(r.failed === true ? { failed: true } : {}) } : null;
-    const al = { records: [], ok: false, gone: false, at: 0, busy: null };
+        feedback: FB.has(r.feedback) ? r.feedback : '', link: source(r.link), state: str(r.state, 12), updatedAt: num(r.updated_at) || num(r.created_at), ...(r.failed === true ? { failed: true } : {}) } : null;
+    const al = { records: [], ok: false, gone: false, at: 0, busy: null }, leaving = new Set(); // leaving: dismissals on their way
     function readAlerts() {
       if (al.busy) return al.busy;
       al.at = now();
@@ -517,7 +520,7 @@ window.WizCore.liveParts.channels = function () {
       al.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?kind=alert&state=new,surfaced&limit=50', { cache: 'no-store' })).json();
-          al.records = (Array.isArray(j?.records) ? j.records : []).map(alertRec).filter(r => r && r.kind === 'alert').sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
+          al.records = (Array.isArray(j?.records) ? j.records : []).map(alertRec).filter(r => r && r.kind === 'alert' && !leaving.has(r.id)).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
           al.ok = true; al.gone = false;
         } catch (e) { if (e?.status === 404) { al.records = []; al.ok = true; al.gone = true; } }
         finally { al.busy = null; if (changed()) tell(); }
@@ -526,6 +529,29 @@ window.WizCore.liveParts.channels = function () {
       return al.busy;
     }
     function alertState() { if (!al.busy && now() - al.at >= span(every)) readAlerts(); return al; }
+    /* Dismiss on the urgent alert strip (wizard-os#2046): PATCH <id> {action: archive}. The alert leaves on the tap frame
+     * and a read that went out earlier can't bring it back; a 404 (cleared on another device) is done too, any other
+     * error puts it back. It teaches the alert rules nothing (Not urgent does). undismiss(record), its Undo: `snooze` is
+     * the box's way back to waiting, as in restoreThread. Each tap is its own write (core/write-guard.js). */
+    const alertPatch = (id, action) => req(`/wizard/v1/agent-inbox/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `inbox-alert-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }, body: JSON.stringify({ action }) });
+    const alertPut = r => { al.records = al.records.filter(x => x.id !== r.id).concat(r).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1)); };
+    async function alertSettled() { while (al.busy) await al.busy; al.at = 0; }
+    async function dismiss(id) {
+      const was = al.records.find(r => r.id === id); if (!was) return;
+      let failed = null;
+      leaving.add(id); al.records = al.records.filter(r => r.id !== id); tell();
+      try { await alertPatch(id, 'archive'); } catch (e) { if (e?.status !== 404) failed = e; }
+      await alertSettled(); leaving.delete(id);
+      if (failed) { alertPut(was); tell(); }
+      readAlerts();
+      if (failed) throw failed;
+    }
+    async function undismiss(r) {
+      alertPut(r); tell();
+      try { await alertPatch(r.id, 'snooze'); }
+      catch (e) { al.records = al.records.filter(x => x.id !== r.id); tell(); throw e; }
+      finally { await alertSettled(); readAlerts(); }
+    }
     const alerts = agent => alertState().records.filter(r => r.agent === (agent || 'hermes'));
     async function later() {
       const j = await (await req('/wizard/v1/agent-inbox?state=new,surfaced&limit=200', { cache: 'no-store' })).json();
@@ -625,7 +651,7 @@ window.WizCore.liveParts.channels = function () {
     }
     const background = agent => { if (!bg.busy && now() - bg.at >= span(every)) readBackground(); return bg.rows.filter(r => r.agent === (agent || 'hermes')); };
     const privateDefault = () => state().privateDefault;
-    return { state, records, read, fresh, move, place, placedAt, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
+    return { state, records, read, fresh, move, place, placedAt, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, dismiss, undismiss, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
   }
   /* ---- sent log (wizard-ux issue 1778) ----
    * The box's Sent log (wizard-agent-service issue 607, same switch as the agent inbox): one row per capture the owner

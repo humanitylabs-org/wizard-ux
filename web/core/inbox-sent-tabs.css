@@ -26,14 +26,24 @@ html:root:root .ch-list.ch-ist > .ch-tbar .ch-tbar-n {
   color: var(--wz-text-secondary, var(--ink-2)); font: 500 1rem / 1.2 var(--wz-font-ui, inherit); font-variant-numeric: tabular-nums;
 }
 html:root:root .ch-list.ch-ist > .ch-alstrip {
-  flex: none; display: flex; align-items: center; gap: 8px; width: 100%; height: 33px; margin: 0; padding: 0 14px 3px 16px; box-sizing: border-box;
-  border: 0; border-radius: 0; background: color-mix(in srgb, color(srgb 1.0000 0.7451 0.3333) 12%, transparent); color: light-dark(color(srgb 0.4784 0.3098 0.0000), color(srgb 1.0000 0.8353 0.5647)); font: 500 .8125rem / 1 var(--wz-font-ui, inherit);
-  text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  flex: none; display: flex; align-items: stretch; width: 100%; height: 33px; margin: 0; padding: 0; box-sizing: border-box;
+  background: color-mix(in srgb, color(srgb 1.0000 0.7451 0.3333) 12%, transparent); color: light-dark(color(srgb 0.4784 0.3098 0.0000), color(srgb 1.0000 0.8353 0.5647));
 }
+html:root:root .ch-list.ch-ist > .ch-alstrip > button {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 0 3px; border: 0; border-radius: 0; background: none; color: inherit;
+  font: 500 .8125rem / 1 var(--wz-font-ui, inherit); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+html:root:root .ch-list.ch-ist > .ch-alstrip > .ch-alstrip-o { flex: 1; min-width: 0; padding-left: 16px; }
+html:root:root .ch-list.ch-ist > .ch-alstrip > .ch-alstrip-x { flex: none; width: 44px; justify-content: center; }
 html:root:root .ch-list.ch-ist > .ch-alstrip svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html:root:root .ch-list.ch-ist > .ch-alstrip .ch-alstrip-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-html:root:root .ch-list.ch-ist > .ch-alstrip:active { background: color-mix(in srgb, color(srgb 1.0000 0.7451 0.3333) 20%, transparent); }
-html:root:root .ch-list.ch-ist > .ch-alstrip:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+html:root:root .ch-list.ch-ist > .ch-alstrip > button:active { background: color-mix(in srgb, color(srgb 1.0000 0.7451 0.3333) 20%, transparent); }
+html:root:root .ch-list.ch-ist > .ch-alstrip > button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+/* The same alerts in full, on a box without an Alerts list (wizard-os#2046), and a title that opens its source. */
+html:root .ch-sheet-b.ch-alsheet { max-height: 80%; overflow-y: auto; overscroll-behavior: contain; }
+html:root .ch-alsheet .ch-sheet-t { white-space: normal; overflow-wrap: anywhere; }
+html:root .ch-alsheet section + section { margin-top: 8px; border-top: 1px solid var(--wz-border, var(--line-2)); }
+html:root .ch-sweep .ch-sw-t b .ch-al-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; cursor: pointer; }
 html:root:root .ch-list.ch-ist > .ch-fab:not(#_), html:root:root .ch-list > .ch-tagfab > .ch-fab:not(#_) {
   width: 52px; height: 52px; border-radius: 50%; background: color(srgb 0.8980 0.8627 1.0000); color: color(srgb 0.0902 0.0706 0.1216);
   box-shadow: 0 6px 18px color-mix(in srgb, black 30%, transparent);

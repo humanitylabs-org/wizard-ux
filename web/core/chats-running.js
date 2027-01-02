@@ -264,7 +264,8 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     try { s.laterList = await LIVE.agentInbox.later(); } catch (_) { s.laterOpen = false; toast('!', 'Couldn’t read the Later list · try again', 3200); }
     sweepRepaint();
   }
-  // The Alerts channel (kind alerts) shows the alert records still waiting on top of its posts' end, newest first.
+  // The Alerts channel (kind alerts) shows the alert records still waiting on top of its posts' end, newest first. A title
+  // opens the alert's chat, else its source ([data-chalopen], core/chats-sent.js).
   function alertsChan(open) {
     if (!open || open.general || open.agentFeed || !LIVE.agentInbox?.alerts) return false;
     const st = typeof chanStore === 'function' ? chanStore() : null;
@@ -274,7 +275,7 @@ window.WizCore.chatsParts.running = function ({ actUndo, ago, ch, CH, chanStore,
     if (!alertsChan(open)) return '';
     const list = LIVE.agentInbox.alerts(typeof storeAgent === 'function' ? storeAgent(open.agent) : (open.agent || 'hermes'));
     if (!list.length) return '';
-    return `<section class="appr ch-sweep ch-alerts" role="group" aria-label="Alerts now" data-morph-key="alerts-now"><b>Alerts now</b><ul class="ch-sw-l">${list.map(r => `<li class="ch-sw-i ch-al-i${r.collapsed ? ' collapsed' : ''}" data-morph-key="al:${esc(r.id)}"><div class="ch-sw-t"><b>${r.agent === 'hermes' && r.thread && LIVE.sessions?.some?.(x => x.id === r.thread) ? `<a href="/wizard-os-home/?session=${encodeURIComponent(r.thread)}" class="wsl" data-session="${esc(r.thread)}">${esc(r.title || 'Alert')}</a>` : esc(r.title || 'Alert')}</b>${r.collapsed ? `<span class="ch-sw-age ch-al-n" title="${r.extra} more alerts today">${r.extra}</span>` : ''}</div>${r.ask ? `<p class="ch-sw-ask">${esc(r.ask)}</p>` : ''}${alertFbHtml(r.id, 'not_urgent')}</li>`).join('')}</ul></section>`;
+    return `<section class="appr ch-sweep ch-alerts" role="group" aria-label="Alerts now" data-morph-key="alerts-now"><b>Alerts now</b><ul class="ch-sw-l">${list.map(r => `<li class="ch-sw-i ch-al-i${r.collapsed ? ' collapsed' : ''}" data-morph-key="al:${esc(r.id)}"><div class="ch-sw-t"><b>${r.agent === 'hermes' && r.thread && LIVE.sessions?.some?.(x => x.id === r.thread) ? `<a href="/wizard-os-home/?session=${encodeURIComponent(r.thread)}" class="wsl" data-session="${esc(r.thread)}">${esc(r.title || 'Alert')}</a>` : r.link ? `<button type="button" class="ch-al-open" data-chalopen="${esc(r.id)}">${esc(r.title || 'Alert')}</button>` : esc(r.title || 'Alert')}</b>${r.collapsed ? `<span class="ch-sw-age ch-al-n" title="${r.extra} more alerts today">${r.extra}</span>` : ''}</div>${r.ask ? `<p class="ch-sw-ask">${esc(r.ask)}</p>` : ''}${alertFbHtml(r.id, 'not_urgent')}</li>`).join('')}</ul></section>`;
   }
   async function alertFeedback(id, action, collapsed = false) {
     if (ALFB.busy[id] || ALFB.done.has(id)) return;

@@ -68,9 +68,11 @@ test('the urgent alert strip: only while an alert waits for the main agent; it n
   assert.equal(part({}).topTabs.alertStrip(), '', 'none waiting: no strip');
   assert.equal(part({ alerts: [{ ...at('r', 'Routed'), agent: 'box' }] }).topTabs.alertStrip(), '', 'another agent\u2019s alert: no strip');
   const one = part({ alerts: [at('a', 'Front door <unlocked>')] }).topTabs.alertStrip();
-  assert.match(one, /^<button type="button" class="ch-alstrip" data-chalstrip/);
+  assert.match(one, /^<div class="ch-alstrip" role="group"/);
+  assert.match(one, /<button type="button" class="ch-alstrip-o" data-chalstrip="a" aria-label=/, 'opens the alert it names');
+  assert.match(one, /<button type="button" class="ch-alstrip-x" data-chaldismiss="a" aria-label="Dismiss alert: Front door &lt;unlocked&gt;"/, 'dismisses the alert it names');
   assert.match(one, /<span class="ch-alstrip-t">Front door &lt;unlocked&gt;<\/span>/, 'escaped title');
-  assert.equal((one.match(/<svg/g) || []).length, 2, 'warning icon and chevron');
+  assert.equal((one.match(/<svg/g) || []).length, 3, 'warning icon, chevron and dismiss');
   const many = part({ alerts: [at('a', 'Front door'), at('b', 'More alerts today', { collapsed: true, extra: 3 })] }).topTabs.alertStrip();
   assert.match(many, /5 urgent alerts · Front door/, 'a collapsed record counts what it holds');
   // A box whose default agent is private: its alert records keep that agent's id and still make the strip, newest first.
