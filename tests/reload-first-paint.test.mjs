@@ -9,7 +9,7 @@ import { createDocument } from './fixtures/mini-dom.mjs';
 import { block } from './fixtures/source-slice.mjs';
 const read = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
 
-const PICTURE = { v: 1, w: 412, h: 892, place: 'd1|1', top: 0,
+const PICTURE = { v: 1, w: 412, h: 892, place: 'd1|1', top: 0, count: 336,
   desks: '<main id="desks"><div id="track"><section class="desk"><div class="ch-list"><div class="ch-scroll"><div class="ch-row-wrap"><button data-chopen="s1">One</button></div></div></div><script>bad()</script><b onclick="bad()" id="secL">x</b></section></div></main>',
   dock: '<div id="dock"><div id="orbWrap"><img class="orb orb-kept"><span id="orbApp" class="orb-app"><b></b></span></div></div>', root: { 'data-skin-frame': 'borderless', 'data-shell': 'desktop' }, vars: [['--sk-space', '1']] };
 function page({ stored = PICTURE, search = '', hash = '', width = 412, place = ['d1', 1], orb = null, shell = 'phone', stalled = false } = {}) {
@@ -32,7 +32,7 @@ function page({ stored = PICTURE, search = '', hash = '', width = 412, place = [
 
 test('a reload shows the kept list and the orb before the shell runs, and takes them away in one step', () => {
   const p = page();
-  assert.equal(p.pictures(), 2, 'the list and the bottom bar');
+  assert.equal(p.pictures(), 2, 'the list and the bottom bar'); assert.equal(p.P.count, 336, 'the title keeps its number until the first read');
   assert.equal(p.P.shown, true); assert.equal(p.P.short, true);
   const kept = p.document.querySelector('[data-boot-picture]');
   assert.equal(kept.getAttribute('aria-hidden'), 'true', 'a picture: a screen reader waits for the real list');

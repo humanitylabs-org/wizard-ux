@@ -18,7 +18,7 @@
   const read = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   // The desk the shell will open on (app.js reads the same two).
   const place = () => `${read('wos.idxDesk')}|${read('wos.idx4')}`;
-  let shown = null, tapped = '', top = 0, short = false, orb = null; const reads = new Map();
+  let shown = null, tapped = '', top = 0, short = false, orb = null, count = 0; const reads = new Map();
 
   function show() {
     if (!phone() || location.search || location.hash) return; // a link opens something else
@@ -42,7 +42,8 @@
     for (const el of box.content.querySelectorAll('.orb-fallback')) el.setAttribute('src', window.WizFileVersions?.add('orb-still.png') || 'orb-still.png');
     shown = [...box.content.children];
     for (const el of shown) { el.dataset.bootPicture = ''; el.setAttribute('aria-hidden', 'true'); }
-    device.classList.add('boot-picture'); device.append(...shown);
+    device.classList.add('boot-picture', 'boot-drawn'); device.append(...shown);
+    count = p.place === place() && +p.count || 0;
     const sc = shown[0].querySelector('.ch-scroll'); top = p.top || 0; if (sc && top) sc.scrollTop = top;
     if (!top && shown[0].querySelector('.ch-list')) {
       short = true; let due = 0;
@@ -91,7 +92,7 @@
     if (moving()) { requestAnimationFrame(clear); return; }
     const at = swiped ? shown[0].querySelector('.ch-scroll')?.scrollTop : null;
     for (const el of shown) el.remove();
-    shown = null; device.classList.remove('boot-picture'); device.removeEventListener('click', tap, true); device.removeEventListener('scroll', finger, true);
+    shown = null; device.classList.remove('boot-picture'); setTimeout(() => device.classList.remove('boot-drawn'), 4000); device.removeEventListener('click', tap, true); device.removeEventListener('scroll', finger, true);
     for (const t of ['touchstart', 'touchend', 'touchcancel']) removeEventListener(t, finger, true);
     const list = at === null ? null : inFront().sc; if (list) list.scrollTop = at;
     const row = tapped ? [...document.querySelectorAll('#desks [data-chopen]')].find(r => r.dataset.chopen === tapped) : null; tapped = '';
@@ -124,7 +125,7 @@
     el.querySelector(':scope > .ch-ptr')?.before(now);
     const outer = main.cloneNode(false), track = document.getElementById('track').cloneNode(false);
     track.style.transform = 'none'; copy.style.order = '0'; track.append(copy); outer.append(track);
-    return { html: outer.outerHTML, top: Math.round(sc.scrollTop) };
+    return { html: outer.outerHTML, count: +list.querySelector('.ch-tbar-n')?.textContent || 0, top: Math.round(sc.scrollTop) };
   }
   function dockPicture() {
     const d = document.getElementById('dock').cloneNode(true), fallback = d.querySelector('#orbFallback');
@@ -139,13 +140,15 @@
       if (!device || shown || !phone() || !innerWidth || device.dataset.voice && device.dataset.voice !== 'idle') return;
       const list = listPicture(ids), style = root.style, looks = {};
       for (const a of root.attributes) if (a.name.startsWith('data-')) looks[a.name] = a.value;
-      const text = JSON.stringify({ v: 1, w: innerWidth, h: innerHeight, place: place(), desks: list?.html || '', top: list?.top || 0, dock: dockPicture(), root: looks,
+      const text = JSON.stringify({ v: 1, w: innerWidth, h: innerHeight, place: place(), desks: list?.html || '', top: list?.top || 0, count: list?.count || 0, dock: dockPicture(), root: looks,
         vars: [...style].filter(k => k.startsWith('--')).map(k => [k, style.getPropertyValue(k)]) });
       kept = spot();
       if (text.length < MAX) localStorage.setItem(KEY, text); else localStorage.removeItem(KEY);
     } catch (_) { try { localStorage.removeItem(KEY); } catch (_) {} }
   }
   window.WizBootPicture = Object.freeze({ save, done, moved: () => kept !== spot(), get shown() { return !!shown; }, keepOrb,
+    // How many chats the list's title said. The stored list holds the newest only, so until the first read it would say fewer.
+    get count() { return count; },
     // This phone's orb as it last rested, while the picture shows it: orb.js goes on from it.
     get orb() { return shown ? orb : null; },
     // The list is shown from its top: the shell's first drawing behind it needs a screenful of rows, no more.
