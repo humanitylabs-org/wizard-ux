@@ -899,14 +899,16 @@
      * small reads that land before it repainted that same stored list up to ten times, in the seconds the owner wants
      * to tap. They wait for the read: one repaint with everything. Over at once on a touch or a key, on a failed
      * read, or after `ms`. The look's switches, still loading, redraw the same list: they count too. quiet(true): what the caller would draw is in that repaint; quiet(fn): runs fn then, once. */
-    quietBoot(ms = 2500) {
+    quietBoot(ms = 8000) {
       if (!this.cached || this.error || bootQuiet) return;
       const end = () => this.quietEnd();
       bootQuiet = { due: true, later: new Set(), end, timer: setTimeout(end, ms) };
       for (const t of ['pointerdown', 'keydown']) addEventListener(t, end, true);
       addEventListener('wos:experience', bootQuiet.look = () => { if (this.quietOver()) end(); });
     },
-    quietOver() { return !!this.error || (!this.cached && window.WosExperience?.loading !== true); },
+    // While the other agents' lists have their head start, so the one repaint holds them too.
+    quietHold(on) { if (bootQuiet) bootQuiet.held = on; },
+    quietOver() { return !!this.error || (!this.cached && !bootQuiet?.held && window.WosExperience?.loading !== true); },
     quiet(fn) {
       if (bootQuiet && this.quietOver()) this.quietEnd();
       if (!bootQuiet) return false;
@@ -1081,6 +1083,7 @@
           const early = !this.ok && full ? async page => { const [d, r] = await side; if (!merge(readLocal(), merge(this.seen, r))) return; apply(page, d, r); emitIfChanged(); } : null;
           const got = await fetchSessions(full, '', early);
           const [deferred, remote] = await side;
+          if (fromSnap) this.quietHold?.(true);
           apply(got, deferred, remote);
           // Paint the ordinary list and start routed reads without waiting for saved-result discovery.
           void mergeBackgroundResults(() => this.sessions).then(() => {
@@ -1093,6 +1096,7 @@
           const A = typeof AG === 'function' ? AG() : null; if (A?.ready && (A.restored || A.error)) void A.load?.();
           const agents = this.refreshAgents(deferred);
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
+          this.quietHold?.(false);
           emitIfChanged();
           await agents;
           if (typeof writeAgentSnap === 'function' && Date.now() - (this.agentSnapAt || 0) > SNAP_EVERY) { this.agentSnapAt = Date.now(); writeAgentSnap(this); } // (tests slice refresh without it)
