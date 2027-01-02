@@ -32,6 +32,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     if (!el) return;
     if (el.dataset) delete el.dataset.draftFor; // a list holds no thread's box: the next thread paint reads its own draft (issue 1444)
     if (H.renderView?.(w, el, () => renderChatList(w, el), 'list')) return;
+    // A reload's first moments (live.js quietBoot, issue 3459): this same stored list is already drawn; the next repaint brings
+    // everything at once.
+    if (!side && ch(w.id).listRoot && ch(w.id).listRoot === el.firstElementChild && LIVE.quiet?.(true)) return;
     ch(w.id).heldList = false;
     H.threadShown?.(w.id, null); // the list is showing: nothing is bound to this window
     if (typeof actAllAgents === 'function') actAllAgents(w, side); // Activity shows every agent (issue 1336)
@@ -346,13 +349,13 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
       // (typeof: tests run this function cut out of the file, without the document-scroll adapter around it.)
       if (typeof chatVars.docOwner !== 'undefined' && chatVars.docOwner && androidDocument && (chatVars.docOwner === el || chatVars.docOwner.contains(el))) syncDocumentThread();
       restoreSheet(el, keepSheet);
-      if (restoreListPlace(el.querySelector('.ch-scroll'), place)) c.listPending = null;
+      if (restoreListPlace(el.querySelector('.ch-scroll'), place, true)) c.listPending = null;
       // After a reload the rows come from the snapshot or the first read, which can take a few seconds.
       else if (c.listPending !== place) holdListPlace(w, el, place, fresh ? 8000 : 3000);
     }
     PW?.paint(w.id, el);
     window.WizCore?.chatsUndo?.painted?.(w.id, el); // an archive's Undo stays docked above this window's tabs (wizard-ux issue 2625)
-    window.WizCore?.pillBar?.place?.(el); // the AI chats pill bar centred between the left edge and the + (wizard-ux issue 2348)
+    (window.WizCore?.pillBar?.placeSoon || window.WizCore?.pillBar?.place)?.(el); // the AI chats pill bar centred between the left edge and the + (wizard-ux issue 2348)
     if (chanOn && typeof chanHold === 'function') chanHold(w.id); // a channel's feed holds its place (issue 1263)
     bindFocusStrip(el);
     window.WosSkinHost?.rendered('list', el);

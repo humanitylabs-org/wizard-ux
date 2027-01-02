@@ -961,3 +961,8 @@ html[data-shell="phone"] .wbar > .wtools > .wtool.wtool-ic[data-tool] { min-widt
 html[data-shell="phone"] .wbar > .wtools { position: relative; z-index: 1; }   /* the hit area may reach a few px past a slim bar */
 html[data-shell="phone"] .wbar > .wtools > .wtool-ic::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 html[data-shell="phone"] .wbar > .wtools > .wtool-ic.wtool-dot::after { right: 10px; }
+
+/* The last list, drawn before the shell has started (core/boot-picture.js, wizard-ux issue 3459). The shell draws itself
+   behind it, out of sight, then takes its place in one step. */
+.device.boot-picture > :is(#desks, #dock):not([data-boot-picture]) { opacity: 0 !important; }
+[data-boot-picture], [data-boot-picture] :not(.ch-spin) { animation: none !important; transition: none !important; }

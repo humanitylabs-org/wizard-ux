@@ -43,8 +43,11 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     return window.WizChatsListModel.unreadThreads(drawn ? drawn(g.ready) : g.ready, actUnread);
   }
   function activityReadyRows(live) { return activityReadyGroups(live)?.ready || null; }
-  function activityReadyGroups(live) {
-    const L = live || LIVE, M = window.WizChatsListModel;
+  // Once per repaint (live.js oneLook, issue 3459): every badge, Home and the Sent tab ask for these same groups.
+  const once = (L, key, make) => { const seen = L?.look; if (!seen) return make(); if (!seen.has(key)) seen.set(key, make()); return seen.get(key); };
+  function activityReadyGroups(live) { const L = live || LIVE; return once(L, 'ready', () => readyGroupsNow(L)); }
+  function readyGroupsNow(L) {
+    const M = window.WizChatsListModel;
     if (!L?.ok || !M?.activityGroups) return null;
     // (the Chat view, humanitylabs-org/wizard-ux#3113: with its switch on the chat threads live in Chat, not Inbox)
     const chat = window.WizCore.chatTab?.on?.() ? window.WizCore.chatTab : null;
@@ -114,8 +117,8 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
   window.WizCore.autoArchived = s => autoArchived(s);
   /* What the Inbox shows right now: its thread ids plus, with Inbox rows, the waiting background tasks (thread and record
    * ids). The Sent tab leaves those out (WizChatsListModel.sentShown), so the two lists can't disagree. */
-  function inboxIds(live) {
-    const L = live || LIVE;
+  function inboxIds(live) { const L = live || LIVE; return new Set(once(L, 'inboxIds', () => inboxIdsNow(L))); }
+  function inboxIdsNow(L) {
     const g = activityReadyGroups(L);
     // Its Working rows too (issue 1810: a running thread no Sent row names is in Inbox › Working), never a held send.
     const out = new Set([...(g?.ready || []), ...(g?.working || []).filter(s => !globalThis.WizReach?.restartHeld?.(s))].map(s => s.id));

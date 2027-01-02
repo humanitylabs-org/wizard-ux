@@ -1127,4 +1127,7 @@
   }
   /* Who the agent orb talks to, and the app window in front; app-agentorb.js. */
   window.WizCore.appParts.agentorb({ $, agentInfo, APP, appAt, APPS, appVars, armBack, backStep, cancelVoice, CHATS, CHATS_APP, closeDesk, closeSheets, closeWin, deskOf, device, esc, FIELDS, framePage, goDesk, HOME, ico, LIVE, mainChats, openAgentChats, openApp, openChatsFiltered, openChatsList, openSettings, openWin, openWizardThread, orbTapBusy, orbWrap, overviewAdapter, phoneBack, secOf, showChats, startVoice, syncImmersive, toast, track, V, winApp, windowRefreshAdapter });
+  if (window.WizBootPicture?.shown) LIVE?.quietBoot?.();
+  window.WizBootPicture?.done(); // the shell is drawn: the picture of the last list steps aside (core/boot-picture.js)
 })();
+

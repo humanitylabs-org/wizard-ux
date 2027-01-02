@@ -31,9 +31,9 @@ window.WizCore.chatsParts.places = function ({ ch, elOf }) {
    * mid-transition on the phone) ignores scrollTop and sits at 0, and rows not painted yet clamp it short. Every
    * later paint then read that 0 as the place, so a reply or Done sent James to the top of Chats although Back kept
    * his spot (James, 24 Oct 2026). */
-  function restoreListPlace(sc, place) {
+  function restoreListPlace(sc, place, fresh = false) {
     if (!sc || !place) return true;
-    if (place.top < 1) { sc.scrollTop = 0; return true; }
+    if (place.top < 1) { if (!fresh) sc.scrollTop = 0; return true; } // (a list just made is at its top: no need to lay it out now)
     if (!sc.isConnected || !sc.getClientRects().length || !sc.clientHeight) return false;
     sc.scrollTop = place.top;
     const rows = [...sc.querySelectorAll('[data-chopen]')];

@@ -75,7 +75,15 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
     }
     return fit(dock, bar, 0, [dock, bar], () => { if (dock.isConnected) placeLike(dock); });
   }
-  return Object.freeze({ html, place, placeLike });
+  // After a list paint: in the frame that shows it, not in the middle of the paint (issue 3459: measuring there laid the
+  // whole page out once more).
+  let soonEl = null;
+  function placeSoon(el) {
+    if (typeof requestAnimationFrame !== 'function' || document.hidden) return place(el);
+    if (!soonEl) { soonEl = new Set(); requestAnimationFrame(() => { const all = soonEl; soonEl = null; for (const e of all) if (e?.isConnected !== false) place(e); }); }
+    soonEl.add(el);
+  }
+  return Object.freeze({ html, place, placeLike, placeSoon });
 })();
 window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, paintListsNow, projects, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the

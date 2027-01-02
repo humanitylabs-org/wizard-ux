@@ -52,13 +52,22 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   window.addEventListener('wizard:apps', () => { try { repaintNewDesks(true); } catch (_) {} });
   let lastUnsentSig = '';
   function onUnsentChange() {
+    // A reload's first moments (live.js quietBoot, issue 3459): the lists, Home and the moons come with its one repaint.
+    if (LIVE?.quiet?.(true)) { LIVE.quiet(unsentRest); return; }
     readNativeUnsent();
     if (appVars.sheet === 'settings') renderSettings();
     if (appVars.sheet === 'inbox') renderInbox();
     refreshHome(); renderMoons();
+    unsentThreads();
+    for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if (w.app === 'chats' && !w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el && el.querySelector('.ch-list')) CHATS.renderChatList(w, el); } }
+    tellUnsent();
+  }
+  const unsentRest = () => { readNativeUnsent(); unsentThreads(); tellUnsent(); };
+  function unsentThreads() {
     repaintNewDesks();
     for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if ((w.app === 'chats' || CHATS.isHosted(id)) && w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el) renderThread(w, el); } }
-    for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if (w.app === 'chats' && !w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el && el.querySelector('.ch-list')) CHATS.renderChatList(w, el); } }
+  }
+  function tellUnsent() {
     // Tell Android how many app messages are stuck, so it can say so in a notification while the app is closed.
     const failed = OUTBOX ? OUTBOX.unsent().filter(x => x.state === 'failed') : [];
     const sig = failed.map(x => x.id).join(',');
@@ -69,7 +78,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   window.__wosEverywhere = () => { if (appVars.sheet === 'settings') renderSettings(); return true; };
   /* home: moved to app-home.js (wizard-ux issue 1665), called once here */
   const { renderHome, bindLate: homeLate } = window.WizCore.appParts.home({ $, DOWL, gearBtn, live, LIVE, MON, refreshHome: (...a) => refreshHome(...a), sideCard, unsentCard });
-  const refreshHome = force => { if (!appVars.desks[HOME].wins.length) { const g = secOf(HOME)?.querySelector('.glance'); if (g) paintHome(g, renderHome()); } };
+  const refreshHome = force => { if (LIVE?.quiet?.(true)) return; if (!appVars.desks[HOME].wins.length) { const g = secOf(HOME)?.querySelector('.glance'); if (g) paintHome(g, renderHome()); } };
   // Home repaints go through the skin host so a tweak's home-main mount survives (plain innerHTML without one).
   function paintHome(el, html) { if (window.WosSkinHost?.paintHome) window.WosSkinHost.paintHome(el, html); else el.innerHTML = html; }
 

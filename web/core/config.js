@@ -31,9 +31,12 @@
   let live = false;
 
   // The zone the phone reports, or '' when it reports none (some WebViews), so the settings zone can take over.
-  const phoneZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+  // Asked for every row of every list, and slow to answer: kept for two seconds, so a trip still shows at once (issue 3459).
+  let zoneAt = -Infinity, zoneNow = '';
+  const phoneZone = () => { const t = Date.now(); if (!(Math.abs(t - zoneAt) < 2000)) { zoneAt = t; try { zoneNow = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { zoneNow = ''; } } return zoneNow; };
   const deviceZone = () => phoneZone() || 'UTC';
-  const zoneOk = z => { if (!z) return false; try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; } catch (e) { return false; } };
+  const zones = new Map();
+  const zoneOk = z => { if (!z) return false; if (!zones.has(z)) { let ok = true; try { new Intl.DateTimeFormat('en-US', { timeZone: z }); } catch (e) { ok = false; } zones.set(z, ok); } return zones.get(z); };
   const fmtCache = new Map();
   const fmt = z => {
     if (!fmtCache.has(z)) fmtCache.set(z, new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', weekday: 'short' }));

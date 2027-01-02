@@ -304,7 +304,7 @@
   const rel = () => document.querySelector?.('meta[name="wos-release"]')?.content || '';
   const read = url => {
     if (/profile\.json$/.test(url)) return fetchOnce(url); // a published profile can change; manifests cannot
-    if (/^[0-9a-f]{6,40}$/.test(rel())) url += (url.includes('?') ? '&' : '?') + 'v=' + rel();
+    if (/^[0-9a-f]{6,40}$/.test(rel())) url += (url.includes('?') ? '&' : '?') + 'v=' + (window.WizFileVersions?.of(url) || rel());
     if (!files.has(url)) files.set(url, fetchOnce(url).catch(() => fetchOnce(url, 30000)).catch(e => { files.delete(url); throw e; }));
     return files.get(url).then(v => JSON.parse(JSON.stringify(v)));
   };
@@ -367,7 +367,8 @@
   // Every id an owner can choose: the core features, then the catalog's switches (the order things load in: Notifications
   // in Chats stays ahead of the switches it came before when it was the catalog's, so the defaults load as they did).
   const switchIds = () => [...new Set([...coreIds(), ...(catalog?.tweaks || [])])];
-  const manifestOf = id => Object.hasOwn(CORE(), id) ? Promise.resolve(copy(CORE()[id])) : read(`tweaks/${id}/manifest.json`);
+  // The image build puts every manifest in the catalog (tools/stamp_assets.py, issue 3459): one file, not one each.
+  const manifestOf = id => Object.hasOwn(CORE(), id) ? Promise.resolve(copy(CORE()[id])) : catalog?.manifests?.[id] ? Promise.resolve(copy(catalog.manifests[id])) : read(`tweaks/${id}/manifest.json`);
   const canonical = id => aliases()[id] || id;
   const globalIds = () => [...new Set([...(catalog?.defaults || []), ...coreIds().filter(id => CORE()[id].default === true)])];
   const globalOff = id => (state.defaultsOff || []).includes(id);
@@ -541,7 +542,7 @@
         try { desktopMigration.materializedLayout = localStorage.getItem('wos.layout'); localStorage.setItem(DESKTOP_SEED, JSON.stringify(desktopMigration)); } catch (_) {}
       }
       const who = wornOwner();
-      catalog ||= await read('tweaks/catalog.json'); await readCore(); slots ||= await read('core/slots.json'); migrateDefaults(); migratePromoted();
+      await Promise.all([(async () => { catalog ||= await read('tweaks/catalog.json'); })(), readCore(), (async () => { slots ||= await read('core/slots.json'); })()]); migrateDefaults(); migratePromoted();
       // A preset pick uses the profile the installed list already warmed; other refreshes re-read it for news.
       const next = who ? await (warm === true && profileReads.has(who) ? profileReads.get(who) : read(`tweaks/${who}/profile.json`)) : null;
       if (seq !== generation) return;
@@ -626,6 +627,8 @@
     // The shell files this page read through here (tweak catalog, manifests, core features), as full addresses: the
     // offline keeper (live.js, wizard/keep-chats-offline) hands them to the shell worker so switches still read offline.
     readFiles() { return [...files.keys()].map(u => new URL(u, document.baseURI).href); },
+    // Whether the switches are still being read and applied (a start, a choice): cheap, unlike state.
+    get loading() { return busy; },
     get state() {
       // Issue 2269 (switch on): a choice group's member reads on only while it is the one worn.
       const picked = choicesOn() ? wearing([...manifests.keys()].filter(x => !viewOf(x) && enabled(x))) : null;

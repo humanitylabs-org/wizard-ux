@@ -45,7 +45,14 @@
   self.addEventListener('install', e => e.waitUntil((async () => {
     const cache = await caches.open(names.shell);
     // Reject install on any incomplete shell; old generation stays usable.
-    await Promise.all([...shell].map(async u => {
+    await Promise.all(c.shell.map(async path => {
+      const u = url(path), v = c.stamped?.versions?.[path];
+      // A file with its own version (wizard-ux issue 3459): the copy already on this device, when there is one.
+      if (v) try {
+        const at = new URL(u); at.searchParams.set(c.stamped.param, v);
+        const kept = await savedStamped(at.href) || await fetch(at.href, {cache:'force-cache', credentials:'same-origin'});
+        if (kept.ok && !kept.redirected) { await cache.put(u, kept); return; }
+      } catch (_) {}
       const r = await fetch(u, {cache:'no-store', credentials:'same-origin'});
       if (!r.ok || r.redirected) throw Error('Offline shell unavailable: '+u);
       await cache.put(u, r);
@@ -68,11 +75,15 @@
   // URL, so its saved copy (exact URL, in the named c.stamped.copies caches) or the browser's own cache answers it,
   // never a no-store read. No stamp, or no copy anywhere: exactly the network-first read below.
   const st = c.stamped, stampRe = st ? new RegExp(st.pattern) : null;
-  async function stamped(request) {
-    for (const name of st.copies || []) {
+  async function savedStamped(request) {
+    for (const name of c.stamped?.copies || []) {
       const saved = await (await caches.open(name)).match(request).catch(() => null);
       if (saved && saved.ok) return saved;
     }
+    return null;
+  }
+  async function stamped(request) {
+    const saved = await savedStamped(request); if (saved) return saved;
     try { const response = await fetch(request); if (response.ok && !response.redirected) return response; } catch (_) {}
     return networkFirst(request, 'shell');
   }

@@ -1,0 +1,98 @@
+/* The chats at once on a reload (wizard-ux#3459; James, 2 Jan 2027: "reloading Wizard shows only the blank nebula
+ * background for several seconds, then the orb alone"). A reload has to load and start the whole shell before it can
+ * draw the list, so the phone keeps the last list it drew and index.html shows that first, with the bottom bar and the
+ * orb, in the very first paint; the shell starts behind it and takes its place in one step.
+ *
+ * What is kept: the AI Chats list in front (its rows down to the bottom of the screen) and the bottom bar, as drawn.
+ * Only chats that are already in the stored list (live.js writeSnap) keep their row, so a private agent's chats are
+ * never written; no list in front (Home, an open chat, an app): the bar and the orb only. On this device only.
+ * It is a picture: nothing in it acts. A tap on a chat in it opens that chat as soon as the shell is up.
+ *   WizBootPicture.save(ids)   keep what is on screen now; ids: a Set of the chats allowed in it, null: keep nothing
+ *   WizBootPicture.done()      the shell drew itself (app.js): take the picture away in the next frame */
+(() => {
+  'use strict';
+  const KEY = 'wos.boot-picture.v1', MAX = 250e3, root = document.documentElement;
+  let device = null;
+  const phone = () => root.dataset.shell === 'phone' && !window.WizHomeScreenPolicy?.mode;
+  const read = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  // The desk the shell will open on (app.js reads the same two).
+  const place = () => `${read('wos.idxDesk')}|${read('wos.idx4')}`;
+  let shown = null, tapped = '';
+
+  function show() {
+    if (!phone() || location.search || location.hash) return; // a link opens something else
+    let p; try { p = JSON.parse(read(KEY)); } catch (_) { return; }
+    if (!p || p.v !== 1 || p.w !== innerWidth || typeof p.dock !== 'string') return;
+    const box = document.createElement('template');
+    box.innerHTML = (p.place === place() && p.h === innerHeight ? p.desks || '' : '') + p.dock;
+    for (const el of box.content.querySelectorAll('script,iframe,object,embed,link,style,base,form')) el.remove();
+    for (const el of box.content.querySelectorAll('*')) for (const a of [...el.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
+    // What the look's own scripts set on the page a moment later, so the picture is not drawn without it.
+    for (const [k, v] of Object.entries(p.root || {})) if (/^data-(?:skin|skin-frame|tweaks|text-size|look)$/.test(k) && !root.hasAttribute(k)) root.setAttribute(k, v);
+    for (const [k, v] of p.vars || []) if (/^--[\w-]+$/.test(k) && !root.style.getPropertyValue(k)) root.style.setProperty(k, v);
+    // The shell finds its own parts by id: one it has yet to make (the bar's tiles) must not be found in here.
+    for (const el of box.content.querySelectorAll('[id]')) if (!document.getElementById(el.id)) el.removeAttribute('id');
+    shown = [...box.content.children];
+    for (const el of shown) { el.dataset.bootPicture = ''; el.setAttribute('aria-hidden', 'true'); }
+    device.classList.add('boot-picture'); device.append(...shown);
+    const sc = shown[0].querySelector('.ch-scroll'); if (sc && p.top) sc.scrollTop = p.top;
+    device.addEventListener('click', tap, true);
+    addEventListener('load', () => setTimeout(clear, 1000)); // a shell that never said done()
+  }
+  function tap(e) {
+    if (!shown?.some(el => el.contains(e.target))) return;
+    e.preventDefault(); e.stopPropagation(); tapped = e.target.closest('[data-chopen]')?.dataset.chopen || '';
+  }
+  function clear() {
+    if (!shown) return;
+    for (const el of shown) el.remove();
+    shown = null; device.classList.remove('boot-picture'); device.removeEventListener('click', tap, true);
+    const row = tapped ? [...document.querySelectorAll('#desks [data-chopen]')].find(r => r.dataset.chopen === tapped) : null; tapped = '';
+    row?.click();
+  }
+  const done = () => { if (shown) requestAnimationFrame(clear); };
+
+  /* ---- keeping it ---- */
+  function listPicture(ids) {
+    const win = [...document.querySelectorAll('#desks:not([data-boot-picture]) .win.app-chats.solo')].find(w => { const b = w.getBoundingClientRect(); return b.width && b.left > -1 && b.right < innerWidth + 1; });
+    const list = win?.querySelector('.chats > .ch-list'), sc = list?.querySelector(':scope > .ch-scroll');
+    // A sheet, a search or a selection in progress is not what a reload opens on.
+    if (!sc || list.querySelector('input,textarea,.ch-sheet') || document.querySelector('#device > .sheet.open')) return null;
+    const bottom = sc.getBoundingClientRect().bottom, desk = win.closest('.desk'), main = document.getElementById('desks');
+    const rows = [...sc.querySelectorAll('.ch-row-wrap')], keep = new Set();
+    rows.forEach((r, i) => { const id = r.querySelector('[data-chopen]')?.dataset.chopen; if (ids.has(id) && r.getBoundingClientRect().top < bottom + 200) keep.add(i); });
+    if (!keep.size) return null;
+    const copy = desk.cloneNode(true), el = copy.querySelector('.ch-list'), body = el.querySelector(':scope > .ch-scroll');
+    [...body.querySelectorAll('.ch-row-wrap')].forEach((r, i) => { if (!keep.has(i)) r.remove(); });
+    for (const r of body.querySelectorAll('[data-chopen]')) if (!ids.has(r.dataset.chopen)) r.remove();
+    for (const x of copy.querySelectorAll('.glance > *,.ch-sync,img[src^="blob:"]')) x.remove();
+    // Said as the stored list itself says it (core/chats-listpaint.js): this is the last list, the latest is on its way.
+    const now = document.createElement('div'); now.className = 'ch-sync'; now.innerHTML = '<i class="ch-spin" aria-hidden="true"></i><span>Updating…</span>';
+    el.querySelector(':scope > .ch-ptr')?.before(now);
+    const outer = main.cloneNode(false), track = document.getElementById('track').cloneNode(false);
+    track.style.transform = 'none'; copy.style.order = '0'; track.append(copy); outer.append(track);
+    return { html: outer.outerHTML, top: Math.round(sc.scrollTop) };
+  }
+  function dockPicture() {
+    const d = document.getElementById('dock').cloneNode(true), orb = d.querySelector('#orb');
+    const still = document.createElement('img'); still.className = 'orb-fallback boot-orb'; still.alt = ''; still.src = 'orb-still.png';
+    orb?.replaceWith(still); d.querySelector('#orbFallback')?.remove();
+    return d.outerHTML;
+  }
+  function save(ids) {
+    try {
+      if (!ids) { localStorage.removeItem(KEY); return; }
+      if (!device || shown || !phone() || !innerWidth || device.dataset.voice && device.dataset.voice !== 'idle') return;
+      const list = listPicture(ids), style = root.style, looks = {};
+      for (const a of root.attributes) if (a.name.startsWith('data-')) looks[a.name] = a.value;
+      const text = JSON.stringify({ v: 1, w: innerWidth, h: innerHeight, place: place(), desks: list?.html || '', top: list?.top || 0, dock: dockPicture(), root: looks,
+        vars: [...style].filter(k => k.startsWith('--')).map(k => [k, style.getPropertyValue(k)]) });
+      if (text.length < MAX) localStorage.setItem(KEY, text); else localStorage.removeItem(KEY);
+    } catch (_) { try { localStorage.removeItem(KEY); } catch (_) {} }
+  }
+  window.WizBootPicture = Object.freeze({ save, done, get shown() { return !!shown; } });
+  // As soon as the page's own #device is there, before its first paint: the parser hands over between two scripts.
+  const ready = () => { device ||= document.getElementById('device'); return !!device && !!document.getElementById('scrim'); };
+  if (ready()) show();
+  else { const seen = new MutationObserver(() => { if (ready()) { seen.disconnect(); show(); } }); seen.observe(root, { childList: true, subtree: true }); }
+})();

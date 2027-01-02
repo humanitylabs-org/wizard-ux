@@ -64,7 +64,7 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
   addEventListener('wizard:app-counts', () => { renderDots(); paintOrbBadge(); });
   // One place reacts to live changes: reads anywhere, new replies, finished runs.
   if (LIVE) LIVE.onChange(() => {
-    renderMoons(); refreshHome(); markVisibleThreadsSeen(); refreshRecStrips();
+    markVisibleThreadsSeen(); refreshRecStrips();
     if (appVars.sheet === 'inbox') renderInbox(); if (appVars.sheet === 'launcher') renderLauncher($('#search').value, true);
     for (const id of Object.keys(appVars.W)) {
       const w = appVars.W[id]; if (w.app !== 'chats' && !CHATS.isHosted(id)) continue;
@@ -72,6 +72,7 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
       if (!w.thread) { if (!el.contains(document.activeElement) && !CHATS.holdList(id)) renderChatList(w, el); }
       else { loadThread(w); CHATS.projectLive?.(w); }
     }
+    renderMoons(); refreshHome(); // (after the lists: they read where the owner is in them, cheapest before anything else changes, issue 3459)
     appVars.desks.forEach((_, i) => applyLayout(i));
   });
   // Open threads poll a little faster than the session list while Archimedes works.

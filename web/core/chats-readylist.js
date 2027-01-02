@@ -50,10 +50,12 @@ window.WizCore.chatsParts.readylist = function ({ agentName, agentRec, ago, AGS,
    * rows that Newest / Oldest place by when they arrived, Priority by their own priority (4–5 beside Needs you, 3
    * beside Test this, the rest with everything else) and By subject under their own "Notifications" subject. Read
    * and kept (snoozed) ones join the snoozed tail. A tap opens one in the chat window (the package's act('open')). */
-  let notesOff = null, notesT = 0;
+  let notesOff = null, notesT = 0, notesSig = '';
+  const notesNow = () => { try { return JSON.stringify(window.WosBell?.items?.() || []); } catch (_) { return ''; } };
   function notes() {
     const on = !!window.WosSkinHost?.inboxList;
-    if (on && !notesOff && window.WosBell?.watch) notesOff = window.WosBell.watch(() => { clearTimeout(notesT); notesT = setTimeout(() => { for (const id of Object.keys(CH)) { const w = W[id]; if (w && !w.thread && !holdList(id)) renderChats(w); } }, 60); });
+    // (told at every read of the bell, also one that brought nothing new: the list already shows those, issue 3459)
+    if (on && !notesOff && window.WosBell?.watch) { notesSig = notesNow(); notesOff = window.WosBell.watch(() => { const sig = notesNow(); if (sig && sig === notesSig) return; notesSig = sig; clearTimeout(notesT); notesT = setTimeout(() => { for (const id of Object.keys(CH)) { const w = W[id]; if (w && !w.thread && !holdList(id)) renderChats(w); } }, 60); }); }
     else if (!on && notesOff) { notesOff(); notesOff = null; }
     if (!on) return null;
     const all = (window.WosBell?.items?.() || []).filter(i => i && i.id && !i.archived);

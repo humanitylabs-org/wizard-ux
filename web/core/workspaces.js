@@ -862,10 +862,13 @@
       // One Wizard hides the switcher, so its menu goes; the Add a Wizard sheet stays (that is how a second one is added).
       if (!W.visible && overlay?.menu) close();
     };
-    const off = subscribe(paint); host.listen(button, 'click', () => always() ? openPicker(button) : openMenu(button));
-    host.on('route', paint); host.on('home', paint); host.on('render', paint);
+    // It measures which list is in front, and a start repaints several times before its first frame: once, right before
+    // that frame is drawn (wizard-ux issue 3459).
+    let soon = 0, gone = false; const paintSoon = () => { if (desktop || typeof requestAnimationFrame !== 'function') return paint(); if (!soon) soon = requestAnimationFrame(() => { soon = 0; if (!gone) paint(); }); };
+    const off = subscribe(paintSoon); host.listen(button, 'click', () => always() ? openPicker(button) : openMenu(button));
+    host.on('route', paintSoon); host.on('home', paintSoon); host.on('render', paintSoon);
     void list().catch(e => toast(e.message));
-    return () => { off(); close(); button.remove(); api = null; document.documentElement.removeAttribute('data-workspace-control'); };
+    return () => { gone = true; off(); close(); button.remove(); api = null; document.documentElement.removeAttribute('data-workspace-control'); };
   }, { when: 'always', label: 'Wizard switcher', capabilities: ['layout'] });
   window.WosSettings?.register({ id: 'saved-wizards', page: 'connections', order: 90, aliases: ['saved-wizards', 'wizards'],
     html: settingsHtml, act: (_ctx, el) => settingsAct(el) });
