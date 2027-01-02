@@ -2278,14 +2278,20 @@
   // The change number moved (wizard-ux issue 2332): the lazy reads of the parts that moved go stale now, and one list
   // read repaints everything in the same burst.
   // A read already in flight started before the change: read once more after it.
+  const readList = () => {
+    if (document.hidden) return;
+    if (L.loading) L.loading.finally(() => { if (!document.hidden) L.refresh(); }); else L.refresh();
+  };
   LIST_CLOCK?.changes.on(['sessions', 'seen', 'inbox', 'channels'], parts => {
     L.listChangedAt = Date.now(); // freshAt: the list is current again once a read that starts after this lands
     if (parts.includes('inbox')) { L.agentInbox.fresh(); L.sentLog.fresh(); }
     if (parts.includes('channels')) { L.chanStore.fresh(); L.chanReads.fresh(); }
     if (parts.includes('sessions') || parts.includes('channels')) L.chanDaily.fresh();
-    if (document.hidden) return;
-    if (L.loading) L.loading.finally(() => { if (!document.hidden) L.refresh(); }); else L.refresh();
+    readList();
   });
+  // The read above can be answered with the box's previous list (the box builds the new one meanwhile), and a run that
+  // then works on quietly moves nothing: a chat kept a wait that was long over, in Inbox, for its whole run (issue 3462).
+  LIST_CLOCK?.changes.onQuiet?.('sessions', () => readList());
 
   window.WizLive = L;
   window.__wizLiveInternals = { hasNew, recordFor, merge, fingerprint, normalize };
