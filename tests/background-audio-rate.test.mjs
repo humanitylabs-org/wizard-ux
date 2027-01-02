@@ -36,3 +36,11 @@ test('load carries an optional rate to the device player', async () => {
   assert.equal(sent[0].method, 'load');
   assert.equal(sent[0].rate, 1.5);
 });
+
+test('the sleep timer reaches the device player, alone and with load (ux#3453)', async () => {
+  const {win, appWin, sent} = shell();
+  await win.WizBackgroundAudio.request(appWin, 'sleep', {sessionId: 's', afterMs: 900000});
+  await win.WizBackgroundAudio.request(appWin, 'load', {sessionId: 's', queue: [], sleep: {atEnd: true}});
+  assert.deepEqual([sent[0].method, sent[0].afterMs, sent[0].appId], ['sleep', 900000, 'wizard-podcasts']);
+  assert.deepEqual(sent[1].sleep, {atEnd: true});
+});

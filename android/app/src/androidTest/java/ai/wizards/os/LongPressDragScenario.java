@@ -139,6 +139,7 @@ final class LongPressDragScenario {
         boolean fwd = move.endsWith("forward");
         String to = fwd ? "f" : "b";
         float tx = at[0] + (float) o.getJSONArray(to).getDouble(0) * dpr, ty = at[1] + (float) o.getJSONArray(to).getDouble(1) * dpr;
+        QaAnr.clearLauncher(androidx.test.uiautomator.UiDevice.getInstance(ins)); // its dialog on top would take the touch
         long down = SystemClock.uptimeMillis();
         send(ins, down, MotionEvent.ACTION_DOWN, wx, wy);
         for (int t = 0; t < 10; t++) { SystemClock.sleep(100); send(ins, down, MotionEvent.ACTION_MOVE, wx, wy); } // a still finger, 1 s

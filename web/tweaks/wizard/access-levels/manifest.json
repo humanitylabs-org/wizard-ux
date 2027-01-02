@@ -1,0 +1,17 @@
+{
+  "id": "wizard/access-levels",
+  "name": "Pick an AI per kind of work",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#1089"
+  ],
+  "filed_by": "Miguel",
+  "description": "Settings › AI gets three rows: your assistant, work without your apps, and repairs. Pick any connected AI for each with one tap. What each can reach stays the same, and each row says what that company could see."
+}

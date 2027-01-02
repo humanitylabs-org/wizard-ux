@@ -456,6 +456,14 @@
       "classification": "shared",
       "note": "Settings › Privacy: Private mode row, Privacy check, switch-over sheet, Why it matters (issue 1801; on for everyone, switch wizard/private-mode removed)"
     },
+    "core/access-levels.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Settings › AI: one AI per access level, and the repair card in chat (wizard-agent-service issue 1089; switch wizard/access-levels)"
+    },
     "core/action-cards.js": {
       "loadedBy": [
         "phone",
@@ -1873,6 +1881,8 @@
     "/wizard-os-home/apple-touch-icon.png",
     "app-appspanel.js",
     "app-chatsswitch.js",
+    "core/access-levels.css",
+    "core/access-levels.js",
     "core/action-cards.css",
     "core/action-cards.js",
     "core/agents.js",

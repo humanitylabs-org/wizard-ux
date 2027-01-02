@@ -5,7 +5,7 @@ import Foundation
 /// `ios/tests/audio/run.sh` checks it on any Mac (or in a Linux swift container) without Xcode.
 enum WizardAudioPolicy {
     static let methods: Set<String> = ["capabilities", "attach", "state", "load", "play", "pause", "seek", "next", "previous", "jump",
-                                       "enqueueNext", "removeCurrent", "removeUpcoming", "volume", "rate", "detach", "stop"]
+                                       "enqueueNext", "removeCurrent", "removeUpcoming", "volume", "rate", "sleep", "detach", "stop"]
     static let music = "wizard-music", podcasts = "wizard-podcasts"
     /// Exactly these apps get the phone's media player, the way only Maps gets location. Never widen this from the registry.
     static let apps: Set<String> = [music, podcasts]
@@ -144,5 +144,45 @@ enum WizardAudioPolicy {
 
     private static func full(_ s: String, _ pattern: String) -> Bool {
         !s.contains(where: \.isNewline) && s.range(of: "^(?:" + pattern + ")$", options: .regularExpression) != nil
+    }
+}
+
+/// The iPhone player's sleep timer (wizard-ux issue 3453): stop after a while, or at the end of the current track. The
+/// same rules as Android's SleepTimer.java. Only the arithmetic; WizardAudioPlayer asks it and acts. Times are seconds
+/// of `clock`, real time whatever the playback speed.
+struct WizardSleepTimer {
+    /// The sound fades out over the last seconds, so it is silent when the time is up.
+    static let fade: Double = 10, shortest: Double = 1, longest: Double = 12 * 3600
+    private(set) var on = false
+    private var end = false
+    private var deadline: Double = 0
+    var atTrackEnd: Bool { on && end }
+
+    mutating func after(_ seconds: Double, now: Double) {
+        on = true; end = false
+        deadline = now + (seconds.isNaN ? Self.shortest : max(Self.shortest, min(Self.longest, seconds)))
+    }
+    mutating func atEnd() { on = true; end = true }
+    mutating func off() { on = false; end = false }
+
+    /// What is left of the track in real time (nil: its length is not known yet). 20 s of an episode at 2x is 10 s.
+    static func trackLeft(duration: Double, position: Double, speed: Float) -> Double? {
+        duration > 0 && speed > 0 ? max(0, (duration - position) / Double(speed)) : nil
+    }
+    func left(now: Double, trackLeft: Double?) -> Double? { end ? trackLeft : max(0, deadline - now) }
+    func over(now: Double) -> Bool { on && !end && now >= deadline }
+    static func gain(_ left: Double?) -> Float { left.map { Float(max(0, min(1, $0 / fade))) } ?? 1 }
+    /// When to look again: often while fading; each second for a track's end, which a seek or a new speed moves.
+    func nextCheck(_ left: Double?) -> Double {
+        let most: Double = end ? 1 : 15
+        guard let left else { return most }
+        return left > Self.fade ? max(0.001, min(most, left - Self.fade)) : max(end ? 0.2 : 0.001, min(0.2, left))
+    }
+
+    /// Seconds that keep counting while the phone sleeps (Darwin's CLOCK_MONOTONIC does, unlike systemUptime).
+    static func clock() -> Double {
+        var t = timespec()
+        clock_gettime(CLOCK_MONOTONIC, &t)
+        return Double(t.tv_sec) + Double(t.tv_nsec) / 1_000_000_000
     }
 }

@@ -253,6 +253,18 @@
       "kind": "read",
       "note": "Not reached by qa-instant-ui-taps, qa-offline-popup or qa-search-archive-routed (panel, write, stream or other app is not opened). Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/access-levels": {
+      "status": "not-exercised",
+      "source": "web/core/access-levels.js",
+      "kind": "read+write",
+      "note": "Asked only on Settings › AI and in the Welcome while the wizard/access-levels switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
+    },
+    "/wizard/v1/repairs": {
+      "status": "not-exercised",
+      "source": "web/core/access-levels.js",
+      "kind": "read+write",
+      "note": "Asked only while a repair card is on screen and the wizard/access-levels switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard/v1/secret-requests": {
       "status": "not-exercised",
       "source": "web/core/secret-request.js",

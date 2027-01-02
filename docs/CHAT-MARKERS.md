@@ -66,6 +66,9 @@ hidden from the text. Look: `web/core/action-cards.css`.
   `web/core/secret-request.js`, secret-drop issue 3). Drawn only for an id the Agent Service made (its
   `docs/secret-requests.md`); the value is encrypted in the browser and never enters a message, draft or storage.
   Tests: `tests/secret-request-card.test.mjs`; browser: `tests/qa-chat-secret-request.cjs`.
+- App `repair` while the switch `wizard/access-levels` is on: one repair a Machine Access agent asked for
+  (`WosAccessLevels.card`, `web/core/access-levels.js`, wizard-agent-service issue 1089). It runs only after the
+  owner's Approve. Tests: `tests/access-levels.test.mjs`; browser: `tests/qa-access-levels.cjs`.
 
 ## WIZARD_BUTTONS_V1: tap-to-answer buttons in a reply
 
