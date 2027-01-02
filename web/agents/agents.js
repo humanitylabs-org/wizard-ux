@@ -350,7 +350,7 @@
       inner = `<h2>Turn on ${esc(sh.label)}?</h2><p class="ag-note warn">${esc(sh.agent)} is private. ${esc(sh.label)} sends what it works on to a public service, outside your Wizard.</p>
         <div class="acts"><button type="button" class="ag-btn ghost" data-sheetclose>Keep off</button><button type="button" class="ag-btn danger" data-toolyes="${esc(sh.tool)}">Turn on</button></div>`;
     } else if (sh.type === 'history-confirm') {
-      inner = `<h2>Let ${esc(sh.agent)} read it?</h2><p class="ag-note warn">${esc(sh.agent)} isn’t private. What it reads in your ${esc(sh.source)} history goes to the company behind its AI.</p>
+      inner = `<h2>Let ${esc(sh.agent)} read it?</h2><p class="ag-note warn">${esc(sh.agent)} isn’t private. What it reads in your ${esc(sh.source)} history goes to ${esc(sh.company)}.</p>
         <div class="acts"><button type="button" class="ag-btn ghost" data-sheetclose>Keep it closed</button><button type="button" class="ag-btn" data-historyyes="${esc(sh.id)}">Allow</button></div>`;
     } else if (sh.type === 'rename') {
       inner = `<h2>Rename</h2><input id="agRename" class="ag-input" maxlength="40" value="${esc(sh.value)}" style="margin-top:10px">
@@ -440,7 +440,7 @@
     if (!a) return;
     if (d.history) {
       const h = S.histories.histories.find(x => x.id === d.history), read = t.getAttribute('aria-checked') !== 'true';
-      if (read && h.agent.private && a.privacy !== 'private') openSheet({ type: 'history-confirm', id: h.id, source: h.source, agent: a.label }); else void setHistory(h.id, a.id, read);
+      if (read && h.agent.private && a.privacy !== 'private') openSheet({ type: 'history-confirm', id: h.id, company: S.histories.agents.find(x => x.id === a.id)?.company || 'the company behind its AI', source: h.source, agent: a.label }); else void setHistory(h.id, a.id, read);
       return;
     }
     if (d.historyyes) { closeSheet(); void setHistory(d.historyyes, a.id, true); return; }

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 
 const ID = 'abcdefabcdef';
 const wait = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };
-const agents = [{ id: 'private', label: 'Private <b>', private: true, can_read: true }, { id: 'hermes', label: 'Wizard', private: false, can_read: true },
+const agents = [{ id: 'private', label: 'Private <b>', private: true, can_read: true }, { id: 'hermes', label: 'Wizard', private: false, can_read: true, company: 'Anthropic' },
   { id: 'second', label: 'Second private', private: true, can_read: true }, { id: 'repair', label: 'Repairs', private: false, can_read: false }];
 const doc = (readers = []) => ({ on: true, agents, histories: [{ id: ID, source: 'Hermes', agent: agents[0], readers: readers.map(id => ({ id })), counts: {} }] });
 
@@ -41,7 +41,7 @@ test('letting an agent in and shutting it out; a standard agent and a private hi
   assert.match(s.html, /belongs to Private &lt;b&gt;/); assert.doesNotMatch(row(s.html, 'private'), /<button/);
   assert.match(row(s.html, 'repair'), /can’t read a history/); assert.doesNotMatch(row(s.html, 'repair'), /<button/);
   await s.tap({ haSet: 'hermes' });
-  assert.match(s.html, /Wizard isn’t private/); assert.equal(s.asked.length, 1, 'nothing changed yet');
+  assert.match(s.html, /Wizard isn’t private\. What it reads in this history goes to Anthropic\./); assert.equal(s.asked.length, 1, 'nothing changed yet');
   await s.tap({ haNo: '' }); assert.doesNotMatch(s.html, /isn’t private/); assert.equal(s.asked.length, 1);
   await s.tap({ haSet: 'hermes' }); await s.tap({ haYes: 'hermes' });
   assert.deepEqual(s.asked[1].body, { agent: 'hermes', read: true }); assert.match(row(s.html, 'hermes'), /Can read this history.*Stop/s);

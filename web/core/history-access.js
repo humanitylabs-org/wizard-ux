@@ -23,7 +23,7 @@
     const reads = h.readers.some(r => r.id === a.id), busy = s.busy ? ' disabled' : '';
     const state = !a.can_read ? 'It works without your apps, so it can’t read a history.' : reads ? 'Can read this history' : 'Can’t read it';
     const button = !a.can_read ? '' : `<button type="button" class="wz-button secondary" data-ha-set="${esc(a.id)}" aria-label="${esc(`${reads ? 'Stop' : 'Allow'} ${a.label}`)}"${busy}>${reads ? 'Stop' : 'Allow'}</button>`;
-    const sure = s.asking !== a.id ? '' : `<div class="ha-ask" role="alert"><p class="osu-sheet-p">${esc(`${a.label} isn’t private. What it reads in this history goes to the company behind its AI.`)}</p>
+    const sure = s.asking !== a.id ? '' : `<div class="ha-ask" role="alert"><p class="osu-sheet-p">${esc(`${a.label} isn’t private. What it reads in this history goes to ${a.company || 'the company behind its AI'}.`)}</p>
       <div class="osu-sheet-act"><button type="button" class="wz-button dismiss" data-ha-no>Keep it closed</button><button type="button" class="wz-button" data-ha-yes="${esc(a.id)}"${busy}>Allow anyway</button></div></div>`;
     return `<div class="ha-row" data-ha-agent="${esc(a.id)}" data-ha-reads="${reads}"><span><b>${esc(a.label)}</b><small>${esc(state)}</small></span>${s.asking === a.id ? '' : button}</div>${sure}`;
   }
