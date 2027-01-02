@@ -157,7 +157,7 @@ Phone bar (moved from COMPONENTS.md): short names (`WizCore.tightName`, wizard-u
 
 Plumbing (moved from COMPONENTS.md): `WizBrowserBoundary` (keys/layout/wz-keys/svc/skin/link/own-tab/same-origin/orb).
 
-Downloads (moved from COMPONENTS.md): Android; inert without `wizardDownloadsPort`; Settings → Phone → Downloads; native `downloads/*.java` (docs/android-downloads-port.md).
+Downloads (moved from COMPONENTS.md): Android; one banner (`card`) for a running download (live %) and a finished one; inert without `wizardDownloadsPort`; Settings → Phone → Downloads; native `downloads/*.java` (docs/android-downloads-port.md).
 
 Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number; `changes.onQuiet` = once more after a part's last change, for a read the box may answer with its previous copy).
 

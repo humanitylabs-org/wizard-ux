@@ -414,6 +414,10 @@
       "help": "Sends later.",
       "where": "Settings › Try new features › Reply while offline"
     },
+    "wizard/separate-chat-rows": {
+      "help": "Nebula Inbox.",
+      "where": "Settings › Try new features › Separate chat rows"
+    },
     "wizard/reply-any-message": {
       "help": "All chats.",
       "where": "Settings › Try new features › Reply to any message"
@@ -437,10 +441,6 @@
     "wizard/quick-file-share": {
       "help": "Share on file cards.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
-    },
-    "wizard/done-collapsed": {
-      "help": "Tap to open.",
-      "where": "Settings › Try new features › Done chats in one line"
     },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",

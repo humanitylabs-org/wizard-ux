@@ -1606,7 +1606,7 @@
       // A detail read asked before the main list's last read is older than the row (wizard-ux issue 2017: a slow box
       // answered the detail he opened before replying after the list already showed his reply running): its status
       // must not put the row back to how it was before the reply.
-      const run = s.status && !(!agent && (this.listAskedAt || 0) > askedAt) ? { queueReason: s.queueReason, status: s.status } : {};
+      const run = s.status && !(!agent && (this.listAskedAt || 0) > askedAt) ? { queueReason: s.queueReason, status: s.status, failedModel: s.failedModel } : {};
       if (i >= 0) list[i] = { ...list[i], title: s.title, request: s.request, retryRunId: s.retryRunId, ...run, safeError: s.safeError, reconnect: s.reconnect, renames: s.renames, detailNeeded: false,
         // A read that names no provider never wipes the one the row already has for the same model (wizard-ux issue 1973).
         ...(s.model ? { model: s.model, provider: s.provider || (list[i].model === s.model ? list[i].provider || '' : ''), modelLockAt: s.modelLockAt || (list[i].model === s.model ? list[i].modelLockAt || 0 : 0) } : {}) };
@@ -2076,10 +2076,6 @@
     const c = TC.get(id); if (c && c.rev === revOf(s) && !WORKING.has(s.status)) return;
     bgRead(id).catch(() => {});
   };
-  // A peek at a held row (wizard-ux issue 3181): the thread's messages without opening it. Joins the background read
-  // LIVE.warm started on the press (or starts one) and never claims it, so the thread's own open still reads as today;
-  // a read only: nothing here touches thread-seen.
-  L.peekMessages = id => id ? bgRead(id) : Promise.resolve(null);
   // Main threads as ever, plus up to PF_AGENTS of the standard agents' (issue 3360: Philosopher's Ready threads had a copy
   // only once opened by hand). 16 + PF_AGENTS + TC_OPENED = TC_MAX, so these reads never evict each other.
   const PF_AGENTS = 8;

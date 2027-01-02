@@ -292,7 +292,7 @@ export function render(data, help) {
     const sh = h.switches[t.id] || {};
     o.push(`- **${t.name}**: ${line(sh.help || t.description, sh.where !== tryPath(t) && `Where: ${sh.where}`, sh.when && `(${sh.when})`)}`);
   }
-  o.push('', 'Switches that are ordinary settings or views, not tester switches:');
+  o.push('', 'Switches that are ordinary settings or views:');
   for (const t of kinds.setting) { const sh = h.switches[t.id] || {}; o.push(`- **${t.name}**: ${line(sh.help || t.description, `Where: ${sh.where}`, sh.when && `(${sh.when})`)}`); }
   if (h.retired && Object.keys(h.retired).length) {
     // Switches that were removed (on for everyone, or dropped): owners and old chats still name them.

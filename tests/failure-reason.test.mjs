@@ -167,6 +167,28 @@ test('main and routed threads (host-profile, container, restricted) carry and re
   assert.equal(normalize({ ...detailRow('restricted'), wizard_last_run_error: { code: 'evil' } }).runError, null);
 });
 
+// claude-connection issue 51: after a model switch the card named the thread's new model, not the one that failed.
+test('the card names the model that failed, on main and routed threads, after the thread moved to another', () => {
+  const normalize = normalizer(), M = models(), ran = { model: 'claude-opus-4-6', provider: 'anthropic' };
+  const label = html => html.match(/<span class="lb">([^<]*)</)[1];
+  for (const kind of ['', 'host-profile', 'container', 'restricted']) {
+    const moved = { status: 'interrupted', model: 'claude-sonnet-4-6', provider: 'anthropic' };
+    for (const s of [normalize({ ...detailRow(kind), ...moved, wizard_last_run_error: undefined, wizard_failed_model: ran }),
+      normalize({ ...compactRow(kind), ...moved, runError: null, failedModel: ran })]) {
+      const html = M.failureHtml({ s: { ...s, safeError: '' }, busy: '', canRetry: true });
+      assert.equal(label(html), 'Interrupted · Claude Opus', kind);
+      assert.match(html, /Retry sends it again on Claude Sonnet, or pick another model/);
+      // "Retry on the same model will fail again" is not true once the thread is on another model.
+      assert.deepEqual(buttons(M.failureHtml({ s: { ...s, safeError: 'HTTP 400: invalid_request_error' }, busy: '', canRetry: true })), ['Retry', 'Choose another model', 'Dismiss']);
+    }
+  }
+  // An older box names no failed model: the thread's own, as before. A malformed one is dropped.
+  const old = { id: 's1', status: 'interrupted', ...ran };
+  assert.equal(label(M.failureHtml({ s: old, busy: '', canRetry: true })), 'Interrupted · Claude Opus');
+  assert.match(M.failureHtml({ s: old, busy: '', canRetry: true }), /again on the same model/);
+  assert.equal(normalize({ ...compactRow('container'), failedModel: { model: {} } }).failedModel, null);
+});
+
 // wizard-agent-service#942: a safety-filter refusal survives detail and compact normalization on main and every routed
 // kind, renders the same model-first card, and names the thread's own agent.
 test('main and routed threads (host-profile, container, restricted) carry and render a safety-filter refusal', () => {

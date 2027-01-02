@@ -36,20 +36,21 @@ function fakeList() {
 function el(tag = 'div') {
   const e = { tag, children: [], listeners: {}, dataset: {}, attrs: {}, _cls: new Set(), style: { setProperty() {}, cssText: '' }, isConnected: true, innerHTML: '', textContent: '', className: '',
     appendChild(c) { this.children.push(c); c.parent = this; return c; }, remove() { this.isConnected = false; if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); },
-    addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, setAttribute(k, v) { this.attrs[k] = v; },
+    addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
     querySelector(sel) {
       if (sel === '.wdl-list') return this.list ||= fakeList();
       if (sel === '.wdl-open' || sel === '.wdl-main') return (this._b ||= {})[sel] ||= fakeButton(sel.slice(1));
       if (sel === '.wdl-panel') return this.panel ||= Object.assign(el(), { scrollTop: 0, offsetHeight: 400 });
       if (sel === '.wdl-scrim') return this.scrim ||= el();
+      if (this.innerHTML.includes('wdl-run')) return (this._p ||= {})[sel] ||= sel === '.wdl-hide' ? fakeButton('wdl-hide') : el();   // the progress banner's own parts
       return null;
     }, closest() { return null } };
-  e.classList = { add: c => e._cls.add(c), remove: c => e._cls.delete(c), contains: c => e._cls.has(c) };
+  e.classList = { add: c => e._cls.add(c), toggle: (c, on) => (on ? e._cls.add(c) : e._cls.delete(c)), remove: c => e._cls.delete(c), contains: c => e._cls.has(c) };
   return e;
 }
 
 function load({ bridge = true, items = [], failOpen = null, legacy = false, grow = false, tweaks = '', shell = 'phone' } = {}) {
-  const calls = [], sent = [], toasts = [], timers = [], registered = [], refreshed = { n: 0 };
+  const calls = [], sent = [], toasts = [], timers = [], ticks = [], registered = [], refreshed = { n: 0 };
   const body = el('body'), store = new Map();
   // The Android app hands the SHELL main frame one message port (window.wizardDownloadsPort, protocol v1);
   // this fake stands in for it. It certifies the web side only: native frame isolation is the Java policy tests
@@ -72,7 +73,7 @@ function load({ bridge = true, items = [], failOpen = null, legacy = false, grow
     WosSettings: { register: f => registered.push(f), refresh: () => { refreshed.n++; } }, WizCore: {} };
   const ctx = { window, document: { createElement: el, body, documentElement: { dataset: { shell, tweaks } }, querySelectorAll: () => [] },
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
-    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {}, Date, JSON: { stringify: (...a) => JSON.stringify(...a), parse: (...a) => JSON.parse(...a) }, Number, String, Set, Map, Math, Promise };
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout() {}, setInterval: f => ticks.push(f), clearInterval() {}, Date, JSON: { stringify: (...a) => JSON.stringify(...a), parse: (...a) => JSON.parse(...a) }, Number, String, Set, Map, Math, Promise };
   // The tests drive the module's private functions through a hook the HARNESS splices in. Production code exports only
   // available / back / isOpen (see 'the public surface...' below), so nothing here is reachable from a hosted app.
   const MARK = 'window.WosDownloads = Object.freeze({';
@@ -82,11 +83,14 @@ function load({ bridge = true, items = [], failOpen = null, legacy = false, grow
   vm.runInNewContext(src.replace(MARK, probe + '\n  ' + MARK), ctx);
   const W = window.__t; delete window.__t;
   if (port) ports.set(window, port);
-  return { W, pub: window.WosDownloads, itemsRef: items, window, ctx, body, calls, sent, toasts, timers, registered, store, port, refreshed };
+  return { ticks, W, pub: window.WosDownloads, itemsRef: items, window, ctx, body, calls, sent, toasts, timers, registered, store, port, refreshed };
 }
 // Native -> page events travel on the SAME private port as replies ({v:1, event}); there is no global entry point.
 const ports = new WeakMap();
 const pushEv = (window, ev) => { const p = ports.get(window); if (!p) return false; p.handlers.forEach(f => f({ data: JSON.stringify({ v: 1, event: ev }) })); return true; };
+// Banners and sheets without the progress banner of a running download (wizard-ux issue 3473), which has its own tests.
+const ended = body => body.children.filter(c => !c.innerHTML.includes('wdl-run'));
+const running = body => body.children.filter(c => c.innerHTML.includes('wdl-run') && c.isConnected && c._cls.has('on'));
 const flush = () => new Promise(r => setImmediate(r));
 // On load the module sends one `list` (it also tells native which document to post events to). Tests that count traffic start after it.
 const settle = async r => { await flush(); r.sent.length = 0; r.calls.length = 0; r.refreshed.n = 0; r.timers.length = 0; return r; };
@@ -264,7 +268,7 @@ test('cancel and remove repaint the Settings row at once, not only when the next
     const r = load({ items: [item] });
     await settle(r);
     r.W.show(); await flush(); r.refreshed.n = 0;
-    const sheet = r.body.children[0], row = sheet.list.querySelectorAll('.wdl-row')[0];
+    const sheet = ended(r.body)[0], row = sheet.list.querySelectorAll('.wdl-row')[0];
     r.itemsRef.length = 0;                                  // native will agree the item is gone
     sheet.listeners.click[0]({ target: row.btn, isTrusted: true, detail: 1 });
     r.timers.filter(t => t.ms === 0).forEach(t => t.f()); await flush(); await flush();
@@ -272,15 +276,99 @@ test('cancel and remove repaint the Settings row at once, not only when the next
   }
 });
 
-test('a failed download is a short toast, not a banner; a running one never banners', async () => {
+test('a failed download is a short toast, never a finished banner', async () => {
   const { window, body, toasts } = load({ items: [pdf({ id: '20', status: 'running', got: 10 }), pdf({ id: '21', status: 'failed', name: 'Big.zip' })] });
   pushEv(window, { type: 'done', item: pdf({ id: '20', status: 'running', got: 10 }) });
   await flush();
-  assert.equal(body.children.length, 0);
+  assert.equal(ended(body).length, 0);
   pushEv(window, { type: 'failed', item: pdf({ id: '21', status: 'failed', name: 'Big.zip' }) });
   await flush();
   assert.deepEqual(toasts, ['Couldn’t download Big.zip']);
-  assert.equal(body.children.length, 0);
+  assert.equal(ended(body).length, 0);
+});
+
+// A running download is visible from its start (wizard-ux issue 3473); in the real shell: tests/qa-download-progress.cjs.
+const says = b => [b.querySelector('b'), b.querySelector('.wdl-name'), b.querySelector('.wdl-pct')].map(n => n.textContent).join('');
+const moving = (over = {}) => pdf({ id: '30', name: 'App.apk', size: 1000, got: 370, status: 'running', finished: 0, ...over });
+async function started(items = [moving()], opts = {}) {
+  const r = await settle(load({ items: [], ...opts }));
+  r.itemsRef.push(...items); pushEv(r.window, { type: 'start', item: items[0] }); await flush();
+  r.poll = async () => { r.ticks.at(-1)(); await flush(); };
+  return r;
+}
+
+test('start shows a live progress banner; the finish replaces it once, whoever brings the news first', async () => {
+  for (const eventFirst of [true, false]) {
+    const r = await started([moving({ status: 'pending', got: 0, size: -1 })]);
+    assert.equal(running(r.body).length, 1); assert.equal(says(running(r.body)[0]), 'Starting…App.apk', 'no number before the size is known');
+    r.itemsRef[0] = moving(); await r.poll();
+    assert.equal(says(running(r.body)[0]), 'Downloading…App.apk · 37%');
+    r.itemsRef[0] = moving({ status: 'done', got: 1000, finished: Date.now() });
+    if (!eventFirst) await r.poll();
+    pushEv(r.window, { type: 'done', item: { id: '30' } }); await flush();
+    assert.equal(running(r.body).length, 0); assert.equal(ended(r.body).length, 1, 'one Downloaded banner'); assert.match(ended(r.body)[0].innerHTML, /Downloaded/);
+  }
+});
+
+test('a size the server never said is no size: no number, never 100% from the first byte', async () => {
+  const r = await started([moving({ got: 5000, size: 5000 })]);      // what phone apps before 0.10.148 send
+  assert.equal(says(running(r.body)[0]), 'Downloading…App.apk');
+  r.itemsRef[0] = moving({ got: 5000, size: -1 }); await r.poll();
+  assert.equal(says(running(r.body)[0]), 'Downloading…App.apk');
+  r.itemsRef[0] = moving({ status: 'gone', size: -1 }); await r.poll();   // cancelled from Android's tray
+  assert.equal(running(r.body).length, 0); assert.deepEqual(r.toasts, []); assert.equal(ended(r.body).length, 0);
+});
+
+test('a download that breaks off without an event says so once, and one taken off the list just leaves', async () => {
+  let r = await started(); r.itemsRef[0] = moving({ status: 'failed' }); await r.poll();
+  pushEv(r.window, { type: 'failed', item: { id: '30' } }); await flush();
+  assert.deepEqual(r.toasts, ['Couldn’t download App.apk']); assert.equal(running(r.body).length, 0);
+  r = await started(); r.itemsRef.length = 0; await r.poll();
+  assert.deepEqual(r.toasts, []); assert.equal(running(r.body).length, 0);
+});
+
+test('a finished banner that leaves by itself gives way to a download still running; swiped away, nothing takes its place', async () => {
+  for (const swiped of [false, true]) {
+    const r = await started([moving(), pdf()]); pushEv(r.window, { type: 'done', item: pdf() }); await flush();
+    assert.equal(running(r.body).length, 0, 'one banner at a time');
+    if (swiped) drag(ended(r.body)[0], [100, 700], [100, 560]); else r.timers.find(t => t.ms === 6000).f();
+    assert.equal(r.W.bannerOpen(), false); assert.equal(running(r.body).length, swiped ? 0 : 1);
+  }
+});
+
+test('a new download takes the place of a finished banner, also after a press on it or an Open that failed', async () => {
+  for (const before of ['nothing', 'press', 'open']) {
+    const r = await settle(load({ items: [pdf()], failOpen: 'none' }));
+    pushEv(r.window, { type: 'done', item: pdf() }); await flush();
+    const b = ended(r.body)[0];
+    if (before !== 'nothing') press(b);
+    if (before === 'open') { b.listeners.click.forEach(f => f({ target: b.querySelector('.wdl-open'), isTrusted: true })); r.timers.filter(t => t.ms === 0).forEach(t => t.f()); await flush(); }
+    assert.equal(r.W.bannerOpen(), true);
+    r.itemsRef.unshift(moving()); pushEv(r.window, { type: 'start', item: { id: '30' } }); await flush();
+    assert.equal(r.W.bannerOpen(), false, before); assert.equal(says(running(r.body)[0]), 'Downloading…App.apk · 37%', before);
+  }
+});
+
+test('a finished banner still leaves by itself after a press that did nothing', async () => {
+  const r = await settle(load({ items: [pdf()] })); pushEv(r.window, { type: 'done', item: pdf() }); await flush();
+  const n = r.timers.length; press(ended(r.body)[0]);
+  const again = r.timers.slice(n).find(t => t.ms >= 1200); assert.ok(again, 'the auto-hide runs again after the finger lifts');
+  again.f(); assert.equal(r.W.bannerOpen(), false);
+});
+
+test('progress: a tap opens the sheet and closing it brings the banner back; Hide or a swipe keeps it away, nothing is cancelled', async () => {
+  for (const away of ['hide', 'swipe']) {
+    const r = await started(); let b = running(r.body)[0];
+    b.listeners.click.forEach(f => f({ target: b.querySelector('.wdl-main'), isTrusted: false })); assert.equal(r.W.isOpen(), false, 'a script click does nothing');
+    b.listeners.click.forEach(f => f({ target: b.querySelector('.wdl-main'), isTrusted: true }));
+    assert.equal(r.W.isOpen(), true); assert.equal(running(r.body).length, 0);
+    r.W.hide(); b = running(r.body)[0]; assert.ok(b, 'still running: back after the sheet');
+    if (away === 'hide') b.listeners.click.forEach(f => f({ target: b.querySelector('.wdl-hide'), isTrusted: true })); else drag(b, [100, 700], [100, 560]);
+    pushEv(r.window, { type: 'sync' }); await flush();
+    assert.equal(running(r.body).length, 0, 'stays away'); assert.deepEqual(r.calls, []);
+    r.itemsRef.unshift(moving({ id: '31', name: 'Next.zip' })); pushEv(r.window, { type: 'start', item: { id: '31' } }); await flush();
+    assert.match(says(running(r.body)[0]), /Next\.zip/, 'a new download shows again');
+  }
 });
 
 test('sync on resume announces one recent unseen finish, once', async () => {
@@ -395,7 +483,7 @@ test('there is no callable entry point for native events: the event-ID oracle is
   assert.ok(!Object.getOwnPropertyNames(parent).some(k => /^__wosDownloads$|downloadsPort/i.test(k)), 'nothing downloads-shaped on parent');
   const probe = () => { for (const t of ['done', 'failed', 'sync', 'start']) { try { parent.__wosDownloads?.({ type: t, item: pdf({ id: '12' }) }); } catch (_) {} } };
   probe(); await flush();
-  assert.equal(r.body.children.length, 0, 'no banner painted from a parent-side call');
+  assert.equal(ended(r.body).length, 0, 'no banner painted from a parent-side call');
   assert.deepEqual(r.toasts, []);
   assert.deepEqual(r.sent.filter(m => m.method !== 'list'), []);
   assert.equal(r.sent.length, r.sent.filter(m => m.method === 'list').length);
@@ -408,14 +496,14 @@ test('events from native (on the port) still drive the banner; the banner text c
   await flush();
   pushEv(r.window, { type: 'done', item: pdf({ id: '12', name: 'EVIL-update.apk' }) });
   await flush();
-  assert.equal(r.body.children.length, 1);
-  assert.match(r.body.children[0].innerHTML, /Plan\.pdf/);
-  assert.doesNotMatch(r.body.children[0].innerHTML, /EVIL/);
+  assert.equal(ended(r.body).length, 1);
+  assert.match(ended(r.body)[0].innerHTML, /Plan\.pdf/);
+  assert.doesNotMatch(ended(r.body)[0].innerHTML, /EVIL/);
   const none = load({ items: listed() }); await flush();
   pushEv(none.window, { type: 'done', item: pdf({ id: '99', name: 'Invented.pdf' }) });
   pushEv(none.window, { type: 'failed', item: pdf({ id: '98', status: 'failed', name: 'Invented.zip' }) });
   await flush();
-  assert.equal(none.body.children.length, 0);
+  assert.equal(ended(none.body).length, 0);
   assert.deepEqual(none.toasts, []);
 });
 
@@ -423,7 +511,7 @@ test('a reply or event with the wrong version, or an event shape that is not an 
   const r = load({ items: listed() }); await flush();
   r.port.handlers.forEach(f => { f({ data: JSON.stringify({ v: 2, event: { type: 'done', item: pdf() } }) }); f({ data: JSON.stringify({ v: 1, event: 'done' }) }); f({ data: 'not json' }); });
   await flush();
-  assert.equal(r.body.children.length, 0);
+  assert.equal(ended(r.body).length, 0);
 });
 
 test('script-dispatched clicks (isTrusted false) never reach native: banner and sheet', async () => {
@@ -516,8 +604,8 @@ test('skin: the CSS uses only --wz-* roles (with shell fallbacks) and opaque pan
   const B = load({ items }); pushEv(B.window, { type: 'done', item: pdf() }); await flush();
   const S = load({ items }); S.W.show(); await flush();
   const doc = createDocument(), mount = node => { const d = doc.createElement('div'); d.className = node.className; d.innerHTML = node.innerHTML; doc.body.appendChild(d); return d; };
-  const banner = mount(B.body.children[0]), sheet = mount(S.body.children[0]);
-  sheet.querySelector('.wdl-list').innerHTML = S.body.children[0].list.innerHTML;
+  const banner = mount(ended(B.body)[0]), sheet = mount(ended(S.body)[0]);
+  sheet.querySelector('.wdl-list').innerHTML = ended(S.body)[0].list.innerHTML;
   const st = node => Object.fromEntries(Object.entries(cascade(node, css)).map(([k, v]) => [k, v.value]));
   assert.equal(st(banner).background, 'var(--wdl-raised)', 'the banner is an opaque raised panel');
   assert.match(st(banner)['--wdl-raised'] || '', /^var\(--wz-panel-raised/);
@@ -543,6 +631,7 @@ const drag = (node, from, to, steps = 4) => {
   for (let i = 1; i <= steps; i++) fire(node, 'pointermove', { clientX: from[0] + (to[0] - from[0]) * i / steps, clientY: from[1] + (to[1] - from[1]) * i / steps });
   fire(node, 'pointerup', { clientX: to[0], clientY: to[1] });
 };
+const press = node => drag(node, [100, 700], [100, 700], 0);
 const touchPull = (sheet, from, to, target = {}, steps = 4) => {
   const p = sheet.panel, t = (x, y) => ({ clientX: x, clientY: y }), prevented = [];
   const ev = (type, touches) => ({ type, target: { closest: s => (target.handle && /wdl-grip/.test(s) ? {} : null) }, touches, cancelable: true, preventDefault() { prevented.push(type); } });
@@ -556,7 +645,7 @@ async function bannerUp(tweaks, shell = 'phone') {
   const r = load({ items: [pdf(), pdf({ id: '13', status: 'running', finished: 0, got: 10 })], tweaks, shell });
   pushEv(r.window, { type: 'done', item: pdf() });
   await flush();
-  return { r, b: r.body.children[0] };
+  return { r, b: ended(r.body)[0] };
 }
 
 test('swipe: a swipe up dismisses the banner, the banner follows the finger, and nothing is cancelled', async () => {

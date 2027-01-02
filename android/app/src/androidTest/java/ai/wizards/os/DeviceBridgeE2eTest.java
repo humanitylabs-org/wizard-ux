@@ -202,6 +202,11 @@ public class DeviceBridgeE2eTest {
         HungShellScenario.run();
     }
 
+    /** wizard-ux issue 3473: a download tapped in a sandboxed Pages frame is visible in Wizard and in Android's tray while it runs. */
+    @Test public void theDownloadFromAPagesFrameShowsItsProgress() throws Exception {
+        DownloadProgressScenario.run();
+    }
+
     /**
      * wizard-ux issue 2313 (on for everyone): every look of the can't-reach screen carries in-app recovery (Restart
      * Wizard, Open Troubleshooter while the box answers, Send a report), and each works without leaving the app.

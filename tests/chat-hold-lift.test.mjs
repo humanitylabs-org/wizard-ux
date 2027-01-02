@@ -1,6 +1,6 @@
 // The lift that ends a hold on a chat list row never picks an action in the menu that opened under the finger (wizard-ux
 // issue 3356). The real gesture, row menu and click code over a small DOM; the browser run with real touches is
-// QA_PART=lift tests/qa-chat-row-peek.cjs.
+// QA_PART=lift tests/qa-chat-row-menu.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from './fixtures/mini-dom.mjs';

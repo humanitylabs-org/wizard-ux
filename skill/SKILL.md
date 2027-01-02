@@ -183,7 +183,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Box status**: Read-only box_* tools.
 - **Chat beside Inbox and Sent**: One agent chat.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
-- **Done chats in one line**: Tap to open.
 - **Ignored offers stop asking**: They lapse.
 - **Installed app files lock**: Agent edits app files? Where: Settings › Privacy.
 - **Keep chats on this device**: For offline. Where: Settings › Chats & app screens › Keep chats on this device.
@@ -196,14 +195,15 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Projects**: They come first.
 - **Reply to any message**: All chats.
 - **Reply while offline**: Sends later.
-- **Scheduled app checks**: Timed app read you approve. Where: Settings › Schedules › App checks.
+- **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
 - **Send chat files in fewer taps**: Share on file cards.
+- **Separate chat rows**: Nebula Inbox.
 - **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
-Switches that are ordinary settings or views, not tester switches:
+Switches that are ordinary settings or views:
 - **Notifications in Chats**: Alerts as threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Three columns. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.

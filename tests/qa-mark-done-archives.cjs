@@ -131,7 +131,7 @@ const cases = (process.env.QA_CASES || 'phone,classic').split(','), skins = (pro
           entry.got.menu = await labels();
           await page.screenshot({ path: path.join(out, `${stem}-menu.png`), fullPage: false });
           assert.deepEqual(entry.got.menu, ['Rename', 'Pin to top', ...(AGENT_OF[sid] ? [] : ['Send to inbox']), 'Move to channel…', 'Snooze', 'Archive'], `${stem}: the hold menu, without Mark done`);
-          assert.equal(await page.locator('.ch-sheet .ch-peek').filter({ visible: true }).count(), 1, `${stem}: the preview stays`);
+          assert.equal(await page.locator('.ch-sheet .ch-peek').filter({ visible: true }).count(), 0, `${stem}: no preview of the chat (wizard-os issue 1875)`);
           const isArchived = () => page.evaluate(sid => !!window.WizLive?.session?.(sid)?.archived, sid);
           await vis('[data-rsact="done"]').click(); await nap(400);
           if (kind !== 'fin') { // an open request: the stop asks first, and Cancel keeps the chat
