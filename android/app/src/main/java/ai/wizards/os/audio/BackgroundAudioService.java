@@ -148,7 +148,8 @@ public final class BackgroundAudioService extends MediaSessionService {
         boolean was=calls.holding();
         boolean go=calls.release(userWant, generation, currentItem());
         Log.i("WizardAudio","after call held="+was+" resume="+go);
-        if(go) { resumedFromCall=true; syncIntent(); }
+        if(go && sleep.over(SystemClock.elapsedRealtime())) sleepOver(); // the sleep timer ran out during the call: stay stopped
+        else if(go) { resumedFromCall=true; syncIntent(); }
         else if(userWant) requestPlaying(false); // paused, stopped or something else loaded during the call: show it paused
     };
     // Android 11 and older have no mode listener: look once a second while something plays or waits for a call's end.

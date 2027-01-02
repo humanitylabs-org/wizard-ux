@@ -476,7 +476,11 @@ final class WizardAudioPlayer: NSObject {
         DispatchQueue.main.async { [self] in
             guard (note.object as? AVPlayerItem) === player.currentItem else { return }
             saveProgress(completed: true)
-            if sleep.atTrackEnd { sleepOver(); return }  // "end of this track": it stops here, also with more in the queue
+            if sleep.atTrackEnd {  // "end of this track": it stops here; the next play starts what comes after, as on Android
+                sleepOver()
+                if index + 1 < tracks.count { start(at: index + 1, positionMs: 0) }
+                return
+            }
             if index + 1 < tracks.count { start(at: index + 1, positionMs: 0); requestPlaying(userWant) }
             else if station != nil { advanceAfterRefill = true; maybeRefill() }
             else { requestPlaying(false) }
@@ -508,7 +512,10 @@ final class WizardAudioPlayer: NSObject {
             let began = type == AVAudioSession.InterruptionType.began.rawValue
             switch WizardAudioPolicy.interruption(type: type, options: options, wasPlaying: began ? userWant : interruptedWhilePlaying) {
             case .pause: interruptedWhilePlaying = true; userWant = false; player.pause(); nowPlaying()
-            case .resume: interruptedWhilePlaying = false; requestPlaying(true)
+            case .resume:
+                // The sleep timer ran out during the call (iOS may have suspended the app): stay stopped.
+                if sleep.over(now: WizardSleepTimer.clock()) { sleepOver(); return }
+                interruptedWhilePlaying = false; requestPlaying(true)
             case .nothing: if !began { interruptedWhilePlaying = false }
             }
         }
