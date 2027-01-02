@@ -952,6 +952,14 @@
       ],
       "note": "Direct entrypoint import; the chat's external drive card and its confirmation (switch wizard/external-drive)"
     },
+    "core/history-access.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Direct entrypoint import; who can read an imported history, one sheet opened from the Importer (wizard-agent-service issue 1103; switch wizard/separate-history)"
+    },
     "core/secret-request.js": {
       "loadedBy": [
         "phone",
@@ -2013,6 +2021,7 @@
     "core/first-run-touches.js",
     "core/focused-field.js",
     "core/graceful-restart.css",
+    "core/history-access.js",
     "core/home-screen-apps.css",
     "core/home-screen-apps.js",
     "core/home-screen-policy.js",
