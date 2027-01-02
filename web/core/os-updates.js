@@ -707,8 +707,21 @@
     }
     return null;
   }
+  // The App Manager has had no answer for hours about what the agent is doing (`check_stuck`: {since, what, why}), so
+  // an update that would start by itself doesn't (wizard-app-manager#2034). Older App Managers don't send it.
+  const held = () => !!st?.check_stuck && st.update_available === true && !osBusy() && (isAuto() || !!night()?.tonight || !!st.when_idle);
+  function holdLine() {
+    const since = Number(st.check_stuck.since), h = Math.floor((Date.now() / 1000 - since) / 3600);
+    const ago = !(since > 0) || h < 1 ? '' : h < 48 ? ` for ${h} hour${h === 1 ? '' : 's'}` : ` for ${Math.floor(h / 24)} days`;
+    const why = String(st.check_stuck.why || '').slice(0, 120);
+    return `${OS()} couldn’t check what your agent is doing${ago}, so updates wait${why ? ` · ${why}` : ''}`;
+  }
   // WizardOS itself, whatever the interface has waiting.
   function osCard() {
+    const c = osCardNow();
+    return c && ['behind', 'tonight', 'waiting'].includes(c.state) && held() ? { ...c, line: holdLine(), hold: true } : c;
+  }
+  function osCardNow() {
     if (!st || (issue && !osBusy())) return null;   // an update restarts the App Manager: its card stays meanwhile
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
@@ -789,6 +802,7 @@
     const go = main => c.action ? rowBtn(`data-osu="${c.action}"`, c.label, { main, disabled: c.disabled }) : '';
     if (c.state === 'building') return row({ key: 'os', icon: 'ring', tone: 'busy', title: c.title, sub: [have], note: c.line, body: about, attrs });
     if (c.state === 'failed') return row({ key: 'os', icon: 'warn', tone: 'warn', title: c.title, sub: [have], note: c.line, acts: go(true), body: about, attrs });
+    if (c.hold) return row({ key: 'os', icon: 'warn', tone: 'warn', title: `${name} is on hold`, sub: [have], note: c.line, acts: go(true), body: about, attrs });
     if (c.state === 'waiting') return row({ key: 'os', icon: 'clock', title: c.title, sub: [have], note: c.line, acts: go(false), body: about, attrs });
     const takes = mac() ? '' : st.quick === true ? 'Takes about 2 minutes.' : 'Takes 10–20 minutes. Apps restart; Wizard reconnects by itself.';
     // Already going to install by itself (Automatic, or Tonight chosen on Ask me): nothing to do, so the button is under Details.
@@ -986,7 +1000,7 @@
     if (k && k !== store.get() && typeof setInterval === 'function') { popTimer = setInterval(popup, 1000); popTimer?.unref?.(); }
   }
   window.WosUpdates = { html, act, load, card, cardHtml, hermesCard, popup, popKey, ownsReload, dismissReload, homeInView, appRows, loadApps, post, changed, apply, applied, answer,
-    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, get osBusy() { return osBusy(); },
+    get state() { return st; }, get issue() { return issue; }, get updating() { return updating(); }, get osBusy() { return osBusy(); }, get held() { return held(); },
     // Answered (or failed) at least once since this page loaded: until then `updating` is unknown (core/status.js).
     get read() { return at > 0 || !!st; }, set state(d) { if (valid(d)) { st = d; at = okAt = Date.now(); } } };
   // Turning a switch on or off repaints Settings (wizard/os-update-waits and the other update switches).

@@ -276,18 +276,19 @@
     }
     const s = st();
     const w = s?.when_idle;
+    const hold = U()?.held === true && `${OS} update on hold · it couldn’t check what your agent is doing`;   // wizard-app-manager#2034
     if (w && s?.update_available && !s.installing)
-      return { key: 'wi' + w.requested_at, text: `${OS} updates when Wizard finishes`, go: 'Options', act: 'waitopts' };
+      return { key: 'wi' + w.requested_at, text: hold || `${OS} updates when Wizard finishes`, go: 'Options', act: 'waitopts' };
     if (!s?.update_available || s.unpinned || !s.latest || s.installing || ls.get(LATER) === s.latest) return null;
     const n = night();
     if (s.mode === 'off') return null;   // Off never asks (wizard-os#1672): Settings shows what Check for updates found
     if (n && s.mode !== 'auto') {   // Ask me: Update now · Tonight · Skip; at most once a day, the newest release
-      if (n.tonight) return { key: 'tn' + s.latest, text: `${OS} ${s.latest} installs tonight`, go: 'Update now', act: 'confirm' };
+      if (n.tonight) return { key: 'tn' + s.latest, text: hold || `${OS} ${s.latest} installs tonight`, go: 'Update now', act: 'confirm' };
       if (s.prompt && typeof s.prompt === 'object' ? s.prompt.show !== true : n.later) return null;
       const skip = Number.isFinite(n.quiet_minutes);   // an App Manager with Skip; older ones keep Later
       return { key: 'rd' + s.latest, text: `${OS} ${s.latest} is ready`, later: skip ? 'Skip' : 'Later', laterAct: skip ? 'skip' : 'later', mid: 'Tonight', midAct: 'tonight', go: 'Update now', act: 'confirm' };
     }
-    return { key: 'rd' + s.latest, text: s.mode === 'auto' ? `${OS} ${s.latest} ${autoWhen()}` : `${OS} ${s.latest} is ready`,
+    return { key: 'rd' + s.latest, text: s.mode === 'auto' ? hold || `${OS} ${s.latest} ${autoWhen()}` : `${OS} ${s.latest} is ready`,
       later: 'Later', laterAct: 'later', go: 'Update now', act: 'confirm' };
   }
   function renderBanner() {
