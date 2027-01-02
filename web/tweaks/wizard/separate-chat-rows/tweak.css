@@ -31,8 +31,8 @@ html:root:root[data-tweaks~="wizard/separate-chat-rows"][data-skin="nebula"]:not
   width: var(--scr-av); height: var(--scr-av); margin-inline: calc((var(--scr-was) - var(--scr-av)) / 2); font-size: calc(var(--scr-av) / 2);
 }
 html:root:root[data-tweaks~="wizard/separate-chat-rows"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap .ch-ib-av > :is(svg, .ag-sig):not(.ch-ti-ic):not(#_):not(#_):not(#_):not(#_) { width: calc(var(--scr-av) * .63); height: calc(var(--scr-av) * .63); font-size: calc(var(--scr-av) * .25); }
-/* the discs: a little of the symbol's tint, and the fine inner rim the AI apps pane's own already have */
-html:root:root[data-tweaks~="wizard/separate-chat-rows"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap .ch-ib-av:is(.ch-ib-ti, .ch-ib-subj):not(.aad-chan *):not(#_):not(#_):not(#_):not(#_) {
+/* the discs: a little of the symbol's tint, and the fine inner rim the AI apps pane's own already have (a pile of alerts keeps its stacked edge) */
+html:root:root[data-tweaks~="wizard/separate-chat-rows"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap .ch-ib-av:is(.ch-ib-ti, .ch-ib-subj):not(.aad-chan *, .ch-acard-pile *):not(#_):not(#_):not(#_):not(#_) {
   --scr-tint: var(--ch-ib-tint, var(--ch-ti));
   background: color-mix(in srgb, var(--scr-tint) 10%, var(--ch-ib-disc, var(--ch-ti-disc)));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--scr-tint) 26%, transparent);
