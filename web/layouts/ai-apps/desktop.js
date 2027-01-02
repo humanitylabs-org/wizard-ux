@@ -435,7 +435,7 @@ export default function desktop(api) {
     const card = el('div', 'aad-pop aad-rowmenu', { role: 'menu', 'aria-label': s.title });
     for (const [k, w0] of acts) {
       const it = el('button', 'aad-pop-i' + (k === 'done' ? ' is-file' : ''), { type: 'button', role: 'menuitem', 'data-act': k });
-      it.append(icon(k), el('span', '', { text: k === 'pin' && s.pinned ? 'Unpin' : k === 'move' && globalThis.WizCore?.projectsOn?.() ? 'Move to project…' : w0 }));
+      it.append(icon(k), el('span', '', { text: k === 'pin' && s.pinned ? 'Unpin' : w0 }));
       // the row goes on this frame; the later pass reconciles
       api.listen(it, 'click', () => { closeMenu(); api.sessions.act(s.id, k); readSessions(); paintList(true); api.after(120, () => { readSessions(); paintList(true); }); });
       card.append(it);

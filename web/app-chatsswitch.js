@@ -31,7 +31,6 @@ const CS_SVG = {
   inbox: '<path d="M4 13h4l2 3h4l2-3h4M5 13l2-8h10l2 8v6H5z"/>',
   sent: '<path d="M4 12 20 4l-6 16-3-7z"/><path d="m11 13 9-9"/>',
   archived: '<path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/>',
-  tags: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', // Projects (wizard-ux issue 3317, switch wizard/projects)
   chat: '<path d="M4 5h16v11H8l-4 4z"/>', // the Chat view (humanitylabs-org/wizard-ux#3087, switch wizard/chat-tab)
 };
 /* The phone's Chats menu (wizard-ux issue 2232, one menu on the bar): the views in the Apps menu's panel (its rows,
@@ -46,7 +45,7 @@ function csPanelHtml(S, w, esc, n, thumb = false) {
     + `<span class="ap-ic cs-api" aria-hidden="true">${icon}</span><span class="ap-nm">${esc(label)}</span>${tail}</button></div>`;
   const base = v.base.map(b => row(b.key, b.label, `<svg viewBox="0 0 24 24">${CS_SVG[b.key]}</svg>`, b.key === 'inbox' && n ? `<b class="cs-apn">${esc(n)}</b>` : ''));
   const list = (kind, head) => { const g = v.grid.filter(t => t.kind === kind); return g.length ? `<div class="ap-h"><span class="ap-ht">${head}</span></div><div class="ap-list" role="group" aria-label="${head}">${g.map(t => row(t.key, t.label, t.kind === 'agent' ? t.sigil : esc(t.emoji || '#'), t.unread ? '<i class="cs-apdot" aria-hidden="true"></i>' : '')).join('')}</div>` : ''; };
-  const baseList = `<div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>`, more = list('tag', window.WizCore?.projectsOn?.() ? 'Projects' : 'Folders') + list('list', 'Other lists') + list('agent', 'Agents'); // (Projects: wizard-ux issue 3201)
+  const baseList = `<div class="ap-list" role="group" aria-label="Inbox, Sent and Archived">${base.join('')}</div>`, more = list('tag', 'Folders') + list('agent', 'Agents');
   if (thumb && more) return `<div class="ap-body" data-csbody>${more}</div><div class="cs-foot" data-csfoot>${baseList}</div>`;
   return `<div class="ap-body" data-csbody>${baseList}${more}</div>`;
 }

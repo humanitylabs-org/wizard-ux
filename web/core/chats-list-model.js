@@ -500,7 +500,7 @@ const progressNote = s => s?.attention?.state === 'fyi' && replyForm(s.attention
 const otherAgentRow = s => typeof s?.agent === 'string' && !!s.agent && s.agent !== 'hermes';
 const transcriptionRow = s => s?.origin === TRANSCRIPTION || s?.attention?.origin === TRANSCRIPTION || String(s?.attention?.subject || '').trim() === 'Meetings';
 const wantedResult = s => otherAgentRow(s) || transcriptionRow(s);
-function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, started = () => false, recap = () => false, placed = () => false, waits = () => false }) {
+function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, placed = () => false, waits = () => false }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s) && !helperAsk(s, needs)) return 'sent';
   // Issue 3383: he put this finished chat in Inbox himself (Send to inbox from Sent), or its background task asks him or
@@ -518,10 +518,6 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
   if (last?.state === 'failed') return 'inbox';
-  // Issue 3349: a project's recap of the threads it opened stays in the project chat; those threads are Inbox themselves
-  // from their first reply, until he writes in one (then the rules below decide, as for any chat).
-  if (recap(s)) return 'sent';
-  if (!last && readableReply(s) && started(s)) return 'inbox';
   // wizard-agent-service issue 962: the answer to his own question (the agent marked it) is Inbox, before the learning
   // and the guesses from his words; his own vote on this thread (kept, above) still wins.
   if (answers === true && askedAnswer(s)) return 'inbox';
@@ -543,8 +539,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   // a new tab", issue 1977) stays Inbox, and so does what he asked or requested (sentAsked, above).
   return progressNote(s) ? 'sent' : 'inbox';
 }
-function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, started, recap, placed, waits } = {}) {
-  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept, answers, started, recap, placed, waits });
+function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, placed, waits } = {}) {
+  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept, answers, placed, waits });
   return 'inbox'; // issue 1962: no triage with Smart inbox off
 }
 /** Sent rows by the thread they ran in: Map thread id → rows. Pure. */
@@ -648,7 +644,7 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
   const workIds = new Set((groups.working || []).map(s => s?.id));
-  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, answers: place?.answers === true, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '', kept: s => place?.kept?.(s) || '', started: s => !!place?.started?.(s), recap: s => !!place?.recap?.(s), placed: s => !!place?.placed?.(s), waits: s => !!place?.waits?.(s) }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340; kept: 2377; started, recap: 3349
+  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, answers: place?.answers === true, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '', kept: s => place?.kept?.(s) || '', placed: s => !!place?.placed?.(s), waits: s => !!place?.waits?.(s) }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340; kept: 2377
   const inInbox = s => placeOf(s, place?.sent?.get?.(s.id), placeFacts) === 'inbox';
   const held = s => !!place?.held?.(s);
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the

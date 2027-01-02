@@ -102,12 +102,6 @@ export function channelBox({ channels = [], sort = 'az', members = {}, threads =
       if (typeof body.archived === 'boolean' && body.archived !== c.archived) { c.archived = body.archived; if (body.archived) c.archivedAt = '2026-11-11T01:00:00.000Z'; else delete c.archivedAt }
       if (body.pinned === true && !c.pinned) { c.pinned = true; c.pinOrder = box.channels.filter(x => x.agent === c.agent && x.pinned && x !== c).reduce((m, x) => Math.max(m, x.pinOrder), -1) + 1 }
       if (body.pinned === false) { c.pinned = false; delete c.pinOrder }
-      // Projects (wizard-ux issue 3201): the note ('' clears it) and the coordinator claim (the first one stays).
-      // (the store's `noteWas`: a note changed since is refused; box.oldNotes = a service from before it, which refuses the field)
-      if ('noteWas' in body && box.oldNotes) return bad(400, 'invalid_request')
-      if ('noteWas' in body && body.noteWas !== (c.note || '')) return bad(409, 'note_changed')
-      if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note }
-      if (typeof body.claimCoordinator === 'string' && !c.coordinator) c.coordinator = body.claimCoordinator
       return answer(200, view(c))
     }
     if (u.pathname === '/wizard/v1/channels/membership') {

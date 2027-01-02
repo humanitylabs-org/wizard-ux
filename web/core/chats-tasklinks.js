@@ -178,7 +178,7 @@ window.WizCore.chatsParts.tasklinks = function ({ CH, ch, chanFace, clip, elOf, 
     if (T.classList.contains('ch-tl-beside') !== el.clientWidth >= WIDE && el.clientWidth) { renderThreadNow(w); return; }
     if (T.classList.contains('ch-tl-beside')) return;
     const fixed = getComputedStyle(T.querySelector(':scope > .ch-tlp')).position === 'fixed', r = fixed ? { top: 0, bottom: innerHeight } : T.getBoundingClientRect(), edge = s => [...T.querySelectorAll(s)].map(n => n.getBoundingClientRect()).filter(b => b.height);
-    const top = Math.max(0, ...edge(':scope > :is(.ch-head, .ch-chat-head, .ch-pjtabs)').map(b => b.bottom - r.top)), low = Math.min(r.bottom, ...edge(':scope > :is(.ch-compose, .ch-swrow)').map(b => b.top));
+    const top = Math.max(0, ...edge(':scope > :is(.ch-head, .ch-chat-head)').map(b => b.bottom - r.top)), low = Math.min(r.bottom, ...edge(':scope > :is(.ch-compose, .ch-swrow)').map(b => b.top));
     for (const [k, v] of [['--tl-top', top], ['--tl-low', r.bottom - low]]) { const px = Math.round(v) + 'px'; if (T.style.getPropertyValue(k) !== px) T.style.setProperty(k, px); }
   }
   function painted(el) {

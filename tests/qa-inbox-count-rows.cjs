@@ -10,7 +10,7 @@
 //   4. archiving the folded group drops all three to 2;
 //   5. (humanitylabs-org/wizard-ux#3366) an unread chat behind a waiting task (Inbox draws the task's row, never the
 //      chat) and an unread chat still Working in Sent (a follow-up is owed) add to none of them;
-//   6. opening the last unread chat and reading the last alert clears all three, on the Inbox tab too (Projects on);
+//   6. opening the last unread chat and reading the last alert clears all three, on the Inbox tab too;
 //      the Needs you marks stay.
 // Usage: QA_PLAYWRIGHT=<module> [QA_SHELLS=phone,desktop,narrow] [QA_WEB=<web dir>] [QA_OUT=dir]
 //        node tests/qa-inbox-count-rows.cjs
@@ -56,7 +56,7 @@ const report = { origin, web, cases: [] };
         await context.addInitScript(({ phone }) => {
           if (window !== top) return;
           if (sessionStorage.getItem('qaBoot')) return; sessionStorage.setItem('qaBoot', '1');
-          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: { 'wizard/projects': true } }) })) localStorage.setItem(k, v);
+          for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': 'nebula', 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) localStorage.setItem(k, v);
         }, { phone });
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;

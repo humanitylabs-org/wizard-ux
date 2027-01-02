@@ -698,8 +698,7 @@
   function addSynthetic(list, agent = '') {
     unShown(list); showReplied(list, agent);
     for (const [sid, p] of PEND) {
-      // (a chat started in a project was made before its first message, which is then a reply: the same row, issue 3317; once saved, as the tap names no agent)
-      if ((p.kind !== 'new' && (String(p.key).startsWith('tap:') || !globalThis.WizCore?.projectNew?.(sid))) || (p.agent || '') !== agent) continue;
+      if (p.kind !== 'new' || (p.agent || '') !== agent) continue;
       if (list.some(s => s.id === sid)) continue;
       const at = new Date(p.at).toISOString();
       const s = { id: sid, runtime: 'direct', title: (p.text || 'New chat').slice(0, 60), status: 'submitting', updatedAt: at, preview: p.text, previewRole: 'user', source: 'wizard-mobile', optimistic: true, synthetic: true, agent };
@@ -1278,7 +1277,7 @@
       return Math.max(at, C.at() || 0);
     },
     // The non-default agent a thread is pinned to, or '' for the main agent.
-    agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id) || globalThis.WizCore?.projectAgent?.(id); return a && otherAgent(a) ? a : ''; }, // (projectAgent: a chat made in a project, listed only once written in, also after a reload; issue 3317)
+    agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id); return a && otherAgent(a) ? a : ''; },
     pinAgent(id, agent) { if (id && agent && otherAgent(agent)) AGENT_OF.set(id, agent); },
     // ids, or the row objects themselves: a caller holding the row a window shows (a routed thread that shares its
     // id with a main one) marks that row, never the id-first main match.
