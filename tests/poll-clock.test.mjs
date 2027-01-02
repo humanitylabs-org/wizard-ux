@@ -197,3 +197,29 @@ test('a live change number that stops answering tells its readers (unknown), so 
   await h.advance(40000);
   assert.deepEqual(states, ['live', 'unknown', 'live']);
 });
+
+test('a part that stops moving is told once more, and again for a slow box, never between the steps of a busy run (issue 3462)', async () => {
+  let rev = 1; const pending = [];
+  const answer = () => ({ ok: true, status: 200, json: async () => ({ rev: 'r' + rev, parts: { sessions: 's' + rev, inbox: 'i' } }) });
+  const h = harness({ fetchImpl: url => new URL(url, 'https://box.test').searchParams.get('since') === 'r' + rev
+    ? new Promise(resolve => pending.push(() => resolve(answer()))) : Promise.resolve(answer()) });
+  const P = h.win.WosPoll, at = [], other = []; let t0 = 0;
+  P.changes.on(['sessions', 'inbox'], () => {});
+  const off = P.changes.onQuiet('sessions', parts => at.push([h.now() - t0, [...parts]]));
+  P.changes.onQuiet('inbox', () => other.push(1));
+  const move = async () => { rev++; t0 = h.now(); for (const go of pending.splice(0)) go(); await h.advance(10); };
+  await h.advance(10);
+  assert.deepEqual(at, [], 'the first answer is the baseline');
+  // A run writing every 3 s: no extra read while it does.
+  for (let i = 0; i < 6; i++) { await move(); await h.advance(2990); }
+  assert.deepEqual(at, []);
+  await h.advance(60000);
+  assert.deepEqual(at.map(x => x[0]), [3210, 5010, 12010], 'counted from the last change, then nothing more');
+  assert.deepEqual(at[0][1], ['sessions']);
+  assert.equal(other.length, 0, 'a part that did not move is not told');
+  // Hidden meanwhile: nothing is read (showing the page reads everything).
+  await move(); h.setHidden(true); await h.advance(60000);
+  assert.equal(at.length, 3);
+  h.setHidden(false); off(); await h.advance(10); await move(); await h.advance(60000);
+  assert.equal(at.length, 3, 'unsubscribed');
+});
