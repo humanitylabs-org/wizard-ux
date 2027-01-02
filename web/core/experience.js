@@ -297,6 +297,7 @@
   // Tweak files are static per release: read each once per page (a failure is forgotten so the next call retries).
   const files = new Map();
   const fetchOnce = async (url, ms = 6000) => {
+    const early = window.WizBootPicture?.take?.(url); if (early) try { return await early; } catch (_) {} // (core/boot-picture.js)
     const r = await fetch(new URL(url, document.baseURI), { cache: /[?&]v=/.test(url) ? 'default' : 'no-cache', signal: AbortSignal.timeout(ms) });
     if (!r.ok) throw new Error(`Could not read ${url} (${r.status})`); return r.json();
   };

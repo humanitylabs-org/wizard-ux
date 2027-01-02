@@ -89,7 +89,7 @@
     let overrides = overridesFor(agent);
     // A long list is several pages, one answer after the other: the next ones are asked for together (issue 3459). They
     // are pages of the same snapshot, so the same rows; one past the end is empty and never used.
-    const AHEAD = 4, ahead = new Map();
+    const AHEAD = 8, ahead = new Map();
     for (let offset = 0; offset < 100000; ) {
       const slim = LIST_SUPPORT.get(agent) !== false;
       const qAt = at => `${slim ? `view=list&window=archive-50&overrides=${encodeURIComponent(overrides)}&` : ''}limit=100&offset=${at}&include_children=false${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
@@ -900,7 +900,7 @@
     quietBoot(ms = 2500) {
       if (!this.cached || this.error || bootQuiet) return;
       const end = () => this.quietEnd();
-      bootQuiet = { due: false, later: new Set(), end, timer: setTimeout(end, ms) };
+      bootQuiet = { due: true, later: new Set(), end, timer: setTimeout(end, ms) };
       for (const t of ['pointerdown', 'keydown']) addEventListener(t, end, true);
       addEventListener('wos:experience', bootQuiet.look = () => { if (this.quietOver()) end(); });
     },
@@ -916,7 +916,17 @@
       for (const t of ['pointerdown', 'keydown']) removeEventListener(t, q.end, true);
       removeEventListener('wos:experience', q.look);
       for (const fn of q.later) setTimeout(fn, 0);
-      if (q.due) { this.emit(); this.quietTicks = this.ticks; }
+      if (!q.due) return;
+      // The same repaint as emit(), a listener at a time, so a tap never waits for all of them; what was worked out is
+      // shared between them. Anything that emits meanwhile paints everything itself.
+      this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); this.quietTicks = this.ticks;
+      const at = this.ticks, look = new Map(), todo = [...this.listeners];
+      const next = () => {
+        if (this.ticks !== at || !todo.length) return;
+        this.look = look; try { todo.shift()(this); } catch (e) { console.error(e); } finally { this.look = null; }
+        setTimeout(next, 0);
+      };
+      next();
     },
     // Archived threads are read (James, 24 Oct 2026): Archive (Done, or aged past archiveAfterDays) never shows unread.
     // An old chat still in Inbox that he marked unread himself does (humanitylabs-org/wizard-ux#3376: markedUnread).

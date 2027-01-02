@@ -8,6 +8,7 @@
  * never written; no list in front (Home, an open chat, an app): the bar and the orb only. On this device only.
  * It is a picture: nothing in it acts. A tap on a chat in it opens that chat as soon as the shell is up.
  *   WizBootPicture.save(ids)   keep what is on screen now; ids: a Set of the chats allowed in it, null: keep nothing
+ *   WizBootPicture.shown / short / take(url)   for the shell's own start, below
  *   WizBootPicture.done()      the shell drew itself (app.js): take the picture away in the next frame */
 (() => {
   'use strict';
@@ -17,7 +18,7 @@
   const read = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   // The desk the shell will open on (app.js reads the same two).
   const place = () => `${read('wos.idxDesk')}|${read('wos.idx4')}`;
-  let shown = null, tapped = '';
+  let shown = null, tapped = '', top = 0; const reads = new Map();
 
   function show() {
     if (!phone() || location.search || location.hash) return; // a link opens something else
@@ -35,8 +36,13 @@
     shown = [...box.content.children];
     for (const el of shown) { el.dataset.bootPicture = ''; el.setAttribute('aria-hidden', 'true'); }
     device.classList.add('boot-picture'); device.append(...shown);
-    const sc = shown[0].querySelector('.ch-scroll'); if (sc && p.top) sc.scrollTop = p.top;
+    const sc = shown[0].querySelector('.ch-scroll'); top = p.top || 0; if (sc && top) sc.scrollTop = top;
     device.addEventListener('click', tap, true);
+    // Read by every start, one after the other, once all scripts have run (core/experience.js): asked for now.
+    for (const f of ['tweaks/catalog.json', 'core/core-features.json', 'core/slots.json']) {
+      const url = window.WizFileVersions?.add(f) || f, p = fetch(url, { cache: /[?&]v=/.test(url) ? 'default' : 'no-cache' }).then(r => { if (!r.ok) throw new Error('not read'); return r.json(); });
+      p.catch(() => {}); reads.set(url, p);
+    }
     addEventListener('load', () => setTimeout(clear, 1000)); // a shell that never said done()
   }
   function tap(e) {
@@ -90,7 +96,11 @@
       if (text.length < MAX) localStorage.setItem(KEY, text); else localStorage.removeItem(KEY);
     } catch (_) { try { localStorage.removeItem(KEY); } catch (_) {} }
   }
-  window.WizBootPicture = Object.freeze({ save, done, get shown() { return !!shown; } });
+  window.WizBootPicture = Object.freeze({ save, done, get shown() { return !!shown; },
+    // The list is shown from its top: the shell's first drawing behind it needs a screenful of rows, no more.
+    get short() { return !!shown && !top && !!shown[0].querySelector('.ch-list'); },
+    // A file this page asked for at its very start, once (core/experience.js).
+    take(url) { const p = reads.get(url); reads.delete(url); return p || null; } });
   // As soon as the page's own #device is there, before its first paint: the parser hands over between two scripts.
   const ready = () => { device ||= document.getElementById('device'); return !!device && !!document.getElementById('scrim'); };
   if (ready()) show();
