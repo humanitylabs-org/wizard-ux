@@ -47,8 +47,9 @@
     }
     device.addEventListener('click', tap, true);
     // Read by every start, one after the other, once all scripts have run (core/experience.js): asked for now.
+    // A read that hangs ends after 6 s, as experience.js's own: it then asks again itself.
     for (const f of ['tweaks/catalog.json', 'core/core-features.json', 'core/slots.json']) {
-      const url = window.WizFileVersions?.add(f) || f, p = fetch(url, { cache: /[?&]v=/.test(url) ? 'default' : 'no-cache' }).then(r => { if (!r.ok) throw new Error('not read'); return r.json(); });
+      const url = window.WizFileVersions?.add(f) || f, p = fetch(url, { cache: /[?&]v=/.test(url) ? 'default' : 'no-cache', signal: AbortSignal.timeout(6000) }).then(r => { if (!r.ok) throw new Error('not read'); return r.json(); });
       p.catch(() => {}); reads.set(url, p);
     }
     addEventListener('load', () => setTimeout(clear, 1000)); // a shell that never said done()

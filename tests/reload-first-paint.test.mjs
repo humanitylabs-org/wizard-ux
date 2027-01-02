@@ -12,20 +12,21 @@ const read = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
 const PICTURE = { v: 1, w: 412, h: 892, place: 'd1|1', top: 0,
   desks: '<main id="desks"><div id="track"><section class="desk"><div class="ch-list"><div class="ch-scroll"><div class="ch-row-wrap"><button data-chopen="s1">One</button></div></div></div><script>bad()</script><b onclick="bad()" id="secL">x</b></section></div></main>',
   dock: '<div id="dock"><img class="orb-fallback boot-orb" src="orb-still.png"></div>', root: { 'data-skin-frame': 'borderless', 'data-shell': 'desktop' }, vars: [['--sk-space', '1']] };
-function page({ stored = PICTURE, search = '', hash = '', width = 412, place = ['d1', 1], shell = 'phone' } = {}) {
+function page({ stored = PICTURE, search = '', hash = '', width = 412, place = ['d1', 1], shell = 'phone', stalled = false } = {}) {
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   document.documentElement.setAttribute('data-shell', shell);
   document.body.innerHTML = '<div id="device"><main id="desks"><div id="track"></div></main><div id="dock"></div><div id="scrim"></div></div>';
   const make = document.createElement.bind(document); // (the small DOM has no template content)
   document.createElement = tag => { const el = make(tag); if (tag === 'template') Object.defineProperty(el, 'content', { get: () => el }); return el; };
   const store = new Map(Object.entries({ 'wos.idxDesk': place[0], 'wos.idx4': String(place[1]), ...(stored ? { 'wos.boot-picture.v1': JSON.stringify(stored) } : {}) }));
-  const frames = [], asked = [], window = {};
+  const frames = [], asked = [], limits = [], window = {};
   const ctx = { window, document, location: { search, hash }, innerWidth: width, innerHeight: 892, URL, JSON, Map, Set, Promise,
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
-    fetch: async u => { asked.push(u); return { ok: true, json: async () => ({ from: u }) }; },
+    AbortSignal: { timeout: ms => { const c = new AbortController(); limits.push({ ms, end: () => c.abort() }); return c.signal; } },
+    fetch: (u, { signal } = {}) => { asked.push(u); return stalled ? new Promise((_, no) => signal?.addEventListener('abort', () => no(new Error('timeout')))) : Promise.resolve({ ok: true, json: async () => ({ from: u }) }); },
     addEventListener() {}, setTimeout() {}, requestAnimationFrame: f => frames.push(f), MutationObserver: class { observe() {} disconnect() {} } };
   vm.runInNewContext(read('core/boot-picture.js'), ctx);
-  return { P: window.WizBootPicture, document, store, asked, frame: () => frames.splice(0).forEach(f => f()), pictures: () => document.querySelectorAll('[data-boot-picture]').length };
+  return { P: window.WizBootPicture, document, store, asked, limits, frame: () => frames.splice(0).forEach(f => f()), pictures: () => document.querySelectorAll('[data-boot-picture]').length };
 }
 
 test('a reload shows the kept list and the orb before the shell runs, and takes them away in one step', () => {
@@ -57,6 +58,23 @@ test('the files every start reads one by one are asked for at once, and each is 
   assert.deepEqual(p.asked, ['tweaks/catalog.json', 'core/core-features.json', 'core/slots.json']);
   assert.deepEqual({ ...await p.P.take('core/slots.json') }, { from: 'core/slots.json' });
   assert.equal(p.P.take('core/slots.json'), null);
+});
+test('an early read that hangs gives up after 6 s, so the one waiting for it asks again itself', async () => {
+  const p = page({ stalled: true }), got = p.P.take('tweaks/catalog.json').then(() => 'read', () => 'gave up');
+  assert.deepEqual(p.limits.map(l => l.ms), [6000, 6000, 6000]);
+  p.limits.forEach(l => l.end()); assert.equal(await got, 'gave up');
+});
+test('only the chats it may hold are written to the phone: no word of another row, on screen or below it', () => {
+  const p = page({ stored: null }), d = p.document, row = (id, text) => `<div class="ch-row-wrap"><button data-chopen="${id}">${text}</button></div>`;
+  d.getElementById('track').innerHTML = `<section class="desk"><div class="win app-chats solo"><div class="chats"><div class="ch-list"><div class="ch-ptr"></div><div class="ch-scroll">${row('ok', 'Garden fence')}${row('secret', 'Private matter')}${row('low', 'Far below')}<button data-chopen="secret">Private matter</button></div></div></div></div></section>`;
+  const at = (sel, r) => { d.querySelector(sel).getBoundingClientRect = () => ({ left: 0, right: 412, top: 0, bottom: 800, width: 412, height: 800, ...r }); };
+  at('.win'); at('.ch-scroll'); [...d.querySelectorAll('.ch-row-wrap')].at(-1).getBoundingClientRect = () => ({ top: 1500 });
+  d.documentElement.style[Symbol.iterator] = function* () {};
+  p.P.save(new Set(['ok', 'low']));
+  const text = p.store.get('wos.boot-picture.v1'); assert.ok(text, 'a picture is kept');
+  assert.match(JSON.parse(text).desks, /Garden fence/);
+  assert.doesNotMatch(text, /Private matter|secret/); assert.doesNotMatch(text, /Far below/, 'nor a row under the screen');
+  p.P.save(new Set(['another'])); assert.doesNotMatch(p.store.get('wos.boot-picture.v1'), /Garden fence|Private matter/, 'no allowed chat on screen: no list');
 });
 test('a private main agent keeps nothing', () => {
   const p = page(); p.P.save(null);

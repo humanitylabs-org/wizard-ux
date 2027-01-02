@@ -59,6 +59,13 @@ class Element {
   set textContent(v) { this.childNodes = []; if (v !== '') this.appendChild(new Text(String(v), this.ownerDocument)); }
   get innerHTML() { return this.childNodes.map(serialize).join(''); }
   set innerHTML(html) { for (const n of this.childNodes) n.parentNode = null; this.childNodes = []; for (const n of parse(String(html), this.ownerDocument)) this.appendChild(n); }
+  get attributes() { return [...this.attrs].map(([name, value]) => ({ name, value })); }
+  cloneNode(deep) {
+    const el = new Element(this.localName, this.ownerDocument); for (const [k, v] of this.attrs) el.attrs.set(k, v);
+    if (deep) for (const n of this.childNodes) el.appendChild(n.nodeType === 3 ? new Text(n.data, this.ownerDocument) : n.cloneNode(true));
+    return el;
+  }
+  before(...ns) { for (const n of ns) this.parentNode?.insertBefore(n, this); }
   get outerHTML() { return serialize(this); }
   appendChild(n) { if (n.isFragment) { for (const c of [...n.childNodes]) this.appendChild(c); return n; } n.parentNode?.removeChild(n); n.parentNode = this; this.childNodes.push(n); return n; }
   append(...ns) { for (const n of ns) this.appendChild(typeof n === 'string' ? new Text(n, this.ownerDocument) : n); }
@@ -199,7 +206,8 @@ function simple(el, s) {
   return true;
 }
 function compound(el, parts, scope) {
-  const last = parts.at(-1); if (!simple(el, last.sel)) return false;
+  const last = parts.at(-1); if (scope && last.sel === ':scope') return el === scope;
+  if (!simple(el, last.sel)) return false;
   if (parts.length === 1) return true;
   const rest = parts.slice(0, -1), up = n => (isEl(n?.parentNode) ? n.parentNode : null);
   if (last.comb === '>') { const p = up(el); return !!p && compound(p, rest, scope); }

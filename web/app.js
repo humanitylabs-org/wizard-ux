@@ -1130,4 +1130,3 @@
   if (window.WizBootPicture?.shown) LIVE?.quietBoot?.();
   window.WizBootPicture?.done(); // the shell is drawn: the picture of the last list steps aside (core/boot-picture.js)
 })();
-

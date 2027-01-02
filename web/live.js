@@ -101,9 +101,9 @@
       catch (e) {
         // A proxy refused the URL as too long (wizard-ux issue 2425): read again from the top with fewer overrides,
         // and only when there is nothing left to drop, use the older list like any other refusal.
-        if (slim && URL_REFUSED.includes(e.status) && refused++ < 6) { if (!shrinkOverrides(agent)) LIST_SUPPORT.set(agent,false); overrides=overridesFor(agent); offset=0; snapshot=''; out.length=0; continue; }
+        if (slim && URL_REFUSED.includes(e.status) && refused++ < 6) { if (!shrinkOverrides(agent)) LIST_SUPPORT.set(agent,false); overrides=overridesFor(agent); offset=0; snapshot=''; out.length=0; ahead.clear(); continue; }
         if (slim && offset === 0 && [400,404].includes(e.status)) { LIST_SUPPORT.set(agent,false); continue; }
-        if (e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; continue; } // snapshot expired: read again from the top
+        if (e.status === 409 && resets++ < 1) { offset=0; snapshot=''; out.length=0; ahead.clear(); continue; } // snapshot expired: read again from the top
         throw e;
       }
       if (slim && p.list_version === 1 && p.window !== 'archive-50') { LIST_SUPPORT.set(agent,false); snapshot=''; out.length=0; offset=0; continue; }

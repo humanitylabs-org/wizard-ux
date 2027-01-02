@@ -4,7 +4,7 @@ name: Served security policy
 # Troubleshooter's direct line while every file-level test was green.
 on:
   pull_request:
-    paths: [Dockerfile, packaging/**, tools/served-csp.mjs, tools/stamp-assets.sh, .github/workflows/served-csp.yml]
+    paths: [Dockerfile, packaging/**, tools/served-csp.mjs, tools/stamp-assets.sh, tools/stamp_assets.py, .github/workflows/served-csp.yml]
   workflow_dispatch:
 permissions:
   contents: read

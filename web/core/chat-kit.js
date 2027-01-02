@@ -220,6 +220,10 @@
   const steerText = s => cleanText(String(s || '')
     .replace(/^\s*\[OUT-OF-BAND USER MESSAGE[^\]\n]*\]\s*/, '')
     .replace(/\s*\[\/OUT-OF-BAND USER MESSAGE\]\s*$/, ''));
+  // Does this steer carry those words (wizard-ux issue 3461)? Hermes joins steers it takes in together into one row, a
+  // line each, so a part is found as whole lines, never as a piece of a longer one.
+  const steerLines = s => String(s || '').normalize('NFKC').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  const steerHas = (full, part) => { const p = steerLines(part); return !!p && `\n${steerLines(full)}\n`.includes(`\n${p}\n`); };
   // A note another agent thread wrote into this one (a coordinator's "[Wizard follow-through] Cross-thread note from
   // the "X" thread…", or the same note delivered mid-run as a steer). It is not the owner speaking: it gets its own
   // labelled row, and a note that started a turn opens a new turn so the reply sits under the note that prompted it,
@@ -266,7 +270,10 @@
         continue;
       }
       if (m.role === 'user') {
-        const isSteer = kind === 'steer' || raw.trimStart().startsWith(STEER_OPEN);
+        // The Agent Service's own copy of a steer the running reply has accepted (wizard_queue status `steered`): the
+        // same steer, still waiting to be read, never a message of its own (issue 3461).
+        const waiting = m.wizard_queue?.status === 'steered' && !kind && !REPORTER.test(raw) && !INTERNAL.some(p => raw.trimStart().startsWith(p));
+        const isSteer = waiting || kind === 'steer' || raw.trimStart().startsWith(STEER_OPEN);
         const note = agentNote(raw);
         // An agent note that started a turn: its own turn, labelled, so the reply below answers it.
         if (note && !isSteer) { if (!(cur && cur.note && cur.note.text === note.text && !cur.a)) { newTurn(null); cur.at = at; cur.note = { ...note, at }; } continue; }
@@ -274,8 +281,9 @@
         if (isSteer) {
           const st = note ? note.text : steerText(raw);
           const stTaps = note ? [] : tapsOf(raw).taps; // reply-button taps that steered a running reply (issue 1889)
-          if (st && cur && !cur.steers.some(x => x.text === st)) cur.steers.push(note ? { text: st, at, files: [], note: true, from: note.from } : { ...identity, text: st, at, files: chipFiles(raw), ...(stTaps.length ? { taps: stTaps } : {}) });
-          if (cur) cur.steps++;
+          if (waiting && !cur) { newTurn(null); cur.at = at; }
+          if (st && cur && (waiting || !cur.steers.some(x => x.text === st && !x.waiting))) cur.steers.push(note ? { text: st, at, files: [], note: true, from: note.from } : { ...identity, text: st, at, files: chipFiles(raw), ...(stTaps.length ? { taps: stTaps } : {}), ...(waiting ? { waiting: true } : {}) });
+          if (cur && !waiting) cur.steps++;
           continue;
         }
         // The Agent Service's reporter asks for a rewrite of the reply just given (wizard-agent-service scheduler.mjs
@@ -343,6 +351,9 @@
         if (kind === 'failed_turn' || FAILED_TURN_TEXT.has(String(t).trim())) cur.a.failed = true;
       } else if (cur) { if (later(cur, at)) { const prev = cur; newTurn(null); cur.at = at; cur.later = { at, after: prev.a.at }; } cur.steps++; noteWork(cur, m, at); }
     }
+    // Hermes' own row takes the place of the waiting copy, also when it carries several steers (issue 3461).
+    const read = out.flatMap(t => t.steers.filter(s => !s.waiting));
+    for (const t of out) if (t.steers.some(s => s.waiting)) t.steers = t.steers.filter(s => !s.waiting || !read.some(r => !(r.at < s.at - 10e3) && steerHas(r.text, s.text) && s.files.every(f => r.files.some(x => x.id === f.id))));
     for (const t of out) { liftAnswer(t); delete t.said; }
     // 26 Nov 2026: a saved retry or a resend of the same words after a turn that never finished is one request, not
     // two. The copy shows as a quiet "Sent again" line, not a second bubble.
@@ -1865,5 +1876,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, shareItem: share, asFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, steerHas, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, shareItem: share, asFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();

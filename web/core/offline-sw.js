@@ -42,6 +42,12 @@
       throw e;
     }
   }
+  // Is this the file its version names (the start of its SHA-1)? Not while a deploy swaps the files (as sw.js exact()).
+  async function isVersion(response, v) {
+    const subtle = self.crypto?.subtle; if (!/^[0-9a-f]{12}$/.test(v) || !subtle) return true;
+    const sum = new Uint8Array(await subtle.digest('SHA-1', await response.clone().arrayBuffer()));
+    return [...sum.subarray(0, 6)].map(b => b.toString(16).padStart(2, '0')).join('') === v;
+  }
   self.addEventListener('install', e => e.waitUntil((async () => {
     const cache = await caches.open(names.shell);
     // Reject install on any incomplete shell; old generation stays usable.
@@ -51,7 +57,7 @@
       if (v) try {
         const at = new URL(u); at.searchParams.set(c.stamped.param, v);
         const kept = await savedStamped(at.href) || await fetch(at.href, {cache:'force-cache', credentials:'same-origin'});
-        if (kept.ok && !kept.redirected) { await cache.put(u, kept); return; }
+        if (kept.ok && !kept.redirected && await isVersion(kept, v)) { await cache.put(u, kept); return; }
       } catch (_) {}
       const r = await fetch(u, {cache:'no-store', credentials:'same-origin'});
       if (!r.ok || r.redirected) throw Error('Offline shell unavailable: '+u);
