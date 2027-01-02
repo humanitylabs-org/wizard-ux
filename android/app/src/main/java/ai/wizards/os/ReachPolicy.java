@@ -102,7 +102,7 @@ final class ReachPolicy {
     /** A page that painted and then stops answering input for this long is ended and rebuilt (it would never come back). */
     static final long HUNG_AFTER_PAINT_MS = 10_000L;
     /** Said once when the safe-mode shell has painted. */
-    static final String SAFE_MODE_NOTE = "Opened in safe mode. Reopen Wizard to start normally."; // a toast shows two lines
+    static final String SAFE_MODE_NOTE = "Opened in safe mode. Tap Start normally to leave it."; // a toast shows two lines
     /** Recoveries in a row with nothing painted before the app stops ending page processes and only waits. */
     static final int MAX_RECOVERIES = 4;
 
@@ -257,8 +257,21 @@ final class ReachPolicy {
         if (!safeMode || home == null) return home;
         int hash = home.indexOf('#');
         String base = hash < 0 ? home : home.substring(0, hash);
-        if (base.matches(".*[?&]safe=1(&.*)?$")) return base;
+        if (isSafeUrl(base)) return base;
         return base + (base.contains("?") ? "&" : "?") + "safe=1";
+    }
+
+    /** Is this address a safe-mode load? */
+    static boolean isSafeUrl(String url) { return url != null && !url.equals(withoutSafe(url)); }
+
+    /** The same address opening the normal shell: safe mode lasts for one load (wizard-ux issue 3463). */
+    static String withoutSafe(String url) {
+        if (url == null) return null;
+        int hash = url.indexOf('#'), end = hash < 0 ? url.length() : hash, q = url.indexOf('?');
+        if (q < 0 || q > end) return url;
+        StringBuilder kept = new StringBuilder();
+        for (String p : url.substring(q + 1, end).split("&", -1)) if (!p.equals("safe=1")) kept.append(kept.length() == 0 ? "?" : "&").append(p);
+        return url.substring(0, q) + kept + url.substring(end);
     }
 
     /* ---- Wizard-ux issue 2313: the owner never has to leave Wizard to fix Wizard ----

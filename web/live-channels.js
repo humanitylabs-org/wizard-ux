@@ -59,7 +59,7 @@ window.WizCore.liveParts.channels = function () {
       return off || !doc ? null : { rev, sort: doc.sort, channels: doc.channels, ...(doc.tags ? { tags: true } : {}), ...(doc.autoTags ? { autoTags: true } : {}) };
     }
     // Sent in order; after the last one settles the list is read again (also after a refusal, to show the box's own).
-    function send(url, method, body) {
+    function send(url, method, body, { quiet = false } = {}) {
       pending++; edits++;
       const p = writes.then(async () => {
         try { const r = await req(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); let j = null; try { j = await r.json(); } catch (_) {} return { ok: true, body: j }; }
@@ -68,7 +68,7 @@ window.WizCore.liveParts.channels = function () {
       });
       writes = p.then(() => {}, () => {});
       // A read already running began before this edit: read again once it is done.
-      p.then(r => { if (!r.ok) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
+      p.then(r => { if (!r.ok && !quiet) onError(r); if (pending) return; const again = () => { readAt = 0; pull(); }; if (reading) reading.then(again); else again(); });
       return p;
     }
     // (the list's own flags, tags and autoTags, stay: an edit dropped them until the next read, issue 3201)
@@ -76,7 +76,7 @@ window.WizCore.liveParts.channels = function () {
     const nowIso = () => new Date(now()).toISOString();
     // Same rules as the store (channel-store.mjs update/reorder/setSort): one of {sort} | {id, name?, archived?, pinned?}
     // | {order:[ids]} | {pinOrder:[ids]}. Pinning appends to that agent's pin order.
-    function patch(body) {
+    function patch(body, opts) {
       if (!doc || !body || typeof body !== 'object') return Promise.resolve({ ok: false, status: 0 });
       edit(d => {
         if (body.sort === 'az' || body.sort === 'za') { d.sort = body.sort; return; }
@@ -94,26 +94,63 @@ window.WizCore.liveParts.channels = function () {
         if (body.pinned === false && c.pinned) { c.pinned = false; delete c.pinOrder; }
         if (typeof body.note === 'string') { if (body.note.trim()) c.note = body.note.trim(); else delete c.note; }
       });
-      return send(CHANNELS_URL, 'PATCH', body);
+      return send(CHANNELS_URL, 'PATCH', body, opts);
+    }
+    // A project's note changed from the box's current text (`change(note)` -> the new one, null = leave it), so an edit
+    // another device saved is kept (wizard-ux issue 3317): the box refuses an edit of a text changed since (409) and this
+    // reads it and tries again. Shown once the box has it, never before: offline nothing is changed here either. An older
+    // box does not know `noteWas` (400): it gets the plain edit.
+    async function editNote(id, change) {
+      let r = { ok: false, status: 0 };
+      for (let i = 0, plain = false; i < 6; i++) {
+        await writes;
+        let c = null; try { c = clean(await (await req(CHANNELS_URL, { cache: 'no-store' })).json())?.channels.find(x => x.id === id); } catch (e) { return { ok: false, status: e?.status || 0 }; }
+        if (!c) return { ok: false, status: 404 };
+        const was = c.note || '', note = change(was); if (note === null) return { ok: false, status: 409, changed: true };
+        r = await send(CHANNELS_URL, 'PATCH', { id, note, ...(plain ? {} : { noteWas: was }) }, { quiet: true });
+        if (r.ok) edit(d => { const x = d.channels.find(y => y.id === id); if (x) { if (note) x.note = note; else delete x.note; } });
+        if (r.status === 400 && !plain) plain = true; else if (r.status !== 409) break;
+      }
+      return r;
     }
     /* Projects (wizard-ux issue 3201, switch wizard/projects): the project's coordinator chat. The first open claims a
      * new id on the box, which keeps the first claim when two devices open the project at once (both then open the
-     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box). */
+     * same chat); the winner then makes that empty chat of the project's agent and files it. '' when it can't be made (offline, older box).
+     * Filing is the last step: a claimed chat the box says is not in the project was cut off on the way (wizard-ux issue
+     * 3317), so its making is finished here, with the same id. Asked once per page and project. */
+    const MADE = new Set();
+    async function makeCoordinator(id, ag, sid) {
+      if (!await makeChat(id, ag, sid)) return '';
+      MADE.add(id); return sid;
+    }
+    // An empty chat of the channel's agent, filed in that channel; its id, or '' when it can't be made.
+    async function makeChat(id, ag, sid, route = null) {
+      try { await req('/wizard/hermes/api/sessions' + (ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(route || {}), ...(ag !== 'hermes' ? { agent: ag } : {}) }) }); } catch (e) { if (e?.status !== 409) return ''; } // (409: it is there already)
+      return (await move(sid, id, ag)).ok ? sid : '';
+    }
+    const newId = () => { const uuid = globalThis.crypto?.randomUUID?.(); return uuid ? `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}` : ''; };
+    // A new chat of project `id` (wizard-ux issue 3317): `sid` = one made before and never written in, made sure of again.
+    async function chat(id, sid = '', route = null) {
+      const c = doc?.channels.find(x => x.id === id), to = c && !c.kind ? sid || newId() : '';
+      return to ? makeChat(id, agentKey(c.agent), to, route) : '';
+    }
     async function coordinator(id) {
       const c = doc?.channels.find(x => x.id === id); if (!c || c.kind) return '';
-      if (c.coordinator) return c.coordinator;
-      const ag = agentKey(c.agent), q = ag !== 'hermes' ? `?agent=${encodeURIComponent(ag)}` : '';
-      const uuid = globalThis.crypto?.randomUUID?.(); if (!uuid) return '';
-      const sid = `wizard_${now()}_${uuid.replaceAll('-', '').slice(0, 12)}`;
+      const ag = agentKey(c.agent);
+      if (c.coordinator) {
+        if (MADE.has(id)) return c.coordinator;
+        let at = null; try { at = await (await req(`/wizard/v1/channels/tags?sessionId=${encodeURIComponent(c.coordinator)}&agent=${encodeURIComponent(ag)}`, { cache: 'no-store' })).json(); } catch (_) { return c.coordinator; } // (offline or an older box: as it is)
+        if (!Array.isArray(at?.tags) || at.channel === id || at.tags.includes(id)) { MADE.add(id); return c.coordinator; }
+        return makeCoordinator(id, ag, c.coordinator);
+      }
+      const sid = newId(); if (!sid) return '';
       // Claim first: a device that loses the race (or a box that keeps no coordinator) makes no empty chat of its own.
       const r = await send(CHANNELS_URL, 'PATCH', { id, claimCoordinator: sid });
       const got = r.ok && typeof r.body?.coordinator === 'string' && SID.test(r.body.coordinator) ? r.body.coordinator : '';
       if (!got) return '';
       edit(d => { const x = d.channels.find(y => y.id === id); if (x) x.coordinator = got; });
       if (got !== sid) return got;
-      try { await req('/wizard/hermes/api/sessions' + q, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'wizard-mobile', id: sid, ...(q ? { agent: ag } : {}) }) }); } catch (_) { return ''; }
-      if (!(await move(sid, id, ag)).ok) return '';
-      return got;
+      return makeCoordinator(id, ag, sid);
     }
     // A new channel needs the box's id: it shows once the box answers (null = not made).
     async function create(name, agent = '') {
@@ -193,7 +230,7 @@ window.WizCore.liveParts.channels = function () {
     }
     // A window coming back to the front reads again at once (another device may have pinned or sorted meanwhile).
     const fresh = () => { readAt = 0; for (const f of FEEDS.values()) f.at = 0; };
-    return { state, pull, patch, create, move, moves, covers, editCovers, coordinator, feed, rows, find, fresh, get off() { return off; } };
+    return { state, pull, patch, create, move, moves, covers, editCovers, editNote, coordinator, chat, feed, rows, find, fresh, get off() { return off; } };
   }
   /* ---- end channel store ---- */
   /* ---- channel reads (wizard-agent-service issue 471) ----
@@ -361,16 +398,19 @@ window.WizCore.liveParts.channels = function () {
       ? { id: r.id, agent: typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', thread: r.thread_id, title: str(r.title, 120), update: str(r.last_update, 200), state: r.state, createdAt: num(r.created_at), updatedAt: num(r.updated_at) || num(r.created_at) } : null;
     // privateDefault: the box's private default agent (wizard-agent-service
     // issue 631): its threads move too. '' otherwise (no private default agent, an older box): only main-agent threads, as before.
-    const s = { records: [], stay: new Set(), privateDefault: '', ok: false, gone: false, at: 0, busy: null };
+    const s = { records: [], placed: new Map(), stay: new Set(), privateDefault: '', ok: false, gone: false, at: 0, busy: null };
     const tell = () => { try { emit(); } catch (_) {} };
+    let placeSeq = 0; const placeKey = (agent, thread) => `${agent || 'hermes'} ${thread}`;
     function read() {
       if (s.busy) return s.busy;
       s.at = now();
-      const changed = quietRead(() => [s.records, [...s.stay], s.privateDefault, s.ok, s.gone], ticks);
+      const changed = quietRead(() => [s.records, [...s.placed], [...s.stay], s.privateDefault, s.ok, s.gone], ticks), started = placeSeq;
       s.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?state=running,stale&limit=200', { cache: 'no-store' })).json();
           s.records = (Array.isArray(j?.records) ? j.records : []).map(rec).filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
+          // Chats he put in Inbox from Sent (humanitylabs-org/wizard-ux#3383). A read that went out before his newest tap keeps the tap.
+          if (started === placeSeq) s.placed = new Map((Array.isArray(j?.placed) ? j.placed : []).filter(p => p && SID.test(String(p.thread_id || ''))).map(p => [placeKey(p.agent, p.thread_id), num(p.at)]));
           // The main agent's Daily and Alerts threads (issue 1569 review): Send to inbox is never offered for them.
           s.stay = new Set((Array.isArray(j?.stay) ? j.stay : []).filter(id => typeof id === 'string' && SID.test(id)).slice(0, 1000));
           s.privateDefault = typeof j?.private_default === 'string' && AID.test(j.private_default) && j.private_default !== 'hermes' ? j.private_default : '';
@@ -385,22 +425,38 @@ window.WizCore.liveParts.channels = function () {
     // One agent's records ('hermes' = the main agent): a view opens a record's thread only in that agent's own Chats.
     const records = agent => state().records.filter(r => r.agent === (agent || 'hermes'));
     const fresh = () => { s.at = 0; al.at = 0; nd.at = 0; bg.at = 0; };
-    // Open / Send to inbox (wizard-ux issue 1570): POST /wizard/v1/agent-inbox/open|send moves one main-agent thread
-    // between the chat list and the background; the box answers with its record. The list is asked again right after.
+    // Open (wizard-ux issue 1570): POST /wizard/v1/agent-inbox/open lists one main-agent thread an earlier version left
+    // hidden; the box answers with its record. The list is asked again right after.
     async function move(kind, thread, extra = {}) {
-      if ((kind !== 'open' && kind !== 'send') || !SID.test(String(thread || ''))) throw Object.assign(new Error('invalid'), { status: 400 });
+      if (kind !== 'open' || !SID.test(String(thread || ''))) throw Object.assign(new Error('invalid'), { status: 400 });
       const body = { thread_id: thread };
-      // Issue 631: a private default agent's thread names its agent (the box hides it in that agent's own Hermes).
+      // Issue 631: a private default agent's thread names its agent (the box shows it in that agent's own Hermes).
       if (typeof extra.agent === 'string' && extra.agent && extra.agent === s.privateDefault) body.agent = extra.agent;
       const title = str(extra.title, 120), utterance = str(extra.utterance, 600);
       if (title) body.title = title;
       if (utterance) body.utterance = utterance;
-      if (kind === 'open') bg.rows = bg.rows.filter(r => r.thread !== thread); // (no longer in the background: search drops it)
-      // Each tap is its own write (humanitylabs-org/wizard-ux#2816): Send, Undo, Send again within 10 s would otherwise be
-      // the same write to core/write-guard.js, answered from the first one with nothing sent, and the chat came back.
+      bg.rows = bg.rows.filter(r => r.thread !== thread); // (no longer in the background: search drops it)
+      // Each tap is its own write (humanitylabs-org/wizard-ux#2816): the same write again within 10 s would otherwise be
+      // answered by core/write-guard.js from the first one, with nothing sent.
       const key = `inbox-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      try { return await (await req(`/wizard/v1/agent-inbox/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })).json(); }
+      try { return await (await req('/wizard/v1/agent-inbox/open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(body) })).json(); }
       finally { fresh(); read(); }
+    }
+    /* Send to inbox from Sent (humanitylabs-org/wizard-ux#3383): the box keeps that he put this chat in Inbox (POST
+     * /wizard/v1/agent-inbox/place { thread_id, agent?, on? }); no turn, no read mark, no write to the chat. Shown on the
+     * tap frame, taken back when the box refuses. placedAt(agent, thread): when he did, in ms, 0 when he did not. */
+    const placedAt = (agent, thread) => state().placed.get(placeKey(agent, thread)) || 0;
+    async function place(thread, on = true, agent = '') {
+      if (!SID.test(String(thread || ''))) throw Object.assign(new Error('invalid'), { status: 400 });
+      const key = placeKey(agent, thread), was = s.placed.get(key), seq = ++placeSeq;
+      const put = at => { const m = new Map(s.placed); if (at) m.set(key, at); else m.delete(key); s.placed = m; tell(); };
+      put(on ? Infinity : 0); // (the box's own time once it answers)
+      try {
+        const body = { thread_id: thread, ...(agent && agent !== 'hermes' ? { agent } : {}), ...(on ? {} : { on: false }) };
+        const j = await (await req('/wizard/v1/agent-inbox/place', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `inbox-place-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }, body: JSON.stringify(body) })).json();
+        if (on && s.placed.get(key) === Infinity) put(num(j?.placed?.at) || now());
+      } catch (e) { if (seq === placeSeq) put(was || 0); throw e; }
+      finally { placeSeq++; s.at = 0; read(); }
     }
     // True for a main-agent Daily or Alerts thread, which always stays in Chats.
     const stays = id => state().stay.has(id);
@@ -449,11 +505,14 @@ window.WizCore.liveParts.channels = function () {
      * feedback(id, action): PATCH <id> {action: not_urgent | should_alert}; the box answers with the record and how many
      * examples each kind now has. A 404 (WIZARD_AGENT_INBOX=0, an older box) is an empty list. */
     const FB = new Set(['not_urgent', 'should_alert']), LATER = new Set(['fyi', 'note']);
+    // Where an alert came from (wizard-os#2046): a page of this box or an https page. The Alerts and Later list links
+    // (?inbox=) are no source: they say only where the record itself is listed.
+    const source = v => { const l = href(v) || (typeof v === 'string' && /^https:\/\/\S{1,600}$/i.test(v) ? v : ''); return /\/wizard-os-home\/\?inbox=/.test(l) ? '' : l; };
     const alertRec = r => r && typeof r === 'object' && RID.test(r.id) && typeof r.kind === 'string'
       ? { id: r.id, kind: r.kind, agent: typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', thread: typeof r.thread_id === 'string' && SID.test(r.thread_id) ? r.thread_id : '',
         title: str(r.title, 120), ask: str(r.ask || r.last_update, 300), severity: str(r.severity, 12), collapsed: r.alert_collapsed === true, extra: cnt(r.alert_extra),
-        feedback: FB.has(r.feedback) ? r.feedback : '', link: href(r.link), state: str(r.state, 12), updatedAt: num(r.updated_at) || num(r.created_at), ...(r.failed === true ? { failed: true } : {}) } : null;
-    const al = { records: [], ok: false, gone: false, at: 0, busy: null };
+        feedback: FB.has(r.feedback) ? r.feedback : '', link: source(r.link), state: str(r.state, 12), updatedAt: num(r.updated_at) || num(r.created_at), ...(r.failed === true ? { failed: true } : {}) } : null;
+    const al = { records: [], ok: false, gone: false, at: 0, busy: null }, leaving = new Set(); // leaving: dismissals on their way
     function readAlerts() {
       if (al.busy) return al.busy;
       al.at = now();
@@ -461,7 +520,7 @@ window.WizCore.liveParts.channels = function () {
       al.busy = (async () => {
         try {
           const j = await (await req('/wizard/v1/agent-inbox?kind=alert&state=new,surfaced&limit=50', { cache: 'no-store' })).json();
-          al.records = (Array.isArray(j?.records) ? j.records : []).map(alertRec).filter(r => r && r.kind === 'alert').sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
+          al.records = (Array.isArray(j?.records) ? j.records : []).map(alertRec).filter(r => r && r.kind === 'alert' && !leaving.has(r.id)).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1));
           al.ok = true; al.gone = false;
         } catch (e) { if (e?.status === 404) { al.records = []; al.ok = true; al.gone = true; } }
         finally { al.busy = null; if (changed()) tell(); }
@@ -470,6 +529,29 @@ window.WizCore.liveParts.channels = function () {
       return al.busy;
     }
     function alertState() { if (!al.busy && now() - al.at >= span(every)) readAlerts(); return al; }
+    /* Dismiss on the urgent alert strip (wizard-os#2046): PATCH <id> {action: archive}. The alert leaves on the tap frame
+     * and a read that went out earlier can't bring it back; a 404 (cleared on another device) is done too, any other
+     * error puts it back. It teaches the alert rules nothing (Not urgent does). undismiss(record), its Undo: `snooze` is
+     * the box's way back to waiting, as in restoreThread. Each tap is its own write (core/write-guard.js). */
+    const alertPatch = (id, action) => req(`/wizard/v1/agent-inbox/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `inbox-alert-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }, body: JSON.stringify({ action }) });
+    const alertPut = r => { al.records = al.records.filter(x => x.id !== r.id).concat(r).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1)); };
+    async function alertSettled() { while (al.busy) await al.busy; al.at = 0; }
+    async function dismiss(id) {
+      const was = al.records.find(r => r.id === id); if (!was) return;
+      let failed = null;
+      leaving.add(id); al.records = al.records.filter(r => r.id !== id); tell();
+      try { await alertPatch(id, 'archive'); } catch (e) { if (e?.status !== 404) failed = e; }
+      await alertSettled(); leaving.delete(id);
+      if (failed) { alertPut(was); tell(); }
+      readAlerts();
+      if (failed) throw failed;
+    }
+    async function undismiss(r) {
+      alertPut(r); tell();
+      try { await alertPatch(r.id, 'snooze'); }
+      catch (e) { al.records = al.records.filter(x => x.id !== r.id); tell(); throw e; }
+      finally { await alertSettled(); readAlerts(); }
+    }
     const alerts = agent => alertState().records.filter(r => r.agent === (agent || 'hermes'));
     async function later() {
       const j = await (await req('/wizard/v1/agent-inbox?state=new,surfaced&limit=200', { cache: 'no-store' })).json();
@@ -553,7 +635,7 @@ window.WizCore.liveParts.channels = function () {
             const agent = typeof r.agent === 'string' && AID.test(r.agent) ? r.agent : 'hermes', key = agent + ' ' + r.thread_id;
             const t = by.get(key) || { thread: r.thread_id, agent, worker: false, owned: false, title: '', update: '', updatedAt: 0 };
             if (r.worker === true || r.source === 'orb:dump') t.worker = true;
-            if (r.owner_turn_at) t.owned = true;
+            if (r.owner_turn_at || r.listed_at) t.owned = true; // (listed_at: the chat is in the lists again, wizard-ux#3383)
             const at = num(r.updated_at) || num(r.created_at);
             if (at >= t.updatedAt) { t.updatedAt = at; t.title = str(r.title, 120) || t.title; t.update = str(r.last_update, 200) || t.update; }
             else if (!t.title) t.title = str(r.title, 120);
@@ -569,7 +651,7 @@ window.WizCore.liveParts.channels = function () {
     }
     const background = agent => { if (!bg.busy && now() - bg.at >= span(every)) readBackground(); return bg.rows.filter(r => r.agent === (agent || 'hermes')); };
     const privateDefault = () => state().privateDefault;
-    return { state, records, read, fresh, move, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
+    return { state, records, read, fresh, move, place, placedAt, stays, privateDefault, background, readBackground, card, answer, yesToAll, sweep, alerts, alertState, readAlerts, dismiss, undismiss, later, feedback, needs, needsState, readNeeds, archive, archiveThread, restoreThread };
   }
   /* ---- sent log (wizard-ux issue 1778) ----
    * The box's Sent log (wizard-agent-service issue 607, same switch as the agent inbox): one row per capture the owner

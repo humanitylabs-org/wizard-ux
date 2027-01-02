@@ -325,7 +325,7 @@ async function closeFront(page) {
           let net = 'allowed'; try { await fetch('/wizard/v1/agents'); } catch (_) { net = 'blocked'; }
           return { keys: [...new Set(rows.flatMap(x => Object.keys(x)))].sort(), text: JSON.stringify(rows).includes('SECRET'), refused, origin: self.origin, cookie, storage, parentDom, net };
         });
-        assert.deepEqual(r.inside.keys, ['id', 'status', 'time', 'title', 'unread']);
+        assert.deepEqual(r.inside.keys, ['id', 'place', 'status', 'time', 'title', 'unread']);
         assert.equal(r.inside.text, false, 'no message text without chats.read');
         assert.equal(r.inside.refused, 'permission', 'an op not in look.json is refused');
         // Every sheep is its own tap target (no sheep under another one's name or body), on every window size.

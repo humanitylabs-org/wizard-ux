@@ -55,8 +55,8 @@ const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => e.textContent).catch
     await p.evaluate(() => window.WizWebUpdate.check(true)); await sleep(800);
     ok(await p.locator('#dvWeb').isVisible().catch(() => false), 'desktop: a deploy raises the banner');
     const msg = await msgOf(p);
-    ok(msg === 'Wizard update ready', 'desktop: banner says Wizard update ready, never the thread title', msg);
-    ok(await p.locator('#dvWeb .dv-wtop button').evaluateAll(bs => bs.map(x => x.textContent).join('|')).catch(() => '') === 'Details|Update', 'desktop: Details then Update');
+    ok(msg === 'Update ready', 'desktop: banner says Update ready, never the thread title', msg);
+    ok(await p.locator('#dvWeb .dv-wtop button').evaluateAll(bs => bs.map(x => x.textContent).join('|')).catch(() => '') === 'Details|Update|×', 'desktop: Details then Update');
     const box = await p.locator('#dvWeb').boundingBox().catch(() => null);
     ok(box && box.y >= 0 && box.y + box.height <= 34 && box.x > 1512 / 2 && await p.locator('#bar .bar-r #dvWeb').count() === 1, 'desktop: a one-line pill in the top bar (covers no window)', JSON.stringify(box));
     await p.screenshot({ path: OUT + '/desktop-one.png' });
@@ -69,7 +69,7 @@ const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => e.textContent).catch
       { sha: 'ccc3333', what: 'Tidy whitespace', thread: null, title: null }] });
     S.ver++;
     await p.evaluate(() => window.WizWebUpdate.check(true)); await sleep(800);
-    ok(await msgOf(p) === 'Wizard update ready', 'desktop: a second deploy joins the banner, newest first');
+    ok(await msgOf(p) === 'Update ready', 'desktop: a second deploy joins the banner, newest first');
     await p.locator('#dvWeb [data-web="list"]').click(); await sleep(300);
     const rows = await p.locator('#dvWeb .dv-wr b').allTextContents();
     ok(rows.join('|') === 'Selection menu drag|Tidy whitespace|Bound views', 'desktop: Threads list, each thread once', rows.join('|'));
@@ -108,7 +108,7 @@ const msgOf = p => p.locator('#dvWeb .dv-um').evaluate(e => e.textContent).catch
     await sleep(2500);
     S.changes = one(S.ver); S.ver++;
     await p.evaluate(() => window.WosDevice.checkWeb(true)); await sleep(800);
-    ok(await msgOf(p) === 'Wizard update ready', 'phone: same banner text');
+    ok(await msgOf(p) === 'Update ready', 'phone: same banner text');
     const box = await p.locator('#dvWeb').boundingBox().catch(() => null);
     ok(box && box.y < 120 && box.width > 360, 'phone: strip under the status bar', JSON.stringify(box));
     await p.screenshot({ path: OUT + '/phone-one.png' });

@@ -51,14 +51,25 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   // ux#1646: a fresh app list redraws the New desk, so an app that gained its page leaves Agent apps for Apps.
   window.addEventListener('wizard:apps', () => { try { repaintNewDesks(true); } catch (_) {} });
   let lastUnsentSig = '';
+  const paintLists = () => { for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if (w.app === 'chats' && !w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el && el.querySelector('.ch-list')) CHATS.renderChatList(w, el); } } };
+  window.addEventListener?.('wos:list-whole', paintLists); // a reload's first screenful grows to the usual page (core/boot-picture.js)
   function onUnsentChange() {
+    // A reload's first moments (live.js quietBoot, issue 3459): the lists, Home and the moons come with its one repaint.
+    if (LIVE?.quiet?.(true)) { LIVE.quiet(unsentRest); return; }
     readNativeUnsent();
     if (appVars.sheet === 'settings') renderSettings();
     if (appVars.sheet === 'inbox') renderInbox();
     refreshHome(); renderMoons();
+    unsentThreads();
+    paintLists();
+    tellUnsent();
+  }
+  const unsentRest = () => { readNativeUnsent(); unsentThreads(); tellUnsent(); };
+  function unsentThreads() {
     repaintNewDesks();
     for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if ((w.app === 'chats' || CHATS.isHosted(id)) && w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el) renderThread(w, el); } }
-    for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if (w.app === 'chats' && !w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el && el.querySelector('.ch-list')) CHATS.renderChatList(w, el); } }
+  }
+  function tellUnsent() {
     // Tell Android how many app messages are stuck, so it can say so in a notification while the app is closed.
     const failed = OUTBOX ? OUTBOX.unsent().filter(x => x.state === 'failed') : [];
     const sig = failed.map(x => x.id).join(',');
@@ -69,7 +80,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   window.__wosEverywhere = () => { if (appVars.sheet === 'settings') renderSettings(); return true; };
   /* home: moved to app-home.js (wizard-ux issue 1665), called once here */
   const { renderHome, bindLate: homeLate } = window.WizCore.appParts.home({ $, DOWL, gearBtn, live, LIVE, MON, refreshHome: (...a) => refreshHome(...a), sideCard, unsentCard });
-  const refreshHome = force => { if (!appVars.desks[HOME].wins.length) { const g = secOf(HOME)?.querySelector('.glance'); if (g) paintHome(g, renderHome()); } };
+  const refreshHome = force => { if (LIVE?.quiet?.(true)) return; if (!appVars.desks[HOME].wins.length) { const g = secOf(HOME)?.querySelector('.glance'); if (g) paintHome(g, renderHome()); } };
   // Home repaints go through the skin host so a tweak's home-main mount survives (plain innerHTML without one).
   function paintHome(el, html) { if (window.WosSkinHost?.paintHome) window.WosSkinHost.paintHome(el, html); else el.innerHTML = html; }
 
@@ -174,7 +185,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
       if (f._watched) return; f._watched = true;
       // servicesAs: a companion view gets its owning installed app's Back/services.
       const w = appVars.W[f.closest('.win')?.dataset.win], a = w && APP[w.servicesAs || w.appId];
-      if (a?.url) f._appDetach = window.WizAppServices?.attach(f, { appId: a.id, path: a.url, isFront: () => appVars.desks[appVars.idx].focus === w.id && appVars.desks[appVars.idx].wins.includes(w.id) && !appVars.sheet && !appVars.menuFor && !CHATS.isHosted(w.id) && !device.classList.contains('st-parked'), openThread: (sid, opts) => { const r = window.WosSkinHost?.routeOpen?.('thread', { sid, from: a.id }, () => { if (!CHATS.prepThread(sid, opts)) return false; closeSheets(true); openWizardThread(sid); return true; }); return r ? r.value === true : CHATS.openHosted(w.id, f, sid, opts); }, back: () => { if (appVars.desks[appVars.idx].focus !== w.id) return false; const did = backStep(w.id); if (did) { window.__backLog = (window.__backLog || []).concat('app-done:' + did).slice(-30); } return !!did; }, openContextDraft: (key, text) => { const go = () => { closeSheets(true); const cw = placeApp(mainChats, { app: 'chats', thread: null }, {}); if (!cw) throw new Error('Chats unavailable'); const receipt = CHATS.openContextDraft(cw.id, key, text); CHATS.renderChats(cw); return receipt; }; const r = window.WosSkinHost?.routeOpen?.('draft', { from: a.id }, go); if (r) { if (!r.value) throw new Error('Chats unavailable'); return r.value; } return go(); }, isVisible: () => appVars.desks[appVars.idx].wins.includes(w.id) && (!appVars.desks[appVars.idx].full || appVars.desks[appVars.idx].focus === w.id) && !appVars.sheet && !appVars.menuFor && !CHATS.isHosted(w.id) });
+      if (a?.url) f._appDetach = window.WizAppServices?.attach(f, { appId: a.id, path: a.url, isFront: () => appVars.desks[appVars.idx].focus === w.id && appVars.desks[appVars.idx].wins.includes(w.id) && !appVars.sheet && !appVars.menuFor && !CHATS.isHosted(w.id) && !device.classList.contains('st-parked'), openThread: (sid, opts) => { const r = window.WosSkinHost?.routeOpen?.('thread', { sid, from: a.id }, () => { if (!CHATS.prepThread(sid, opts)) return false; closeSheets(true); openWizardThread(sid); return true; }); return r ? r.value === true : CHATS.openHosted(w.id, f, sid, opts); }, back: () => { if (appVars.desks[appVars.idx].focus !== w.id) return false; const did = backStep(w.id); if (did) { window.__backLog = (window.__backLog || []).concat('app-done:' + did).slice(-30); } return !!did; }, openContextDraft: (key, item, draft) => { const go = () => { closeSheets(true); const cw = placeApp(mainChats, { app: 'chats', thread: null }, {}); if (!cw) throw new Error('Chats unavailable'); const receipt = CHATS.openContextDraft(cw.id, key, item, draft); CHATS.renderChats(cw); return receipt; }; const r = window.WosSkinHost?.routeOpen?.('draft', { from: a.id }, go); if (r) { if (!r.value) throw new Error('Chats unavailable'); return r.value; } return draft ? CHATS.draftOver(w.id, f, key, item, draft) : go(); }, isVisible: () => appVars.desks[appVars.idx].wins.includes(w.id) && (!appVars.desks[appVars.idx].full || appVars.desks[appVars.idx].focus === w.id) && !appVars.sheet && !appVars.menuFor && !CHATS.isHosted(w.id) });
       watchEarly(f);
       const wrap = f.closest('.frame-wrap');
       if (f.dataset.probe) { wrap.classList.remove('loading'); wrap.classList.add('coming'); f.removeAttribute('src'); probeFrame(f, f.dataset.probe); }

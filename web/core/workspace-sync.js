@@ -10,7 +10,8 @@
  *   const sync = WosWorkspaceSync.create({ shell, read, apply })
  *     read()          → { desks: [{ id, wins: [window objects] }] }   this device's desks, in order
  *     apply(state, o) ← put the shared desks on this device; apply(null, { focus: deskId }) shows one desk
- *   sync.changed()  call after every local save; a real change is pushed, debounced
+ *   sync.changed()  call after every local save; a real change is pushed, debounced. Saves are at least GAP apart on
+ *                   average (changes in between go out as one), so no use of the shell trips core/write-guard.js
  *
  * Merging is per desk: an edit made here while another device changed a different desk keeps both; the same
  * desk edited on two devices keeps the later save. A device joining for the first time adopts the box's desks
@@ -20,6 +21,9 @@
   const API = '/wizard/v1/workspaces'; // Agent Service (docs/workspaces.md in wizard-agent-service)
   // Phone and desktop keep separate desk stores on the same origin, so each keeps its own sync checkpoint.
   const KEY = shell => `wos.wsync.v2.${shell}`, OFF = 'wos.wsync.off';
+  // Opening a chat and going back are two changes: saved one by one, clearing an inbox sent 21 saves in a minute and the
+  // write guard paused the sync (wizard-os issue 1876). One save per GAP is 12 a minute; the guard's limit is 20.
+  const GAP = 5000, KEEPALIVE_MAX = 60000; // browsers refuse a keepalive body over 64 KB
   const APPS = new Set(['chats', 'frame', 'feature']);
   const FIELDS = ['appId', 'url', 'thread', 'agent', 'chatsProvider', 'title', 'query', 'featureId', 'featureOptions'];
   const ls = {
@@ -153,15 +157,17 @@
     const take = j => { closed = Array.isArray(j.closed) ? j.closed : []; info = { device: j.device || '', at: j.at || '' }; };
     const now = () => norm(read());
     // What this device shows is not on the box yet: keep the box's copy as the baseline (saved), so a reload still pushes it.
-    const unsent = () => { lastLocal = st.base; persist(); };
+    // `shown` = what this device showed when `pending` was made: what changes here after that is added to it (push).
+    const unsent = () => { shown = lastLocal; lastLocal = st.base; persist(); };
     function put(state, opts = {}) {
       applying = true;
       try { apply(state, opts); } catch (e) { console.error('workspace sync', e); }
       finally { applying = false; }
       lastLocal = now(); persist();
     }
-    async function req(method, path, body, signal) {
-      const r = await fetch(API + path, { method, signal, cache: 'no-store', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    async function req(method, path, body, signal, leaving) {
+      const text = body ? JSON.stringify(body) : undefined;
+      const r = await fetch(API + path, { method, signal, cache: 'no-store', credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: text, keepalive: !!leaving && new Blob([text]).size < KEEPALIVE_MAX });
       const j = await r.json().catch(() => null);
       if (r.status === 404 && !(j && 'rev' in j)) { const e = new Error('absent'); e.absent = true; throw e; }
       if (j?.state) {
@@ -171,7 +177,9 @@
       return { status: r.status, j };
     }
     let pending = null; // desks to save that already merge this device's edits onto the box's newest copy
-    async function push() {
+    let shown = null;
+    let nextAt = 0; // when the next save may go out: every one sent, a retry after another device's save too, moves it on by GAP
+    async function push(leaving) {
       timer = 0;
       if (off() || !alive || !st.base) return;
       if (busy) { again = true; return; }
@@ -180,8 +188,9 @@
         for (let tries = 0; tries < 4; tries++) {
           const local = now();
           if (!pending && lastLocal && same(local, lastLocal)) break;
-          const want = pending || merge(lastLocal || st.base, local, st.base);
-          const { status, j } = await req('PUT', '', { baseRev: st.rev, device: name, state: want });
+          const want = pending ? merge(shown, local, pending) : merge(lastLocal || st.base, local, st.base);
+          nextAt = Math.max(nextAt, Date.now()) + GAP;
+          const { status, j } = await req('PUT', '', { baseRev: st.rev, device: name, state: want }, undefined, leaving);
           if (!j || !Array.isArray(j.state?.desks)) throw new Error('state ' + status);
           st = { rev: j.rev, base: j.state }; persist(); take(j);
           if (status === 200) { pending = null; const cur = now(); if (same(cur, local)) put(j.state); else { pending = merge(local, cur, j.state); put(pending); unsent(); again = true; } break; }
@@ -193,7 +202,7 @@
       } catch (e) { if (e.absent) ok = null; else { ok = false; setTimeout(schedule, 5000); } }
       finally { busy = false; emit(); if (again) { again = false; schedule(); } }
     }
-    function schedule() { clearTimeout(timer); timer = setTimeout(push, 500); }
+    function schedule() { clearTimeout(timer); timer = setTimeout(push, Math.max(500, nextAt - Date.now())); }
     function changed() { if (!applying && !off()) schedule(); }
     function arrive(j) {
       take(j);
@@ -273,12 +282,12 @@
       closed = closed.filter(x => x !== c); schedule(); emit(); return true;
     }
     function setOff(v) { ls.set(OFF, !!v); if (!v) { st = { rev: -1, base: null, last: null }; lastLocal = null; persist(); wake(); } emit(); }
-    const flush = () => { if (timer) { clearTimeout(timer); push(); } };
+    const flush = () => { if (timer) { clearTimeout(timer); push(true); } }; // leaving: a waiting save goes out now
     addEventListener('pagehide', flush);
     for (const type of ['pageshow', 'focus', 'online']) addEventListener(type, wake);
     for (const type of ['visibilitychange', 'resume']) document.addEventListener?.(type, wake);
     // Going hidden ends a long-poll in flight (the loop then waits for the page to show again).
-    const hide = () => { if (!document.hidden) return; if (poll) { poll.woken = true; poll.abort(); } wakeWait?.(); };
+    const hide = () => { if (!document.hidden) return; flush(); if (poll) { poll.woken = true; poll.abort(); } wakeWait?.(); };
     document.addEventListener?.('visibilitychange', hide);
     const unFeed = globalThis.WosPoll?.changes?.on?.('workspaces', wake);
     const unTick = globalThis.WosPoll?.onTick?.(() => { if (feedLive() && Date.now() - readAt >= 290e3) wake(); });

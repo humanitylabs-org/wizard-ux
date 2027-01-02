@@ -199,7 +199,7 @@ function bindClick(L, AC, sent) {
     document: { addEventListener() {}, hidden: false, querySelector: () => null, querySelectorAll: () => [] }, WosActionCards: AC };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(read('web/core/chats-bind.js'), ctx);
   const W = { main: { id: 'main', thread: 'shared' }, routed: { id: 'routed', thread: 'shared', agent: 'pi' } };
-  const deps = { W, LIVE: L, H: { win: id => W[id] }, owner: id => id, winAgent: w => w?.agent || '', toast() {}, renderThreadNow() {},
+  const deps = { W, chatVars: { rowSheet: null }, LIVE: L, H: { win: id => W[id] }, owner: id => id, winAgent: w => w?.agent || '', toast() {}, renderThreadNow() {},
     sendChat: (id, text, how, x, o) => { sent.push({ id, agent: o.agent || '' }); return Promise.resolve({}); } };
   const parts = ctx.WizCore.chatsParts.bind(new Proxy(deps, { has: () => true, get: (t, k) => t[k] }));
   return (win, btn) => parts.click({ target: { closest: q => (q === '.ch-rb [data-rb], [data-rb-send]' ? btn : null) } }, win);

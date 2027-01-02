@@ -25,7 +25,7 @@
  * gets stays the same). The last badge and title bar are sent again on every
  * new channel (the shell clears the title bar on each load), and a title-bar tap comes back as `tool` (onTool).
  * The shell's notices come as `notice`: `update` (a new shell is ready: { version } or null, onUpdate) and `refresh`
- * (read your data again, with the reason: onRefresh) and `share` (a share is waiting: onShare pulls it), the same
+ * (read your data again, with the reason: onRefresh) and `share` (a share is waiting: onShare pulls it) and `edge` (the iPhone's edge strip over this window: onEdge), the same
  * signals a same-origin app gets as wizard:app:update / wizard:app:refresh / wizard:app:share.
  * App keys (data-wz-key): while the shell's layout presses app keys (`app` in hello / keys), this page reports its live
  * ⌥ keys as `keys.app` (key, label, box in this window), holds back ⌥ + one of them and sends it as `input`, and on
@@ -60,11 +60,11 @@
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm', 'voice.call',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',
-    'media.view', 'nav.back', 'nav.openThread', 'nav.openContextDraft', 'agents.read', 'agents.set', 'tabs.set', 'menu.set', 'chat.actions'], STICKY = ['badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions'];
+    'media.view', 'nav.back', 'nav.openThread', 'nav.hasThread', 'nav.openContextDraft', 'agents.read', 'agents.set', 'tabs.set', 'menu.set', 'chat.actions'], STICKY = ['badge.set', 'titlebar.set', 'tabs.set', 'menu.set', 'chat.actions'];
   // The shell's origin: our URL's own origin (the frame was loaded from the shell's host; only the document is opaque).
   const SHELL = location.origin;
   // home: this window's own app path from the shell's hello (e.g. /notes/), so app-client.js knows which links leave it.
-  let home = '', channel = '', back = null, toHome = null, applyTheme = null, onTool = null, onUpdate = null, onRefresh = null, onShare = null, onCapture = null, onVoice = null, onReady = null, onNet = null, onIdb = null, serial = 0, claimed = new Set();
+  let home = '', channel = '', back = null, toHome = null, applyTheme = null, onTool = null, onUpdate = null, onRefresh = null, onShare = null, onEdge = null, onCapture = null, onVoice = null, onReady = null, onNet = null, onIdb = null, serial = 0, claimed = new Set();
   // App keys (data-wz-key): WizardApp's own live list and press (core/app-client.js keys), used only while the shell's
   // layout presses app keys (`app` in hello / keys).
   let appKeys = null, appPress = null, appOn = false, appSent = '', appQueued = false, appKeyNow = [];
@@ -102,14 +102,14 @@
   const deepActive = () => { let a = document.activeElement; for (let i = 0; i < 4 && a?.shadowRoot?.activeElement; i++) a = a.shadowRoot.activeElement; return a; };
   // A region inside an open shadow root keeps its caret in that root's selection (Chromium), else the document's.
   const selectionOf = el => { const root = el.getRootNode?.(); return (root && root !== document && root.getSelection?.()) || document.getSelection?.() || null; };
-  let fieldSent = null, lastField = null;
+  let fieldSent = null, typingSent = null, lastField = null;
   const away = () => typeof document.hasFocus === 'function' && !document.hasFocus();
   const field = () => editable(deepActive()) || (away() && editable(lastField)) || null;
   const reportField = force => {
     if (!channel) return;
-    const on = !!field();
-    if (!force && on === fieldSent) return;
-    fieldSent = on; send({ op: 'field.focus', editable: on });
+    const on = !!field(), typing = textField(deepActive()); // typing: any field that opens the on-screen keyboard, also one dictation can't fill (wizard-ux issue 3454)
+    if (!force && on === fieldSent && typing === typingSent) return;
+    fieldSent = on; typingSent = typing; send({ op: 'field.focus', editable: on, typing });
   };
   if (typeof document.addEventListener === 'function') {
     document.addEventListener('focusin', () => { lastField = editable(deepActive()); reportField(true); }, true);
@@ -314,6 +314,13 @@
       try { onReady?.(); } catch (_) {}
       return;
     }
+    // The frame fired load: are we still the document the shell was talking to? We prove it with our channel; a new
+    // document has none and asks for its hello.
+    if (d.op === 'still') {
+      if (channel) send({ op: 'still', ask: d.ask, href: String(location.href || '').slice(0, 2048) });
+      else try { parent.postMessage({ type: TYPE, version: VERSION, op: 'boot' }, SHELL); } catch (_) {}
+      return;
+    }
     if (!channel || d.channel !== channel) return;
     if (d.op === 'keys') { setKeys(d.keys, d.app); return; }
     if (d.op === 'orb.spot') {
@@ -336,6 +343,7 @@
     }
     if (d.op === 'notice') {
       if (d.kind === 'refresh' && ['visible', 'focus', 'poll', 'agent'].includes(d.reason)) { try { onRefresh?.(d.reason); } catch (_) {} }
+      if (d.kind === 'edge' && typeof d.px === 'number') { try { onEdge?.(d.px); } catch (_) {} }
       if (d.kind === 'share') { try { onShare?.(); } catch (_) {} }
       if (d.kind === 'idb' && typeof d.name === 'string' && d.name.length <= 256) { try { onIdb?.(d.name); } catch (_) {} }
       if (d.kind === 'capture' && CAPTURE_EVENTS.includes(d.event) && (d.id === undefined || (typeof d.id === 'string' && d.id.length <= 128))) {
@@ -488,7 +496,7 @@
   }
   window.WizBoundaryClient = Object.freeze({
     // WizardApp hands over its own Back and theme functions; then we ask the shell for a hello on a fresh channel.
-    connect({ onBack, onHome, onTheme, onTool: tap, onUpdate: upd, onRefresh: fresh, onShare: shared, onCapture: recording, onVoice: voice, onReady: hello, onNet: net, onIdb: idb, keys: listKeys, press } = {}) {
+    connect({ onBack, onHome, onTheme, onTool: tap, onUpdate: upd, onRefresh: fresh, onShare: shared, onEdge: edge, onCapture: recording, onVoice: voice, onReady: hello, onNet: net, onIdb: idb, keys: listKeys, press } = {}) {
       onNet = typeof net === 'function' ? net : null; onIdb = typeof idb === 'function' ? idb : null;
       appKeys = typeof listKeys === 'function' ? listKeys : null; appPress = typeof press === 'function' ? press : null;
       onCapture = typeof recording === 'function' ? recording : null; onVoice = typeof voice === 'function' ? voice : null; onReady = typeof hello === 'function' ? hello : null;
@@ -496,6 +504,7 @@
       onTool = typeof tap === 'function' ? tap : null;
       onUpdate = typeof upd === 'function' ? upd : null; onRefresh = typeof fresh === 'function' ? fresh : null;
       onShare = typeof shared === 'function' ? shared : null;
+      onEdge = typeof edge === 'function' ? edge : null;
       try { parent.postMessage({ type: TYPE, version: VERSION, op: 'boot' }, SHELL); } catch (_) {}
     },
     get ready() { return !!channel; },

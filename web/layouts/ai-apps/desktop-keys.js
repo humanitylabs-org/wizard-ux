@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-import { railActive, readyStep, sharedIds, sharedList } from './parts.js';
+import { railActive, readyStep, sharedList, sharedReady } from './parts.js';
 import { CHATS } from '../apps/chrome.js';
 export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = () => {}, api, appKeyOf, applySizes, appName, behindThread, chanTitle, chatAction, chatParts, chatWindows, closeAll, closeChat, closeDesk, closeTidy, closeWs, cTop, curChat, cX, deskOfNode, desks, doc, DRAFT, el, FEED, feedBack, feedGone, feedOn, feedTitle, findBtn, focusIn, focusLeave, focusOut, FRAME_KEYS, goApp, grip, hBack, hidePanel, hMid, homeComposer, host, isAppKey, KEY_LIKE, khMarks, linkBack, listBack, macHoles, mainChats, MODE_KEYS, MODE_LABELS, modeBars, narrow, newBtn, NOTE, noteOn, noteTitle, one, oneBar = one, oneBack, oneSplit, openAll, openTidy, openWs, orbBtn, paintAgents, paintBack, paintHome, paintList, paintOneChats, paintOrbIdentity, paintRail, paintSplit, paintVt, paintWs, paneFrame, panes, pIcon, plus, pX, railMode, readSessions, readyIds, readyOrder, retileSoon, rFind, rList, rNew, root, rSet, rTog, setBtn, setSearch, setSize, settings, side, sizes, stepReady, swapped, syncOrb, syncSide, talkFromOrb, tidyBtn, titleOf, togBtn, toggleSide, top, tt, typing, unpeek, vtAll, vtList, windowMode, wsBtn, wsName }) {
   const closeSettings = () => host?.settings.close();
@@ -136,7 +136,7 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
       // ↓ / ↑ on the very rows ⌥↓ / ⌥↑ open (the drawn Ready, in its order)
       // (the row makes room at its start while ⌥ is held, data-aad-kh, so the keycap never touches its title)
       // (the pane's Chats list, wizard-ux issue 1966: the phone's row for that thread or alert)
-      const paneRow = id => { const sec = id && sharedList(side.querySelector('.aad-chan'))?.querySelector('section.ch-sec[data-sec="ready"]'), ids = sharedIds(sec), i = ids.indexOf(id); return i < 0 ? null : sec.querySelectorAll('[data-chopen], [data-chnotif]')[i]; };
+      const paneRow = id => (id && sharedReady(sharedList(side.querySelector('.aad-chan'))).find(r => r.id === id)?.node) || null;
       const row = (id, k) => { const w = id && [...side.querySelectorAll('.aad-rw[data-kind="ready"]')].find(r => r.dataset.sid === id); const b = w?.querySelector('.aad-row') || paneRow(id); if (shown(b)) { if (w) w.dataset.aadKh = k; khMarks.set(id, k); put(b, k, 'inside-l'); } };
       if (nx && nx.id !== cur) row(nx.id, '↓'); if (pv && pv.id !== cur) row(pv.id, '↑');
     } else {
@@ -256,7 +256,7 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
     root.dataset.aadNew = String(fresh && !r.home);
     const t = aadVars.chatThread === NOTE ? noteTitle() : aadVars.chatThread === DRAFT ? 'New chat' : aadVars.chatThread === FEED ? (typeof chanTitle === 'function' ? chanTitle(feedOn()) : `# ${feedOn()?.name || ''}`) : aadVars.chatThread ? feedTitle(aadVars.chatThread) || titleOf(aadVars.chatThread) : '';
     tt.textContent = aadVars.docked ? t : ''; tt.title = t; paintBack();
-    cX.setAttribute('aria-label', aadVars.chatThread === NOTE ? 'Close the notification (Esc)' : aadVars.chatThread === FEED ? 'Close the channel (Esc)' : 'Close the chat (Esc)');
+    cX.setAttribute('aria-label', aadVars.chatThread === NOTE ? 'Close the notification (Esc)' : aadVars.chatThread === FEED ? `Close the ${globalThis.WizCore?.projectsOn?.() ? 'list' : 'channel'} (Esc)` : 'Close the chat (Esc)');
     paintWs(); paintVt();
     if (root.dataset.aadSide === 'rail') paintRail(); else paintList();
     paintHome(); paintOne(h);
@@ -281,7 +281,7 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
     if (oneBack.hidden === back) oneBack.hidden = !back;
     if (back) { // named for the list it goes to (a channel's feed: Channels; else the list it was opened from)
       const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.(); // (wizard-ux#2097: the list is Inbox, a tag's Back goes there)
-      const v = aadVars.chatThread === FEED ? (csw ? 'activity' : 'channels') : api.sessions.channelView?.() || '', name = v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
+      const v = aadVars.chatThread === FEED && !globalThis.WizCore?.projectsOn?.() ? (csw ? 'activity' : 'channels') : api.sessions.channelView?.() || '', name = v === 'channels' ? (globalThis.WizCore?.projectsOn?.() ? 'Projects' : 'Channels') : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
       if (oneBack.textContent !== `‹ ${name}`) { oneBack.textContent = `‹ ${name}`; oneBack.title = 'Back (Esc)'; oneBack.setAttribute('aria-label', `Back to ${name} (Esc)`); }
     }
     const bh = aadVars.docked ? cTop : top; if (back && oneBack.parentNode !== bh) bh.insertBefore(oneBack, bh.firstChild || null);
@@ -315,6 +315,9 @@ export function keysPart({ aadVars, allOpenNow, paintGbar, anim, fullToggle = ()
         unpeek(); closeAll(); if (aadVars.q) setSearch(false);
         let ok = false; try { ok = !!go(); } catch (_) { ok = false; }
         if (ok && kind === 'draft') { aadVars.draftWant = true; paintTop(); }
+        // One app at a time: the chat would open under the app that asked for it (humanitylabs-org/tasks#9). A wide
+        // window shows the two side by side, the narrower one the chat; the app keeps running as he left it.
+        if (ok && one() && aadVars.pane && !globalThis.WosAppRail?.withChats?.(d.from)) { aadVars.oneList = false; hidePanel({ look: true }); }
         return true;
       }
       return false;

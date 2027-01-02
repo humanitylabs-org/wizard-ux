@@ -94,7 +94,7 @@ const only = (process.env.QA_FIX || '').split(',').filter(Boolean);
           const reconnect = [...document.querySelectorAll('[data-home-resources] .rs-reconnect button')].filter(vis).map(t);
           return { cols, reconnect };
         });
-        // Settings › Resources draws the same summary as bars (WosResources.bars): same accounts, same count.
+        // A plain WosResources.bars host draws the same summary as bars: same accounts, same count.
         const bars = await page.evaluate(async () => { const d = document.createElement('div'); document.body.append(d); window.WosResources.bars(d); await new Promise(r => setTimeout(r, 300));
           const rows = [...d.querySelectorAll('[data-rs-group="ai"] .rs-br')].map(r => r.querySelector('.rs-bl').textContent.trim() + ' = ' + r.querySelector('.rs-bv').textContent.trim()); d.remove(); return rows; });
         home.bars = bars;

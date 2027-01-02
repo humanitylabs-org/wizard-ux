@@ -74,7 +74,7 @@ test('leaving document scroll swaps the mode with every path transition held, th
 // recorded in order.
 function listPaint({ owner = 'list', android = true } = {}) {
   const start = src.indexOf('      const keepSheet = keptSheet(el);\n      clearReading(w.id); el.innerHTML = html;');
-  const endMark = "if (restoreListPlace(el.querySelector('.ch-scroll'), place)) c.listPending = null;";
+  const endMark = "if (restoreListPlace(el.querySelector('.ch-scroll'), place, true)) c.listPending = null;";
   const end = src.indexOf(endMark, start);
   assert.ok(start > 0 && end > start, 'the list paint in renderChatList');
   const el = { id: 'list-el', innerHTML: '', firstElementChild: { id: 'root' }, querySelector: sel => ({ sel }) };

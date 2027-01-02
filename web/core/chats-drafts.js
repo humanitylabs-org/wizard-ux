@@ -100,6 +100,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   const PEND_LABEL = { sending: 'Sending…', queued: 'Sending…', waiting: 'Offline · will retry', starting: 'Starting…', offline: 'Saved · sends when you’re back online' };
   function workLabel(s) {
     if (s?.status === 'queued' && s.queueReason === 'provider_access') return 'AI could not start';
+    if (s?.pendUpdate) return s.pendUpdate; // held while WizardOS updates (issue 3393)
     if (globalThis.WizReach?.restartHeld?.(s)) return 'Saved · sends after Wizard restarts'; // wizard-ux issue 1362
     if (s.pend === 'waiting' && s.pendVoice) return 'Waiting for voice'; // issue 2592: the box's voice is down, not the connection
     if (s.pend && PEND_LABEL[s.pend]) return PEND_LABEL[s.pend];
@@ -130,8 +131,9 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
   function sendPill(items, w) {
     items = items.filter(it => !(['empty', 'held'].includes(it.state) && it.threadHidden));
     const c = ch(w.id), ids = items.map(it => it.id).join(',');
-    // The moment the last message leaves the phone, flash "Sent" for a beat, then the pill goes (per window).
-    if (c.pillIds && !ids && LIVE.ok && c.pillIds.split(',').every(id => OUTBOX?.get(id)?.state === 'sent')) {
+    // The moment the last message leaves the phone, flash "Sent" for a beat, then the pill goes (per window). A deleted
+    // one (withdrawn) was never sent: its pill just goes.
+    if (c.pillIds && !ids && LIVE.ok && c.pillIds.split(',').every(id => { const it = OUTBOX?.get(id); return it?.state === 'sent' && !it.withdrawn; })) {
       c.sentUntil = Date.now() + 1500; clearTimeout(c.sentTimer);
       c.sentTimer = setTimeout(() => { const w2 = H.win(w.id), e2 = elOf(w.id); if (w2 && !w2.thread && e2 && e2.querySelector('.ch-list') && !holdList(w.id)) renderChatList(w2, e2); }, 1600);
     }
@@ -141,6 +143,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       return left > 0 ? `<div class="ch-pill sent" style="animation-delay:${left - 1500}ms" role="status">${CHECK_SVG}<span>Sent</span></div>` : '';
     }
     c.sentUntil = 0;
+    const updateWaits = items.filter(it => OUTBOX?.updateHold?.(it));
     const failed = items.filter(it => ['failed', 'empty'].includes(it.state)), voiceWaits = items.filter(it => OUTBOX?.voiceWait?.(it)), waiting = items.filter(it => it.state === 'waiting' && !voiceWaits.includes(it));
     const one = items.length === 1 ? items[0] : null;
     const name = it => { const s = it.kind === 'reply' && it.sessionId ? LIVE.session(it.sessionId) : null; return s?.title || (it.kind === 'new' ? 'New chat' : 'thread'); };
@@ -163,6 +166,10 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       const foreign = it => it.kind === 'reply' && !!it.sessionId && !!window.WosModels?.foreignApp?.(LIVE.session(it.sessionId));
       btns = one ? `${foreign(one) ? '' : `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry</button>`}${!one.audio && !one.audioFile && !one.body ? `<button type="button" class="pbtn ghost" data-obedit="${esc(one.id)}">Edit</button>` : ''}`
         : failed.every(foreign) ? '' : `<button type="button" class="pbtn" data-obretryall>Retry all</button>`;
+    } else if (updateWaits.length) {
+      // WizardOS is updating (issue 3393): held on purpose, sent by itself afterwards; a Retry would be held too.
+      cls = ' wait ob-offline';
+      label = one ? esc(OUTBOX.updateHold(one)) : `${items.length} messages · sends when it’s done`;
     } else if (waiting.length && OUTBOX?.offlineReplies?.() && waiting.every(it => OUTBOX.offlineWaiting(it))) {
       // Offline replies (humanitylabs-org/wizard-ux#3133, switch wizard/offline-replies): one line says how many go
       // once the connection is back; they send by themselves, so no Retry or Troubleshooter here.
@@ -179,7 +186,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
       cls = ' wait';
       // A healthy probe says nothing about this saved message's failed step. Keep
       // its delivery status here, without describing the whole Wizard as offline.
-      label = esc(reachLabel('send', waiting.length));
+      label = esc((one && OUTBOX?.routeWait?.(one)) || reachLabel('send', waiting.length));
       btns = one ? `<button type="button" class="pbtn" data-obretry="${esc(one.id)}">Retry now</button>` : `<button type="button" class="pbtn" data-obretryall>Retry now</button>`;
       btns += troubleshoot;
     } else if (voiceWaits.length) {
@@ -192,23 +199,26 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     }
     // Nothing left to retry (e.g. a recording this device can no longer read): offer the Unsent screen, where it can
     // be deleted, rather than a pill with no way to clear it.
-    if (one && !OUTBOX.canRetry(one) && ['failed', 'waiting'].includes(one.state)) btns = H.recoverUnsent && (one.audio || one.audioFile || one.body) ? `<button type="button" class="pbtn" data-obrecover="${esc(one.id)}">Recover</button>` : '';
+    if (one && !updateWaits.length && !OUTBOX.canRetry(one) && ['failed', 'waiting'].includes(one.state)) btns = H.recoverUnsent && (one.audio || one.audioFile || one.body) ? `<button type="button" class="pbtn" data-obrecover="${esc(one.id)}">Recover</button>` : '';
     // Several such items: "Retry all" would queue none of them, so route to Unsent as well.
-    else if (!one && H.recoverUnsent && items.every(it => ['failed', 'waiting'].includes(it.state) && !OUTBOX.canRetry(it))) btns = `<button type="button" class="pbtn" data-obrecover="${esc(items[0].id)}">Recover</button>`;
+    else if (!one && !updateWaits.length && H.recoverUnsent && items.every(it => ['failed', 'waiting'].includes(it.state) && !OUTBOX.canRetry(it))) btns = `<button type="button" class="pbtn" data-obrecover="${esc(items[0].id)}">Recover</button>`;
     if (one?.state === 'failed') btns += `<button type="button" class="pbtn ghost" data-obdismissfailed="${esc(one.id)}">Dismiss</button>`;
     const spin = cls.includes('ob-offline') ? '<svg class="ob-clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>' : failed.length || items.some(it => ['unconfirmed', 'held', 'empty'].includes(it.state) || OUTBOX?.quarantined(it.id)) ? '' : '<i class="dots"><b></b><b></b><b></b></i>';
     return `<div class="ch-pill${cls}" data-sendpill="${items.length}" role="status"><span class="pl"${open}>${spin}<span>${label}</span></span>${btns}</div>`;
   }
   // Rotate one storage write: the live new-chat slot → a saved slot, the chosen saved slot → the live one.
   function untouchedNotif(d) { return !!d && !(d.text || '').trim() && !(d.files || []).length && /^notifications:/.test(d.reply?.key || ''); }
-  function rotateNew(resume) {
-    const all = KIT.drafts.all(), cur = all.new;
+  function rotateNew(resume, wid) {
+    const all = KIT.drafts.all(), cur = all.new, ups = globalThis.WizCore?.draftUploads, waits = !!ups?.of('new').length;
     if (resume === 'new') return true;
     const resumed = resume ? all[resume] : null;
     if (resume && !resumed) return false;
-    if (cur && ((cur.text || '').trim() || (cur.files || []).length || (cur.reply && !untouchedNotif(cur)))) all['new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)] = cur;
+    const slot = 'new:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (cur && (waits || (cur.text || '').trim() || (cur.files || []).length || (cur.reply && !untouchedNotif(cur)))) all[slot] = cur;
     if (resumed) { all.new = { ...resumed, at: Date.now() }; delete all[resume]; } else delete all.new;
-    try { localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(all)); return true; } catch (e) { return false; }
+    try { localStorage.setItem('wos.chat.drafts.v1', JSON.stringify(all)); } catch (e) { return false; }
+    ups?.moved('new', slot); if (resume) ups?.moved(resume, 'new'); // files still uploading stay with their own chat (issue 3441)
+    KIT.drafts.turned?.(wid); return true;
   }
   // Remove legacy saved slots created just by opening a notification; preserve the live composer.
   function dropOpenedNotifications() {
@@ -221,7 +231,7 @@ window.WizCore.chatsParts.drafts = function ({ ago, ch, CH, chatsBack, clip, elO
     if (w.thread) saveDraft(wid);
     const c = ch(wid); c.draft = ''; c.files = []; c.draftFor = ''; c.newModel = null;
     w.thread = null; // so openChat doesn't save the old slot over the rotated one
-    if (!winAgent(w) && !rotateNew(resume || '')) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }
+    if (!winAgent(w) && !rotateNew(resume || '', wid)) { toast('!', 'Couldn’t open that draft · it’s still saved', 2200); }
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
     openChat(wid, '__new__');
   }

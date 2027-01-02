@@ -3,7 +3,9 @@
    message box's round button style never squeezes Wait longer / Restart now. */
 /* Always on its own opaque panel: on the desktop with no chat open the message box floats over the wallpaper, and text
    on a floating surface is never see-through (wizard-ux issue 1432). Same panel as the phone Chats list's .float. */
-html:root .ch-restart-notice { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 2px 0; padding: 8px 12px; box-sizing: border-box; font-size: .82rem; line-height: 1.35; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+/* In the message box, a column docked at the bottom: only as tall as its words (a 100% basis there is 100% of the height,
+   which squeezed the draft out of its outline) and above the draft, so + and Send never move (wizard-ux issue 3292). */
+html:root .ch-restart-notice { flex: none; order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 2px; padding: 8px 12px; box-sizing: border-box; font-size: .82rem; line-height: 1.35; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 html:root .ch-restart-notice b { font-weight: 600; color: var(--ink); }
 html:root .ch-restart-notice .rs-acts { display: inline-flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; }
 html:root .ch-restart-notice .rs-acts > button { flex: none; display: inline-block; place-items: normal; box-shadow: none; width: auto; min-width: 0; height: auto; min-height: 0; margin: 0; white-space: nowrap; box-sizing: border-box; font: inherit; line-height: 1.4; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
@@ -15,4 +17,15 @@ html:root .ch-held-line svg { width: 16px; height: 16px; flex: none; fill: none;
    layer or the page itself (outbox paintNotice), which covers the whole screen or sits in the top bar and takes no
    taps. The note then floats on its own opaque panel above the dock and the new-chat button, clear of the header,
    and takes taps itself (wizard-ux issue 1362, third review; core/reach.js paintRestart sets .float). */
-html:root .ch-restart-notice.float { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); bottom: calc(var(--safe-b, 0px) + var(--dock-h, 64px) + 84px); flex-basis: auto; margin: 0; padding: 10px 12px; box-sizing: border-box; pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px color-mix(in srgb, black 35%, transparent); }
+html:root .ch-restart-notice.float { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); width: min(440px, calc(100vw - 32px)); bottom: calc(var(--safe-b, 0px) + var(--dock-h, 64px) + 84px); margin: 0; padding: 10px 12px; box-sizing: border-box; pointer-events: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px color-mix(in srgb, black 35%, transparent); }
+/* The back line is done once read: a tap anywhere on it, its x or a swipe ends it (wizard-ux issue 3312). */
+html:root .ch-restart-notice.back { flex-wrap: nowrap; justify-content: space-between; cursor: pointer; }
+html:root .ch-restart-notice .rs-x { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; min-width: 0; min-height: 0; margin: -.3rem -.35rem -.3rem 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none; background: transparent; color: var(--ink-2); font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+/* The phone: the floating note has its own row right above the bar, and the list or app ends above it, as the top pills
+   make room at the top (--rs-h: core/reach.js floatRoom). A margin, so every layout's own bottom edge still holds. */
+html:root:not([data-shell="desktop"]) .ch-restart-notice.float { bottom: calc(var(--safe-b, 0px) + var(--dock-h, 64px) + 8px); }
+html:root:not([data-shell="desktop"]) .device:has(.ch-restart-notice.float) .tiles { margin-bottom: calc(var(--rs-h, 0px) + 16px); }
+/* With no message box on screen it is the top pill for a few seconds: all of its words, on two lines on a narrow phone. */
+html:root .wx-banner[data-wxback] { height: auto; min-height: 1.75rem; border-radius: 14px; cursor: pointer; }
+html:root .wx-banner[data-wxback] .wx-row { height: auto; }
+html:root .wx-banner[data-wxback] .wx-s { white-space: normal; text-wrap: balance; padding: 5px 0; line-height: 1.3; }

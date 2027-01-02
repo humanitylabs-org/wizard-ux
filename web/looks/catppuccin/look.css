@@ -70,3 +70,6 @@ body[data-flavor="light"] { --bg: #f8f3ea; --card: #fffdf8; --card2: #f3ede3; --
 .wl-inbox .wl-row:focus-visible { outline: 2px solid #cba8f4; outline-offset: 2px; }
 .wl-inbox .wl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-inbox .wl-m { flex: none; font-size: 12px; color: #e6e3f5; }
+
+/* Sent (wizard-ux issue 3271): the one button behind which finished chats wait, and its list (WizardLook.sent.mount). */
+body { --wl-bg: var(--bg); --wl-ink: var(--ink); --wl-accent: var(--mauve); }

@@ -99,7 +99,7 @@ window.WizCore.attentionTriage = (() => {
     const feedIds = new Set(d.feed.map(f => f.thread));
     for (const x of items || []) {
       const sid = x?.s && !x.r && !x.n ? x.s.id : '';
-      if (sid && (used.has(sid) || feedIds.has(sid))) continue;
+      if (sid && (used.has(sid) || (feedIds.has(sid) && !window.WizCore.backgroundLists?.holds?.(x.s)))) continue; // (put in Inbox by him, or its background task asks: issue 3383)
       list.push(x);
     }
     const listed = new Set(list.map(x => (x.s && !x.r && !x.n ? x.s.id : '')));
@@ -110,9 +110,9 @@ window.WizCore.attentionTriage = (() => {
   function gone(id) { try { const s = window.WizLive?.session?.(id); return !!(s && (s.archived || s.hidden)); } catch (_) { return false; } }
   /* The plan for a list window: only the main agent's Inbox (the box ranks the main agent's threads; a routed agent's
    * list stays as today). */
-  function plan(items, { agent = '', alive = () => null } = {}) {
+  function plan(items, { agent = '', alive = () => null, peek = false } = {}) {
     if (agent && agent !== 'hermes') return null;
-    return arrange(items, data(), alive);
+    return arrange(items, peek ? (on() ? S.data : null) : data(), alive);
   }
   // The threads the ranked list holds now (core/chats-ready.js inboxIds: Sent leaves them out) and the feed's threads.
   function listedIds() { const d = on() ? S.data : null; return d ? d.ranked.map(i => i.thread) : []; }

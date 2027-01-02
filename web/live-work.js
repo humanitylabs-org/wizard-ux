@@ -293,7 +293,8 @@ window.WizCore.liveParts.work = function ({ J, req }) {
     addEventListener('focus', pullPrefs); addEventListener('pageshow', pullPrefs); addEventListener('online', () => { if (queuedOps().length) syncOps(); pullPrefs(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullPrefs(); });
   } catch (e) {}
-  const sectionTime = s => Math.max(...[s.restoredAt, s.assignedAt, s.previewAt, s.requestAt, s.activityAt, s.lastUserAt, s.updatedAt].map(v => Date.parse(v ?? '')).filter(isFinite));
+  // Asked several times for every row of every repaint, so each written time is read once (issue 3459).
+  const sectionTime = s => { const seen = sectionTime.read ||= new Map(); if (seen.size > 20000) seen.clear(); let at = -Infinity; for (const v of [s.restoredAt, s.assignedAt, s.previewAt, s.requestAt, s.activityAt, s.lastUserAt, s.updatedAt]) { let t = seen.get(v); if (t === undefined) seen.set(v, t = Date.parse(v ?? '')); if (isFinite(t) && t > at) at = t; } return at; };
   // Ready has two orders (James, 10 Oct 2026: "Newest … the newest appears at the top … another option, priority"):
   //   Newest   = approvals pinned, then pure recency, status labels ignored (groupWork's default).
   //   Priority = approvals, then needs you, then things to test, then everything else (newest first within each).

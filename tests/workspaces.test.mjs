@@ -27,8 +27,9 @@ const openList = (v, shell) => {
 };
 
 class El extends EventTarget {
-  constructor(tag) { super(); this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.attrs = {}; this.style = {}; this.textContent = ''; this.namespaceURI = 'http://www.w3.org/2000/svg'; this.className = ''; this.classList = { add: s => { this.className += ' ' + s; }, toggle: (s, on) => { this.className = this.className.split(' ').filter(x => x !== s).concat(on ? [s] : []).join(' '); } }; }
+  constructor(tag) { super(); this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.attrs = {}; this.style = {}; this.textContent = ''; this.namespaceURI = 'http://www.w3.org/2000/svg'; this.className = ''; this.classList = { contains: s => this.className.split(' ').includes(s), add: s => { this.className += ' ' + s; }, toggle: (s, on) => { this.className = this.className.split(' ').filter(x => x !== s).concat(on ? [s] : []).join(' '); } }; }
   append(...nodes) { for (const n of nodes) { n.remove(); n.parentNode = this; this.children.push(n); } }
+  prepend(n) { const rest = this.children; this.children = []; this.append(n); this.children.push(...rest); }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return this.attrs[k] ?? null; }
   removeAttribute(k) { delete this.attrs[k]; }
@@ -427,6 +428,31 @@ test('always switcher: two Wizards list both with Manage; a tap switches; no cam
   b.body.querySelector('.wz-workspaces-panel').querySelectorAll('button')[1].dispatchEvent(new Event('click'));
   await new Promise(r => setImmediate(r));
   assert.equal(b.nav.length, 1, 'a browser opens the other Wizard'); assert.match(b.nav[0], /^https:\/\/other\.test\//);
+});
+// wizard-ux#3434 (on for everyone): in the phone's AI Chats header the same picker hangs under its button. Home keeps
+// the sheet.
+test('switcher under its button: only in AI Chats; same rows and actions, and it follows the button', async () => {
+  const at = async chats => {
+    const b = boot({ shell: 'phone', local: [remote()] }); b.start(); await b.w.list();
+    const control = b.body.querySelector('button'); control.classList.contains = s => s === 'in-chats' && chats; // (no chat list in this fixture to sit in)
+    b.win.WizCore.phoneBar = { point: (panel, tile) => { b.pointed = [panel, tile]; } };
+    const make = b.body.append.bind(b.body); // the layer is added to the body: give its panel a style that records
+    b.body.append = (...n) => { for (const p of n[0]?.querySelectorAll?.('.wz-workspaces-panel') || []) p.style = { setProperty(k, v) { this[k] = v; } }; make(...n); };
+    control.dispatchEvent(new Event('click')); return { b, control, panel: b.body.querySelector('.wz-workspaces-panel') };
+  };
+  assert.equal((await at(false)).panel.className, 'wz-workspaces-panel is-sheet is-picker');
+  const { b, control, panel } = await at(true);
+  assert.match(panel.className, /\bis-drop ap-panel$/); assert.equal(panel.getAttribute('role'), 'dialog');
+  assert.deepEqual([panel.style['--drop-x'], panel.style['--drop-y']], ['12px', '56px']); assert.deepEqual(b.pointed, [panel, control]);
+  assert.deepEqual(panel.querySelector('.ap-body').querySelectorAll('button').map(words), ['Local Wizard', 'Other Wizard', 'Add a Wizard', 'Manage Wizards']);
+  control.getBoundingClientRect = () => ({ left: 40, bottom: 50, width: 44 }); b.win.dispatchEvent(new Event('resize'));
+  assert.deepEqual([panel.style['--drop-x'], panel.style['--drop-y']], ['40px', '50px'], 'follows a turned phone');
+  control.getBoundingClientRect = () => ({ left: 0, bottom: 0, width: 0 }); b.w.add({ name: 'Third', url: 'https://third.test' });
+  assert.equal(b.body.querySelector('.wz-workspaces-panel'), null, 'the button went: closed, no error'); control.getBoundingClientRect = () => ({ left: 12, bottom: 56, width: 44 });
+  control.dispatchEvent(new Event('click'));
+  b.stack.at(-1)(); assert.equal(b.body.querySelector('.wz-workspaces-panel'), null, 'Back closes it'); assert.equal(b.w.snapshot().active, 'this');
+  control.dispatchEvent(new Event('click')); b.body.querySelector('[data-workspace-id="other"]').dispatchEvent(new Event('click'));
+  await new Promise(r => setImmediate(r)); assert.match(b.nav[0], /^https:\/\/other\.test\//);
 });
 // wizard-ux issue 3118: the Android app checks the listed Wizards in the background; one that never answered (or not
 // for 7 days) folds under "Not reachable (N)", and comes back when it answers. Every row shows its host and status.

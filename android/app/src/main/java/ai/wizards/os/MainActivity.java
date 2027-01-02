@@ -346,6 +346,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (ai.wizards.os.device.AppState.origin(this).isEmpty()) {
             startActivity(new Intent(this, ConnectActivity.class)); finish(); return;
         }
+        // An app's icon opens the main Wizard, before this window makes a page of its own (wizard-ux issue 3161).
+        if (this instanceof AppSessionActivity && ((AppSessionActivity) this).handToWizard()) return;
         // Recovery mode (wizard-ux issue 1775, on for everyone): the last start froze
         // or never finished, so this one is the shell only with the meeting recorder and uploads paused.
         final boolean recoveryStart = !(this instanceof AppSessionActivity) && StartGuard.begin(this);
@@ -1132,6 +1134,11 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     }
 
     private boolean pinned() { return this instanceof AppSessionActivity; }
+    boolean pagePainted() { return pagePainted; }
+    /** The main Wizard is opening at an app whose icon was tapped, and nothing has painted yet (wizard-ux issue 3161). */
+    private boolean iconLoad() { return !pinned() && !pagePainted && AppWindowsPolicy.isIconLink(wantUrl); }
+    /** Loads that start again the moment the box is back: an app's own window and an icon tap. Others keep their marks. */
+    private boolean opensApp() { return pinned() || iconLoad(); }
 
     /** Wizard-ux issue 3161: the page being watched committed since its load began (navStarted; a reloadPage keeps it). */
     private boolean pageAnswered;
@@ -1141,9 +1148,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
      *  whose page was served and never painted. */
     static volatile int qaSkipPaints = 0;
 
-    /** A pinned window whose page hasn't painted, with a load being watched. */
+    /** A pinned window (or an icon tap's main Wizard) whose page hasn't painted, with a load being watched. */
     private boolean pinnedWaiting() {
-        return pinned() && !pagePainted && web != null && reach != null && isWeb(wantUrl);
+        return opensApp() && !pagePainted && web != null && reach != null && isWeb(wantUrl);
     }
 
     private String windowKind;
@@ -1209,7 +1216,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (web != null) { root.removeView(web); web.destroy(); }
         buildWebView();
         endingPage = null;
-        String home = this instanceof AppSessionActivity ? startUrl(getIntent()) : ai.wizards.os.device.AppState.homeUrl(this);
+        String home = this instanceof AppSessionActivity ? startUrl(getIntent())
+                : iconLoad() && !safeLoad ? wantUrl // the app whose icon was tapped, not Wizard's home (issue 3161)
+                : ai.wizards.os.device.AppState.homeUrl(this);
         go(ReachPolicy.recoveryUrl(home, safeLoad));
     }
 
@@ -1351,8 +1360,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
                     if (status == -1) boxQuietAt = android.os.SystemClock.uptimeMillis();
                     // Wizard-ux issue 3161: the box answers again while a pinned page that left on the dead route hasn't
                     // painted: a fresh load now.
-                    if (ReachPolicy.freshOnAnswer(pinned(), pagePainted, was, status, reachSince < boxQuietAt)) freshTry("box answers");
-                    if (resumed) main.postDelayed(reachHealth, ReachPolicy.healthPollMs(pinned(), pagePainted, status));
+                    if (ReachPolicy.freshOnAnswer(opensApp(), pagePainted, was, status, reachSince < boxQuietAt)) freshTry("box answers");
+                    if (resumed) main.postDelayed(reachHealth, ReachPolicy.healthPollMs(opensApp(), pagePainted, status));
                 });
             }, "reach-recovery-health").start();
         }
@@ -1444,6 +1453,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         wantUrl = url;
         pagePainted = false;
         pageAnswered = false;
+        if (iconLoad()) pinNetKey = netKey(); // as watchNetwork does for a pinned window's first load
         pinPageShown = false;
         pinLanded = false;
         pinPageAt = 0;
@@ -1490,6 +1500,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (freshLoad) { freshLoad = false; if (web != null) web.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT); }
         if (safeLoad) {
             safeLoad = false;
+            wantUrl = ReachPolicy.withoutSafe(wantUrl); // a later retry loads the normal shell (wizard-ux issue 3463)
             android.util.Log.w("WizardOSReach", "safe mode shell painted");
             Toast.makeText(this, ReachPolicy.SAFE_MODE_NOTE, Toast.LENGTH_LONG).show();
         }
@@ -2149,7 +2160,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        if (web != null) web.saveState(out);
+        // A safe-mode page is not kept (wizard-ux issue 3463): a recreated window then loads the normal shell.
+        if (web != null && !ReachPolicy.isSafeUrl(web.getUrl())) web.saveState(out);
         out.putString("serverOrigin", ai.wizards.os.device.AppState.origin(this));
     }
 
@@ -3041,8 +3053,9 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         public boolean openAppWindow(String appId, String path, String name) {
             return MainActivity.this.openAppWindow(appId, path, name);
         }
-        /* ---- App icons open the main Wizard (wizard-ux issue 2713, switch wizard/app-icons-open-wizard, off by default):
-         * an app's own window (its home-screen icon) hands its app to the main Wizard and closes; false keeps it. ---- */
+        /* ---- App icons open the main Wizard (wizard-ux issue 2713): an app's own window hands its app to the main Wizard
+         * and closes; false keeps it. An icon tap goes there before any page loads (AppSessionActivity.handToWizard,
+         * issue 3161); this is for a window that loaded its page all the same (a link's window loaded again). ---- */
         @JavascriptInterface
         public boolean openAppInWizard(String appId) {
             if (!(MainActivity.this instanceof AppSessionActivity)) return false;

@@ -1,0 +1,17 @@
+{
+  "package": "humanitylabs-org/secret-drop",
+  "version": "0.1.1",
+  "license": "MIT (LICENSE beside this file)",
+  "why": "The credential card encrypts the value in the browser exactly as Secret Drop's own page does, also where crypto.subtle is missing (plain http): secret-drop issue 3.",
+  "files": {
+    "noble-crypto.js": {
+      "from": "static/noble-crypto.js",
+      "sha256": "ef29939fe8fadf1c4e27c8e692c668a9f45439d82afd4ebec546fb366dca2652"
+    },
+    "hpke.js": {
+      "from": "static/hpke.js",
+      "sha256": "8fdf37f4a5ba7e98a705295c62d09f13ed6773eecf57da79bbaeb1f715a2999c"
+    }
+  },
+  "update": "copy both files unchanged from the repo's static/ and update version and sha256 here"
+}

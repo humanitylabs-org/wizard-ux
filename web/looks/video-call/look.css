@@ -78,7 +78,7 @@ h2 .n { color: var(--soft); font-weight: 500; }
   .tile { aspect-ratio: 16 / 10; }
   .talking .grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .done .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  .controls { left: 216px; right: 24px; bottom: 16px; width: fit-content; max-width: calc(100vw - 240px); margin: 0 auto; }
+  .controls { left: 216px; right: 132px; bottom: 16px; width: fit-content; max-width: calc(100vw - 348px); margin: 0 auto; }
 }
 @media (min-width: 1200px) { .controls { right: 216px; max-width: calc(100vw - 432px); } .talking .grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .live, .tile::after, .tile .face, .bars rect, .hand svg { animation: none !important; } .tile { transition: none; } }
@@ -99,3 +99,6 @@ h2 .n { color: var(--soft); font-weight: 500; }
 .wl-inbox .wl-row:focus-visible { outline: 2px solid #3ccf7a; outline-offset: 2px; }
 .wl-inbox .wl-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-inbox .wl-m { flex: none; font-size: 12px; color: #f2f4f7; }
+
+/* Sent (wizard-ux issue 3271): the one button behind which finished chats wait, and its list (WizardLook.sent.mount). */
+body { --wl-bg: #0f1115; --wl-ink: #f2f4f7; --wl-accent: #3ccf7a; }

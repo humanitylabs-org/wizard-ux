@@ -40,6 +40,8 @@ export const NOT_RENDERED = {
   'core/skin-host-shellapi.js': 'part of core/skin-host.js: the options a tweak or desktop view adds for itself',
   'core/skin-host-tweaks.js': 'part of core/skin-host.js: the options a tweak or desktop view adds for itself',
   'core/looks.js': 'the Looks grid shows only while the wizard/looks switch is on; documented with that switch',
+  'core/external-drive.js': 'the external drive card shows only while the wizard/external-drive switch is on; documented with that switch',
+  'core/app-checks.js': 'App checks show only while the wizard/scheduled-app-checks switch is on; documented with that switch',
 };
 
 const read = (root, p) => fs.readFileSync(path.join(root, p), 'utf8');

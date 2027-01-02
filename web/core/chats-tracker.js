@@ -21,6 +21,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const safe = (mid || String(at)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 100) || String(at);
     const r = KIT.reply.clean({ key: `quote:${mid ? 'm' : 't'}${safe}`, title: mine ? 'You' : agentName(agent), message: excerpt, quote: { message_id: mid || null, at, item, role: mine ? 'user' : 'assistant' } });
     if (!r) return;
+    if (globalThis.WizCore?.taskLinks?.boxKey(w)) { if (!globalThis.WizCore.taskLinks.leave(w)) return; renderThreadNow(w); } // a quoted message is the general chat's (issue 3378)
     saveDraft(w.id); KIT.drafts.setReply(draftKey(w), r); refreshReply(w.id);
     elOf(w.id)?.querySelector('.ch-compose textarea')?.focus({ preventScroll: true });
   }
@@ -40,6 +41,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     if (idx < 0) { // not loaded yet (a long thread, or opened from a link): read the history up to it first
       try { const next = toTurns(await LIVE.messages(w.thread)); const j = find(next); if (j >= 0) { c.turns = turns = next; idx = j; } } catch (_) { /* offline */ }
     }
+    if (idx < 0 && a.quiet) return false;
     if (idx < 0) { toast('!', 'That message is no longer in this thread', 2200); return false; }
     c.showFor = w.thread;
     if ((c.show || PAGE) < turns.length - idx) { c.show = turns.length - idx; const el0 = elOf(wid); if (el0) renderThread(w, el0, true); }
@@ -49,14 +51,20 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     const go = tries => {
       const node = elOf(wid)?.querySelector(q) || (m?.at != null && elOf(wid)?.querySelector(`:is(.msg, .ch-again)[data-mat="${m.at}"]`));
       if (!node) { if (tries > 0) requestAnimationFrame(() => go(tries - 1)); return; }
+      if (a.land) { a.land(() => elOf(wid)?.querySelector(q) || null); globalThis.WosThreadTracker?.flash(node); return; } // a chat opening here: this is its place, not a glide
       // Far away: land there at once (a long smooth scroll hides the highlight); near: glide. Highlight once it has settled.
-      const far = Math.abs(node.getBoundingClientRect().top - innerHeight / 2) > innerHeight * 1.5;
+      // a.top: at once too, the message's first line (and its task links) under the header (issue 3378).
+      const far = a.top || Math.abs(node.getBoundingClientRect().top - innerHeight / 2) > innerHeight * 1.5;
       const calm = far || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const nb = node.closest('.ch-msgs'), tracker = globalThis.WosThreadTracker;
-      if (nb && tracker?.on() && nb.closest('.ch-thread')?.querySelector('[data-tt-strip]')) {
+      if (nb && (a.top || (tracker?.on() && nb.closest('.ch-thread')?.querySelector('[data-tt-strip]')))) {
         const sc = scrollBox(nb), base = sc === nb ? nb.getBoundingClientRect().top : nb.closest('.ch-thread').querySelector('.ch-head').getBoundingClientRect().bottom;
-        sc.scrollTo({ top: sc.scrollTop + node.getBoundingClientRect().top - threadViewportTop(nb, base) - 8, behavior: calm ? 'auto' : 'smooth' });
+        const first = a.top && node.previousElementSibling?.matches('.ch-tasklinks') ? node.previousElementSibling : node;
+        sc.scrollTo({ top: sc.scrollTop + first.getBoundingClientRect().top - threadViewportTop(nb, base) - 8, behavior: calm ? 'auto' : 'smooth' });
       } else node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      // Landed at once: this is the reading place now. A layout change in the same frame (a task's view closing over the
+      // messages) would otherwise put back the place from before the jump. A glide moves the place itself as it scrolls.
+      if (calm) PW?.landAt?.(wid, node);
       let last = NaN, still = 0, frames = 0;
       const settle = () => { const t = node.getBoundingClientRect().top; still = Math.abs(t - last) < 1 ? still + 1 : 0; last = t; if (still >= 3 || ++frames > 90 || !node.isConnected) globalThis.WosThreadTracker?.flash(elOf(wid)?.querySelector(q) || node); else requestAnimationFrame(settle); };
       requestAnimationFrame(settle);
@@ -66,6 +74,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   }
   function replyBubble(r) {
     if (!r) return '';
+    if (r.task) return globalThis.WizCore?.taskLinks.label(r);
     const pv = KIT.reply.preview(r, 180);
     // Alerts look like alerts (humanitylabs-org/wizard-ux#2867, on for everyone): a quoted alert
     // titled "From alert: <source> · <title>" (skin-host-tweaks.js inbox.reply) shows "From alert" as the alert chip.
@@ -139,11 +148,11 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   const snoozeLast = () => window.WosSkinHost?.snoozeOrder === 'last';
   const compactOn = () => { try { const v = localStorage.getItem(COMPACT_KEY); return v === '1'; } catch (e) { return false; } };
   // `top`: a group drawn first (the Inbox sort while the title bar is on, wizard-ux issue 1836).
-  function filterSheet(w, c, top = '') {
+  function filterSheet(w, c, top = '', foot = '') {
     const opt = (k, key, label, on) => `<button type="button" class="ch-fopt${on ? ' on' : ''}" data-chfopt="${k}:${esc(key)}"><i class="ch-fdot ${k === 'status' ? key : 'subject'}"></i>${esc(label)}${on ? '<b>✓</b>' : ''}</button>`;
     return `<div class="ch-fsheet" data-chfsheet><div class="ch-fcard" role="dialog" aria-label="Filter chats"><div class="ch-fh"><b>Filter</b>${c.filter ? '<button type="button" data-chfclear>Clear</button>' : ''}</div>
       ${top}<h5>Status</h5><div class="ch-fopts">${statusEntries().map(([k, f]) => opt('status', k, f.label, c.filter === k)).join('')}</div>
-      <h5>View</h5><div class="ch-fopts"><button type="button" class="ch-fopt${compactOn() ? ' on' : ''}" data-chcompact>Compact · titles only${compactOn() ? '<b>✓</b>' : ''}</button><button type="button" class="ch-fopt${pinsOn() ? ' on' : ''}" data-chpins>Pins${pinsOn() ? '<b>✓</b>' : ''}</button></div>
+      <h5>View</h5><div class="ch-fopts"><button type="button" class="ch-fopt${compactOn() ? ' on' : ''}" data-chcompact>Compact · titles only${compactOn() ? '<b>✓</b>' : ''}</button><button type="button" class="ch-fopt${pinsOn() ? ' on' : ''}" data-chpins>Pins${pinsOn() ? '<b>✓</b>' : ''}</button></div>${foot}
       </div></div>`;
   }
   function focusLabel(w) { const f = focusOf(w); return !f ? 'All' : f.kind === 'agent' ? agentRec(f.key).label : spaces().find(s => s.id === f.key)?.name || 'All'; }

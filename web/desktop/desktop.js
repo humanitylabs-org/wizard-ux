@@ -215,7 +215,7 @@
     }); boundManager.shown(wid,el);
   }
   /* The Importer once beside the first chat (wizard-ux issue 2656); desktop/desktop-importer.js. */
-  const BESIDE = window.WizCore.desktopParts.importer({ APP, C, closeWin: (...a) => closeWin(...a), desktopVars, focusWin: (...a) => focusWin(...a), LIVE, newWin: (...a) => newWin(...a), remount: id => remountWin(id), save, winEl: id => winEl(id), wsOf });
+  const BESIDE = window.WizCore.desktopParts.importer({ APP, C, closeWin: (...a) => closeWin(...a), desktopVars, focusWin: (...a) => focusWin(...a), LIVE, newWin: (...a) => newWin(...a), openDevices: () => openSettings('phones'), remount: id => remountWin(id), save, winEl: id => winEl(id), wsOf });
   // A window built again in place (its frame, sandbox and app services anew), e.g. once an app it waited for is ready.
   function remountWin(id) {
     const w = W[id], el = winEl(id); if (!w || !el?.parentNode) return false;
@@ -478,7 +478,7 @@
       const capability = window.WizAppServices?.voiceInput, app = APP[f?.appId];
       vConversation = !forceNew && !CHATS.isHosted(f?.id) ? (capability ? capability.pin(winEl(f?.id)?.querySelector('iframe'), app?.id)
         : app?.receives_voice_input === true ? { appId: app.id, token: 'unavailable', label: app.name } : null) : null;
-      vReply = !forceNew && vTarget && f.thread && f.thread !== '__new__' ? { wid: f.id, sid: f.thread, steerRunId: CHATS.isWorking(LIVE.session(f.thread)) ? LIVE.session(f.thread)?.runId || '' : '' } : null;
+      vReply = !forceNew && vTarget && f.thread && f.thread !== '__new__' ? { wid: f.id, sid: f.thread, steerRunId: CHATS.isWorking(LIVE.session(f.thread)) ? LIVE.session(f.thread)?.runId || '' : '', box: globalThis.WizCore?.taskLinks?.pin(f) } : null; // (box: the linked task its message box is on, wizard-ux issue 3378)
       vContext = forceNew ? 'Explicit general-agent voice request. No foreground app or private thread context shared.' : viewContext(vTarget, 'voice, aimed at this thread');
       dictationFinishing = true; // model options may not have loaded while an app is foreground
       try {
@@ -604,7 +604,7 @@
     finally { dictationFinishing = false; }
     vFiles?.close(); vFiles = window.WosCaptureTools.take(CHATS.uploadFile,paintVoiceFiles); paintVoiceFiles();
     const space = sid === '__new__' ? CHATS.chanSpaceOf?.(chatsWin(wid)) : null; // the AI apps feed is no desk window
-    vMode = 'talk'; vNewChat = false; vChanKey = false; vTarget = wid; vReply = { wid, sid, steerRunId: CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : '', ...(sid === '__new__' ? { box, ...(typeof space === 'string' ? { space } : {}) } : {}) }; vContext = viewContext(wid, 'voice, aimed at this thread');
+    vMode = 'talk'; vNewChat = false; vChanKey = false; vTarget = wid; vReply = { wid, sid, steerRunId: CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : '', ...(sid === '__new__' ? { box, ...(typeof space === 'string' ? { space } : {}) } : { box: globalThis.WizCore?.taskLinks?.pin({ thread: sid }) }) }; vContext = viewContext(wid, 'voice, aimed at this thread');
     $('#voiceTime').textContent = '0:00';
     try { await VOICE.start(); } catch (e) { vReply = null; toast('🎙', e.code === 'update_busy' ? e.message : 'Microphone unavailable: ' + (e.message || e), 3200); return 'none'; }
     return 'recording';
@@ -699,7 +699,7 @@
     send: async text => { const w = findWin(mainChats) || newWin({ app: 'chats', thread: null }); const it = await CHATS.sendChat(w.id, text, 'the first message, from the Welcome screen', null, { sid: '__new__', away: true }); if (!it) return null; focusWin(w.id); if (it.sessionId) window.WosWelcome.whenThreadExists(it.sessionId, sid => openThread(sid)); return it; } });
   // The chat onboarding after setup (core/chat-onboarding.js): each step's app on the right of the chat (the Importer's
   // own placement, desktop-importer.js beside), or full screen in a narrow window.
-  window.WosChatOnboarding?.boot({ app: id => APP[id] || findApp(id, true) || null, beside: (id, name, page) => BESIDE.beside(id, name, page), closeBeside: id => BESIDE.closeBeside(id),
+  window.WosChatOnboarding?.boot({ app: id => APP[id] || findApp(id, true) || null, beside: (id, name, page) => BESIDE.beside(id, name, page), closeBeside: id => BESIDE.closeBeside(id), ready: id => BESIDE.ready(id),
     openApp: id => { const a = APP[id] || findApp(id, true); return a ? openApp(a) !== false : false; }, openThread: sid => openThread(sid),
     narrow: () => (innerWidth || 1024) < 720 });
   const f0 = focused(); if (f0) setTimeout(() => focusInside(f0.id), 50);

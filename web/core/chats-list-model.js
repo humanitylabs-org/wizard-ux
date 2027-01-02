@@ -129,6 +129,19 @@ function followUpWorking(s) {
 function isListWorking(s) {
   return isRunWorking(s) || followUpWorking(s);
 }
+/** Only waiting (wizard-ux issue 3278): an active follow-up keeps the chat Working, but no run, queue or helper goes on
+ * right now. Live work wins: the moment the watcher's trigger starts a run this is false. */
+function followUpWaiting(s) {
+  return updateHeld(s) || (followUpWorking(s) && !isRunWorking(s));
+}
+/** This device's send into the chat is held while WizardOS updates (live.js pendUpdate, wizard-ux issue 3393) and nothing
+ * else runs in it: live.js lays 'submitting' over the box's own status, s.orig. It waits, as a follow-up does. */
+function updateHeld(s) {
+  if (!s?.pendUpdate || s.archived) return false;
+  if (s.synthetic) return true; // a new chat only this device has
+  const { orig, ...row } = s;
+  return !isRunWorking({ ...row, ...(orig || {}), status: orig ? orig.status : '' });
+}
 /** isListWorking without the follow-up: a run, queue or background helper actually going on this box now. */
 function isRunWorking(s) {
   if (!s || s.archived) return false;
@@ -253,10 +266,12 @@ const activityMark = ({ working, needs, unread }) => working ? 'working' : needs
 const msOf = v => typeof v === 'number' ? v : Date.parse(v ?? '') || 0;
 /** Rows in the view's order. at(r) and needs(r) read a row (raw session or projected row); ties by id. A projected row's
  * stayAt (the open chat staying put, activityList) is its place in the list; its at stays the time it shows. */
-function activitySort(rows, order, { at = r => msOf(r?.stayAt ?? r?.at), needs = r => r?.mark === 'needs' } = {}) {
-  const o = activitySortOf(order), id = r => String(r?.id ?? '');
+function activitySort(rows, order, { at: at0 = r => msOf(r?.stayAt ?? r?.at), needs = r => r?.mark === 'needs' } = {}) {
+  const o = activitySortOf(order), id = r => String(r?.id ?? ''), list = (rows || []).slice();
+  // Each row's time is read once, not at every comparison (a long list: some ten thousand of them, wizard-ux issue 3459).
+  const times = new Map(); for (const r of list) times.set(r, at0(r)); const at = r => times.get(r);
   const t = (a, b) => (o === 'oldest' ? at(a) - at(b) : at(b) - at(a)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
-  return (rows || []).slice().sort(o === 'priority' ? (a, b) => Number(!!needs(b)) - Number(!!needs(a)) || t(a, b) : t);
+  return list.sort(o === 'priority' ? (a, b) => Number(!!needs(b)) - Number(!!needs(a)) || t(a, b) : t);
 }
 /** The sections from the shell's groups (LIVE.workGroups) and its facts: needs(s), unread(s), at(s) in ms.
  * { working, ready (the Inbox), recent and older (always empty and 0 since issue 1810), snoozed, archive }. Pure. */
@@ -278,7 +293,7 @@ function inboxWants(s, { needs = () => false, unread = () => false, quiet = () =
   if (!s || s.archived || s.hidden) return false;
   if (needs(s) || inboxFailed(s)) return true;
   if (quiet(s)) return false;
-  return !!(unread(s) || inboxReplied(s) || replied(s));
+  return !!(inboxReplied(s) || replied(s) || unread(s)); // (the cheapest first: asked of every chat at every repaint)
 }
 /* Inbox or Sent (wizard-ux issue 1829; James, 25 Nov 2026: "why is it displaying in my sent box, but also in my inbox?
  * That shouldn't happen. Things should be in one or the other."). Keeping things out of Inbox is the triage, and that
@@ -485,9 +500,12 @@ const progressNote = s => s?.attention?.state === 'fyi' && replyForm(s.attention
 const otherAgentRow = s => typeof s?.agent === 'string' && !!s.agent && s.agent !== 'hermes';
 const transcriptionRow = s => s?.origin === TRANSCRIPTION || s?.attention?.origin === TRANSCRIPTION || String(s?.attention?.subject || '').trim() === 'Meetings';
 const wantedResult = s => otherAgentRow(s) || transcriptionRow(s);
-function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false }) {
+function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, started = () => false, recap = () => false, placed = () => false, waits = () => false }) {
   if (inboxFailed(s) || ['waiting_for_approval', 'unknown'].includes(s?.status)) return 'inbox';
   if (working(s) && !helperAsk(s, needs)) return 'sent';
+  // Issue 3383: he put this finished chat in Inbox himself (Send to inbox from Sent), or its background task asks him or
+  // failed. Both facts lapse at a later Didn't need me, so they win over an older vote and the guesses below.
+  if (placed(s) || waits(s)) return 'inbox';
   const voted = vote(s); if (voted === 'inbox' || voted === 'sent') return voted;
   const last = Array.isArray(rows) && rows.length ? newestRow(rows) : null;
   // Issue 2377: his vote sticks to the thread (kept: his newest vote on it, which does not lapse when the agent writes
@@ -500,6 +518,10 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   // Issue 1977: a check ask waits on his judgment: Inbox (green, not amber; still in catch me up).
   if (s?.attention?.state === 'check' && !silentReply(s)) return 'inbox';
   if (last?.state === 'failed') return 'inbox';
+  // Issue 3349: a project's recap of the threads it opened stays in the project chat; those threads are Inbox themselves
+  // from their first reply, until he writes in one (then the rules below decide, as for any chat).
+  if (recap(s)) return 'sent';
+  if (!last && readableReply(s) && started(s)) return 'inbox';
   // wizard-agent-service issue 962: the answer to his own question (the agent marked it) is Inbox, before the learning
   // and the guesses from his words; his own vote on this thread (kept, above) still wins.
   if (answers === true && askedAnswer(s)) return 'inbox';
@@ -521,8 +543,8 @@ function smartPlace(s, rows, { needs, working, pinned = () => false, vote = () =
   // a new tab", issue 1977) stays Inbox, and so does what he asked or requested (sentAsked, above).
   return progressNote(s) ? 'sent' : 'inbox';
 }
-function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false } = {}) {
-  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept, answers });
+function placeOf(s, rows, { needs = () => false, working = () => false, smart = false, pinned = () => false, vote = () => '', learned = () => '', kept = () => '', answers = false, started, recap, placed, waits } = {}) {
+  if (smart) return smartPlace(s, rows, { needs, working, pinned, vote, learned, kept, answers, started, recap, placed, waits });
   return 'inbox'; // issue 1962: no triage with Smart inbox off
 }
 /** Sent rows by the thread they ran in: Map thread id → rows. Pure. */
@@ -554,7 +576,7 @@ const sentKey = r => typeof r?.thread === 'string' && r.thread ? (typeof r.agent
  * (".", "…"). `now` the clock in ms. Pure. */
 const SENT_STRAY_MS = 10 * 60e3;
 const sentStray = (g, now) => !g.thread && !g.record && (!/[\p{L}\p{N}]/u.test(String(g.sends[0]?.text || '')) || now - (Number(g.sends[0]?.at) || 0) > SENT_STRAY_MS);
-function sentThreads(rows, inboxIds, { session = () => null, working = () => false, live = () => false, at = () => 0, main = () => true, owner = null, now = Date.now() } = {}) {
+function sentThreads(rows, inboxIds, { session = () => null, working = () => false, live = () => false, at = () => 0, main = () => true, owner = null, aged = () => false, now = Date.now() } = {}) {
   const by = new Map();
   for (const r of rows || []) {
     if (!r || typeof r.id !== 'string') continue;
@@ -568,7 +590,7 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
   for (const g of by.values()) {
     if ((g.thread && inboxIds?.has(g.thread)) || (g.record && inboxIds?.has(g.record))) continue;
     const s = g.thread ? session(g.thread, g.agent) || null : null;
-    if (s && (s.archived || deferred(s))) continue;
+    if (s && (s.archived || deferred(s) || aged(s))) continue; // (aged: auto-archived, issue 3395)
     g.sends.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
     if (sentStray(g, now)) continue;
     // Issue 2187: a thread the shell has no row for (archived past the newest 50 the list loads, or a helper's hidden
@@ -589,13 +611,25 @@ function sentThreads(rows, inboxIds, { session = () => null, working = () => fal
 /** Smart inbox (wizard-ux issue 1883): the threads with no Sent row that are in Sent all the same (agent-started, older
  * than the log), as sentThreads groups with no sends: every listed thread not hidden, archived, snoozed, held, in Inbox
  * or already a group (`taken`), so the two lists hold every thread once. Pure. */
-function sentRest(sessions, inboxIds, taken, { working = () => false, at = () => 0, held = () => false } = {}) {
+function sentRest(sessions, inboxIds, taken, { working = () => false, at = () => 0, held = () => false, aged = () => false } = {}) {
   const out = [];
   for (const s of sessions || []) {
-    if (!s || typeof s.id !== 'string' || s.hidden || s.archived || deferred(s) || held(s) || inboxIds?.has(s.id) || taken?.has(s.id)) continue;
+    if (!s || typeof s.id !== 'string' || s.hidden || s.archived || deferred(s) || held(s) || aged(s) || inboxIds?.has(s.id) || taken?.has(s.id)) continue;
     out.push({ key: s.id, thread: s.id, record: null, sends: [], session: s, at: Number(at(s)) || 0, working: !!working(s) });
   }
   return out;
+}
+/* Auto-archive after, with Smart inbox on (humanitylabs-org/wizard-ux#3395; Miguel, 31 Dec 2026). Since Inbox until
+ * archived (issue 1810) age alone moves nothing; with Smart inbox on the owner's "Auto-archive after" counts again: a
+ * finished chat older than it is in Archived, never in Inbox or Sent. Nothing is written on the box, so Never brings every
+ * one back. `old(s)` is the shell's age rule (LIVE.inArchive), `state` its open status line (attOf). Not finished: it
+ * needs him, asks his call, runs, failed, or his last send into it failed. Kept: pinned, marked unread, put in Inbox by
+ * him (Send to inbox, Should've notified me), or `keeps(s)` (the shell's other reasons). Pure. */
+function autoArchived(s, rows, { smart = false, old = () => false, needs = () => false, state = () => '', keeps = () => false, pinned = () => false, vote = () => '', kept = () => '', placed = () => false, waits = () => false } = {}) {
+  if (!smart || !s || s.archived || s.hidden || !old(s)) return false;
+  if (inboxFailed(s) || s.status === 'queued' || isListWorking(s) || needs(s) || !['', 'done', 'fyi'].includes(state(s) || '')) return false;
+  if (Array.isArray(rows) && rows.length && newestRow(rows)?.state === 'failed') return false;
+  return !(keeps(s) || pinned(s) || placed(s) || waits(s) || vote(s) === 'inbox' || kept(s) === 'inbox');
 }
 /* The open chat stays put (Jan and Miguel, 11 Dec 2026: "the disappearing first chat each time I prompt it feels like
  * something is broken"). `stay(s)` is the shell's fact for a chat the owner has open from Inbox (core/chats-ready.js
@@ -614,7 +648,7 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
   // Inbox or Sent (issue 1829): a thread placeOf puts in Sent is not in Inbox (a run he started is in Sent › Working).
   // place = { sent: sentIndex(Sent rows), quiet(s), held(s) }, from the shell; without it no thread has a Sent row.
   const workIds = new Set((groups.working || []).map(s => s?.id));
-  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, answers: place?.answers === true, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '', kept: s => place?.kept?.(s) || '' }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340; kept: 2377
+  const placeFacts = { needs, quiet: s => !!(place?.quiet || inbox?.quiet)?.(s), working: s => workIds.has(s?.id), smart: !!place?.smart, answers: place?.answers === true, pinned: s => !!place?.pinned?.(s), vote: s => place?.vote?.(s) || '', learned: (s, last) => place?.learned?.(s, last) || '', kept: s => place?.kept?.(s) || '', started: s => !!place?.started?.(s), recap: s => !!place?.recap?.(s), placed: s => !!place?.placed?.(s), waits: s => !!place?.waits?.(s) }; // smart: issue 1883; pinned: 1927; vote: 2182; learned: 2340; kept: 2377; started, recap: 3349
   const inInbox = s => placeOf(s, place?.sent?.get?.(s.id), placeFacts) === 'inbox';
   const held = s => !!place?.held?.(s);
   // Working on top, then Inbox (issue 1810): a running thread placeOf keeps out of Sent (no Sent row names it: one the
@@ -625,9 +659,11 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
   const work = [], snz = [...(groups.deferred || [])], rest = [], asks = [];
   for (const s of groups.working || []) { if (!s) continue; if (held(s)) work.push(s); else if (snoozed(s)) snz.push(s); else if (kept(s)) asks.push(s); else if (place?.smart && helperAsk(s, needs) && inInbox(s)) asks.push(s); else if (inInbox(s)) work.push(s); else rest.push(s); }
   const working = activitySort(work, order === 'priority' ? 'newest' : order, { at });
-  // A thread only aged past "archive after" (not archived by the owner) stays in Inbox too.
-  const aged = (groups.archive || []).filter(s => !s.archived), live = [...(groups.errors || []), ...(groups.ready || []), ...(groups.yesterday || []), ...(groups.pastWeek || []), ...aged];
-  const archive = activitySort((groups.archive || []).filter(s => s.archived), 'newest', { at });
+  // A thread only aged past "archive after" (not archived by the owner) stays in Inbox too, unless Smart inbox's own
+  // auto-archive takes it (autoArchived above, issue 3395): then it is in Archived.
+  const gone = s => s.archived || !!place?.aged?.(s);
+  const aged = (groups.archive || []).filter(s => !gone(s)), live = [...(groups.errors || []), ...(groups.ready || []), ...(groups.yesterday || []), ...(groups.pastWeek || []), ...aged];
+  const archive = activitySort((groups.archive || []).filter(gone), 'newest', { at });
   // Inbox rows (issue 1779): inbox = { quiet(s), pin(s) → 0 or its pin rank }. Ready is the Inbox: what inboxWants keeps
   // and placeOf puts in Inbox, pinned rows first. No Recent.
   if (inbox) {
@@ -644,7 +680,7 @@ function activityGroups(groups, { needs, unread, at: at0 }, { order = 'newest', 
     // for a pinned-to-top thread, so a read one stays uncounted with Smart inbox on too.
     const ownFacts = { ...placeFacts, pinned: s => !top(s) && placeFacts.pinned(s) };
     const own = s => placeOf(s, place?.sent?.get?.(s.id), ownFacts) === 'inbox' && (base(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet, replied: inbox.replied }));
-    const want = s => kept(s) || top(s) || inInbox(s) && (pin(s) > 0 || inboxWants(s, { needs, unread, quiet: ibQuiet, replied: inbox.replied }));
+    const want = s => kept(s) || top(s) || inInbox(s) && (pin(s) > 0 || placeFacts.placed(s) || placeFacts.waits(s) || inboxWants(s, { needs, unread, quiet: ibQuiet, replied: inbox.replied }));
     const ready = [], seen = new Set(work.map(s => s.id));
     for (const s of [...asks, ...rest, ...live]) {
       if (!s || seen.has(s.id)) continue; seen.add(s.id);
@@ -687,7 +723,7 @@ const visibleIds = (rows, order, mode) => readyFlat(rows, order, mode).map(r => 
 /** The one unread tally for raw threads (+ notification rows): every Ready-side number is this, never the list length. */
 const unreadThreads = (rows, isNew, notes) => new Set((rows || []).filter(s => isNew(s)).map(s => s.id)).size + (notes || []).filter(n => !n.read).length;
 const unreadCount = rows => new Set((rows || []).filter(r => r.unread).map(r => r.id)).size;
-root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking,
+root.WizChatsListModel = Object.freeze({ STATES, stateOf, stateGroups, WORKING_SORTS, workingOrderOf, workingAt, workingSort, READY_SORTS, sortOf, PRIORITY_TIP, rankOf, readySort, executionStatus, isListWorking, isRunWorking, followUpWorking, followUpWaiting, updateHeld,
   readyGroups, NOTES_PROJECT, NO_PROJECT, projectOf, titleInProject, projectGroups, GROUP_MODES, groupMode, readyFlat,
-  readyStep, visibleIds, inboxWants, inboxReplied, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, noteFolds, noteSource, foldNotes, unreadNoteRows, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
+  readyStep, visibleIds, inboxWants, inboxReplied, readableAt, placeOf, wantedResult, progressNote, replyForm, learnWords, learnKind, sameKind, learnedPlace, SMART_INBOX, smartInboxOn, ANSWERS_INBOX, answersInboxOn, sentAsked, sentRequested, autoArchived, sentIndex, sentShown, sentKey, sentThreads, sentRest, stayAt, ACTIVITY_SORTS, activitySortOf, activityMark, activitySort, activityGroups, activityList, unreadCount, unreadThreads, noteFolds, noteSource, foldNotes, unreadNoteRows, compareTime, deferred, sessionRow, sessionList, sessionRank, orderSessions, notificationRow, sortNotes, mixedRows, subjectGroups, priorityGroups });
 })(globalThis);

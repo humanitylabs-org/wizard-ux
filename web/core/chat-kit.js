@@ -220,6 +220,10 @@
   const steerText = s => cleanText(String(s || '')
     .replace(/^\s*\[OUT-OF-BAND USER MESSAGE[^\]\n]*\]\s*/, '')
     .replace(/\s*\[\/OUT-OF-BAND USER MESSAGE\]\s*$/, ''));
+  // Does this steer carry those words (wizard-ux issue 3461)? Hermes joins steers it takes in together into one row, a
+  // line each, so a part is found as whole lines, never as a piece of a longer one.
+  const steerLines = s => String(s || '').normalize('NFKC').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  const steerHas = (full, part) => { const p = steerLines(part); return !!p && `\n${steerLines(full)}\n`.includes(`\n${p}\n`); };
   // A note another agent thread wrote into this one (a coordinator's "[Wizard follow-through] Cross-thread note from
   // the "X" thread…", or the same note delivered mid-run as a steer). It is not the owner speaking: it gets its own
   // labelled row, and a note that started a turn opens a new turn so the reply sits under the note that prompted it,
@@ -266,7 +270,10 @@
         continue;
       }
       if (m.role === 'user') {
-        const isSteer = kind === 'steer' || raw.trimStart().startsWith(STEER_OPEN);
+        // The Agent Service's own copy of a steer the running reply has accepted (wizard_queue status `steered`): the
+        // same steer, still waiting to be read, never a message of its own (issue 3461).
+        const waiting = m.wizard_queue?.status === 'steered' && !kind && !REPORTER.test(raw) && !INTERNAL.some(p => raw.trimStart().startsWith(p));
+        const isSteer = waiting || kind === 'steer' || raw.trimStart().startsWith(STEER_OPEN);
         const note = agentNote(raw);
         // An agent note that started a turn: its own turn, labelled, so the reply below answers it.
         if (note && !isSteer) { if (!(cur && cur.note && cur.note.text === note.text && !cur.a)) { newTurn(null); cur.at = at; cur.note = { ...note, at }; } continue; }
@@ -274,8 +281,9 @@
         if (isSteer) {
           const st = note ? note.text : steerText(raw);
           const stTaps = note ? [] : tapsOf(raw).taps; // reply-button taps that steered a running reply (issue 1889)
-          if (st && cur && !cur.steers.some(x => x.text === st)) cur.steers.push(note ? { text: st, at, files: [], note: true, from: note.from } : { ...identity, text: st, at, files: chipFiles(raw), ...(stTaps.length ? { taps: stTaps } : {}) });
-          if (cur) cur.steps++;
+          if (waiting && !cur) { newTurn(null); cur.at = at; }
+          if (st && cur && (waiting || !cur.steers.some(x => x.text === st && !x.waiting))) cur.steers.push(note ? { text: st, at, files: [], note: true, from: note.from } : { ...identity, text: st, at, files: chipFiles(raw), ...(stTaps.length ? { taps: stTaps } : {}), ...(waiting ? { waiting: true } : {}) });
+          if (cur && !waiting) cur.steps++;
           continue;
         }
         // The Agent Service's reporter asks for a rewrite of the reply just given (wizard-agent-service scheduler.mjs
@@ -343,6 +351,9 @@
         if (kind === 'failed_turn' || FAILED_TURN_TEXT.has(String(t).trim())) cur.a.failed = true;
       } else if (cur) { if (later(cur, at)) { const prev = cur; newTurn(null); cur.at = at; cur.later = { at, after: prev.a.at }; } cur.steps++; noteWork(cur, m, at); }
     }
+    // Hermes' own row takes the place of the waiting copy, also when it carries several steers (issue 3461).
+    const read = out.flatMap(t => t.steers.filter(s => !s.waiting));
+    for (const t of out) if (t.steers.some(s => s.waiting)) t.steers = t.steers.filter(s => !s.waiting || !read.some(r => !(r.at < s.at - 10e3) && steerHas(r.text, s.text) && s.files.every(f => r.files.some(x => x.id === f.id))));
     for (const t of out) { liftAnswer(t); delete t.said; }
     // 26 Nov 2026: a saved retry or a resend of the same words after a turn that never finished is one request, not
     // two. The copy shows as a quiet "Sent again" line, not a second bubble.
@@ -662,7 +673,7 @@
       return id || at ? { message_id: id || null, at, item, role: q.role === 'user' ? 'user' : 'assistant' } : null;
     },
     // One or two lines for the bubble and the card.
-    preview(r, n = 160) { const t = String(r?.message || '').replace(/\[([^\]\n]+)\]\((?:[^)\s]+)\)/g, '$1').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; },
+    preview(r, n = 160) { const t = String(r?.message || '').replace(/(^|\n)Task id: [0-9a-f-]{36}\s*$/, '').replace(/\[([^\]\n]+)\]\((?:[^)\s]+)\)/g, '$1').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; },
     // The outgoing message: his words, then the framed, quoted item. Every quoted line starts with "> ", so no
     // line of the item can close the block or pose as the shell's marker.
     attach(text, r) {
@@ -745,8 +756,19 @@
       if (raw !== keysRaw) { keysRaw = raw; keysSet = draftKeys(this.all()); }
       return keysSet;
     },
+    turned(wid) { liveMoved(this.all(), wid); },
   };
-  let keysRaw = null, keysSet = new Set(), keysSig = null;
+  let keysRaw = null, keysSet = new Set(), keysSig = null, liveSig = null;
+  // The live new chat ('new') is one draft that several windows can show at once (AI Chats and an app's own window). Its
+  // words, files or card changed: wos:draft-live, so the other windows read it again (wizard-ux issue 3412). `by`: the
+  // window that put another draft in its place ('' for an edit of the same one).
+  const sigOf = d => d ? JSON.stringify([d.text || '', (d.files || []).map(f => f?.id), d.reply?.key || '']) : '';
+  function liveMoved(all, by = '') {
+    const sig = sigOf(all.new);
+    if (sig === liveSig && !by) return;
+    liveSig = sig;
+    try { window.dispatchEvent(new CustomEvent('wos:draft-live', { detail: { by } })); } catch (_) {}
+  }
   function draftKeys(all) {
     const out = new Set();
     for (const k of Object.keys(all || {})) {
@@ -772,7 +794,7 @@
   let unsavedAt = 0;
   function write(all) {
     if (keysSig === null) keysMoved(drafts.all()); // the state before this first write
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(all)); keysMoved(all); return true; }
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(all)); keysMoved(all); liveMoved(all); return true; }
     catch (e) {
       const now = Date.now();
       if (now - unsavedAt > 60000) { unsavedAt = now; try { window.dispatchEvent(new CustomEvent('wos:drafts-unsaved', { detail: { reason: String(e?.name || 'error') } })); } catch (_) {} }
@@ -1177,8 +1199,12 @@
     // A Mac app without files.save (0.8.2 and older, wizard-agent-service issue 586) drops a download that starts after
     // the fetch, so this Wizard's own file is downloaded from the tap itself, before any wait, where every Mac app keeps
     // it. That is also the path while app.info has not answered yet: only a known files.save fetches first.
-    const own = macShell() && !macSaveKnown && !/^(blob|data):/i.test(href) ? ownAddress(href) : '';
-    if (own) { download(own, item.name); return 'downloading'; }
+    // A browser gets every file but a picture the same way (wizard-ux issue 3387): a client may silently drop a download
+    // that starts after the click. A picture keeps the copy already on screen (wizard-os issue 747).
+    const picture = item.kind === 'image' || /^image\//i.test(item.mime || '');
+    const fromTap = macShell() ? !macSaveKnown : !n && !savePort && !picture;
+    const own = fromTap && !/^(blob|data):/i.test(href) ? ownAddress(href) : '';
+    if (own) { download(own, item.name); return 'requested'; }
     const mac = macSaver();
     const file = await asFile(item);
     if (savePort) {
@@ -1189,7 +1215,7 @@
       if (r === 'unsupported') return 'unsupported'; // this phone's Android (9) can't write into Downloads this way
       throw new Error('not saved');
     }
-    if (n && typeof n.saveFile === 'function') { n.saveFile(await b64(file), file.name, file.type); return 'saved'; }
+    if (n && typeof n.saveFile === 'function') { n.saveFile(await b64(file), file.name, file.type); return 'requested'; } // no receipt
     if (n && androidApp()) return 'update-app'; // an Android app without the Save port: never the share sheet (ux#2519)
     if (n) { const r = await shareFileOpen(item, { direct: true }); return r === 'opened' ? 'shared' : r; } // old app: the share sheet saves
     const saver = await mac;
@@ -1198,13 +1224,13 @@
       if (r?.status === 'saved') return 'saved-downloads';
       throw new Error(r?.error || 'not saved');
     }
-    saveBlob(file);
-    return macShell() ? 'downloading' : 'saved'; // an older Mac app may drop this download: no false 'Saved'
+    return saveBlob(file);
   }
-  // Bytes already in hand go to the browser's downloads under their own name.
+  // Bytes already in hand go to the browser's downloads under their own name. A page never hears whether the browser
+  // kept a download, so this is 'requested', never 'saved' (wizard-ux issue 3387).
   function saveBlob(file) {
     const u = URL.createObjectURL(file); download(u, file.name); setTimeout(() => URL.revokeObjectURL(u), 60000);
-    return 'saved';
+    return 'requested';
   }
 
   /* ================= media viewer: images (pinch, pan, swipe), video, audio, files ================= */
@@ -1427,7 +1453,8 @@
   }
   // This Wizard's own address (http/https on this origin): the browser can fetch it as a download by itself.
   const ownAddress = href => { try { const u = new URL(String(href), location.href); return /^https?:$/.test(u.protocol) && u.origin === location.origin ? u.href : ''; } catch (_) { return ''; } };
-  const saidSaved = { saved: 'Saved', 'saved-downloads': 'Saved to Downloads', shared: 'Choose where to save', cancelled: 'Not saved', downloading: 'Saving to Downloads', 'update-app': 'Update the Wizard app to save this here' };
+  // Only 'saved-downloads' is the client's own receipt; 'requested' is a download nobody confirmed.
+  const saidSaved = { requested: 'Download requested · check Downloads', 'saved-downloads': 'Saved to Downloads', shared: 'Choose where to save', cancelled: 'Not saved', downloading: 'Saving to Downloads', 'update-app': 'Update the Wizard app to save this here' };
   // `failed`: the bytes could already not be read (Share tried first), so no second wait for the same read.
   async function saveNow(it, failed) {
     try { if (failed) throw failed; return await saveFile(it); } catch (e) {
@@ -1437,7 +1464,7 @@
       const href = ownAddress(it.download || it.url);
       if (!href || native()) throw e;
       download(href, fileName(it, it.mime || '', ''));
-      return 'downloading';
+      return 'requested';
     }
   }
   /* Copy image (wizard-ux issue 3077): the viewer's own menu replaced the browser's, which had Copy image. The picture
@@ -1479,7 +1506,7 @@
     try {
       const r = await saveNow(it);
       K.notify(r === 'unsupported' || r === 'update-app' ? '!' : '⤓', saidSaved[r] || 'Saving isn’t available here');
-      done(r === 'saved' || r === 'saved-downloads' || r === 'downloading' ? 'Saved ✓' : r === 'cancelled' ? 'Not saved' : r === 'shared' ? '' : 'Can’t save');
+      done(r === 'saved-downloads' ? 'Saved ✓' : r === 'requested' ? 'Requested' : r === 'downloading' ? 'Downloading…' : r === 'cancelled' ? 'Not saved' : r === 'shared' ? '' : 'Can’t save');
     } catch (_) { K.notify('!', 'Couldn’t save this file'); done('Couldn’t save'); }
   });
   const share = it => { const direct = directShareDepth > 0; return once('share', it, async () => {
@@ -1500,7 +1527,8 @@
         // so the owner can send it from Downloads, and say so (wizard-os issue 747).
         if (file || ownAddress(it.url) || privateMedia(it.url)) {
           const r = await (file && !native() ? Promise.resolve(saveBlob(file)) : saveNow(it, failed)).catch(() => 'failed');
-          if (r === 'saved' || r === 'downloading') { K.notify('⤓', 'Sharing isn’t available here · saved to Downloads instead'); said = 'Saved ✓'; }
+          if (r === 'saved-downloads') { K.notify('⤓', 'Sharing isn’t available here · saved to Downloads instead'); said = 'Saved ✓'; }
+          else if (r === 'requested' || r === 'downloading') { K.notify('⤓', 'Sharing isn’t available here · download requested instead'); said = 'Requested'; }
           else { K.notify('!', 'Couldn’t share this file from here. Download it, then send it.'); said = 'Can’t share'; }
           return;
         }
@@ -1790,11 +1818,12 @@
   }
   const fileCard = (it, hint) => `<div class="mv-file"><span class="mv-ic">📄</span><b>${esc(it.name || 'File')}</b><small>${esc([it.mime, sizeLabel(it.bytes)].filter(Boolean).join(' · '))}</small><p>${esc(hint)}</p><button type="button" class="mv-dl" data-mv="save">⤓ Download</button></div>`;
   const viewer = {
-    open(items, i = 0) {
+    // back(): what gets focus on close when the element that opened it has been drawn again meanwhile.
+    open(items, i = 0, { back = null } = {}) {
       items = (items || []).filter(x => x && x.url).map(x => x.kind === 'file' && IMAGE_FILE.test(x.mime || '') ? { ...x, kind: 'image' } : x); if (!items.length) return false;
       V.items = items; V.i = Math.max(0, Math.min(items.length - 1, i));
       if (items.some(x => x.kind !== 'image')) window.WosShareSheet?.prime?.(); // its Share then knows Messenger's people
-      const el = build(); if (el.hidden) V.focus = document.activeElement;
+      const el = build(); if (el.hidden) { V.focus = document.activeElement; V.back = back; }
       // wizard-messenger issue 348: a picture is on screen at full strength as soon as it can be drawn, with no fade-in
       // (that read as lag) and never a black first frame. Until the first picture is decoded (at most a few frames,
       // capped at 150 ms) the viewer stays clear, so the app under it still shows; then it appears in one frame.
@@ -1813,7 +1842,7 @@
       if (menu(false)) return true; // Back/Esc: the Save/Share menu first, the photo stays open
       for (const m of V.el.querySelectorAll('video,audio')) { try { m.pause(); } catch (e) {} }
       stopFling(); V.gz = 0; V.long = false; V.el.classList.remove('open', 'zoomed', 'long'); V.el.hidden = true; V.el.querySelector('.mv-stage').innerHTML = ''; dropPdf(); V.items = []; V.ahead = []; V.big = null; V.ptr.clear(); V.g = null;
-      K.onChange(false); if (V.focus?.isConnected) V.focus.focus({ preventScroll: true }); V.focus = null; return true;
+      K.onChange(false); (V.focus?.isConnected ? V.focus : V.back?.())?.focus({ preventScroll: true }); V.focus = V.back = null; return true;
     },
     isOpen: () => !!V.el && !V.el.hidden,
     menu: () => viewer.isOpen() && menu(true),
@@ -1847,5 +1876,5 @@
     return action && (choices.length || it.kind === 'clarify') ? { kind: it.kind || 'approval', requestId: str(it.prompt_id, it.request_id, it.id) || undefined, generation: canonical ? it.execution_generation : undefined, action, choices, ...closes } : null;
   }
 
-  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, shareItem: share, asFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
+  window.WosChat = { K, reply, esc, homePath, isHomeUrl, parseRows, steerHas, helm, imagesOf, chipFiles, tweakIds, actionIds, choiceList, buttonGroups, buttonsText, tapsOf, tapLine, tapWords, RB_TOKEN, md, noteMedia, inline, time, drafts, copyText, copyRich, copyParts, richParts, selectionParts, bindSharePress, sharePayload, shareText, shareAssistantText, shareFile, shareItem: share, asFile, saveFile, download: save, viewer, normalizeApproval, friendlyChoice, choiceReceipt };
 })();

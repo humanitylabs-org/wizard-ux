@@ -154,7 +154,6 @@ test('Split View of two apps: focus going straight from one app\'s frame to the 
 // wizard-ux issue 3227: the stock bar's notices (the WizardOS update notice) keep to the room between the app name and
 // Search, also when the name or the buttons change size without a window resize (a Split View focus change), and they
 // stay in the bar's row (data-pills-stay, core/update-pill-fit.js), never dropped under it over a pane's header.
-// Browser proof: tests/qa-gbar-update-notice-focus.cjs.
 test('the notices\' room follows the name and the buttons as they change size; the notices stay in the row', () => {
   const observers = [];
   globalThis.ResizeObserver = class { constructor(fn) { this.fn = fn; this.seen = []; observers.push(this); } observe(n) { this.seen.push(n); } disconnect() { this.seen = []; } };

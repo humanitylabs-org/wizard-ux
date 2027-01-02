@@ -3,11 +3,12 @@
  * WizardApp.share.receive (app-client.js → app-services.js → here). The sheet never sends: an agent opens a new chat
  * with the item staged in its composer (WizOpenAgentChats + the Chats composer's own insertText/addFiles), an app
  * opens with the item pending and places it in its own composer; the owner makes the final tap either way.
- * James's latest correction, 31 Oct 2026: People first, recent shares/chats first, without loading the receiving app. */
+ * James's latest correction, 31 Oct 2026: People first, recent shares/chats first, without loading the receiving app;
+ * 1 Jan 2027: the people he really shares to first, and one picker with every Messenger chat (wizard-ux#3440). */
 (() => {
   'use strict';
   if (window.WosShareSheet) return;
-  const RECV = 'wos.share.receivers.v1', RECENT = 'wos.share.recent.v1';
+  const RECV = 'wos.share.receivers.v1', RECENT = 'wos.share.recent.v1', USED = 'wos.share.used.v1';
   const KINDS = new Set(['text', 'url', 'image', 'file']), TTL = 30 * 60 * 1000, MAX_PEOPLE = 8;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const read = (store, key, dflt) => { try { const v = JSON.parse(store.getItem(key) || 'null'); return v ?? dflt; } catch (_) { return dflt; } };
@@ -32,10 +33,12 @@
       if (out.length >= 24) break;
       if (!t || !okId(t.id) || seen.has(t.id)) continue;
       const name = clean(t.name, 80); if (!name) continue;
-      seen.add(t.id); out.push({ id: t.id, name, detail: clean(t.detail, 60), ...(Number.isFinite(t.lastActivity) && t.lastActivity > 0 ? { lastActivity: t.lastActivity } : {}) });
+      seen.add(t.id); out.push({ id: t.id, name, detail: clean(t.detail, 60), ...(Number.isFinite(t.lastActivity) && t.lastActivity > 0 ? { lastActivity: t.lastActivity } : {}), ...(usedTimes(t.used).length ? { used: usedTimes(t.used) } : {}) });
     }
     return out;
   }
+  // Times (ms) the owner sent or forwarded to a chat: newest first, 12 at most, the last 60 days.
+  const DAY = 864e5, usedTimes = v => (Array.isArray(v) ? [...new Set(v)].filter(t => Number.isFinite(t) && t > Date.now() - 60 * DAY && t < Date.now() + DAY).sort((a, b) => b - a).slice(0, 12) : []);
   // Called by app-services for a verified same-origin app frame only.
   function register(appId, { accepts, targets } = {}) {
     if (!okId(appId)) return false;
@@ -72,80 +75,120 @@
    * it has one, else the box's. Read ahead (load, a file opened in the viewer, every share; cached 60 s, never waited on,
    * so Share stays inside its tap); written a moment after a changed list, at most every 30 s.
    *   { version: 1, apps: { '<app id>': { targets: [{ id, name, detail? }] } }, updated } */
-  const BOX = '/wizard/v1/pages/wizard-share/people.json';
-  const bx = { apps: {}, version: null, known: false, gone: false, at: 0, read: null, mine: {}, timer: null, put: 0, busy: false };
-  const slim = list => cleanTargets(list).map(({ id, name, detail }) => ({ id, name, ...(detail ? { detail } : {}) }));
-  function parseBox(text) {
-    const out = {};
-    try { const d = JSON.parse(text); if (d && typeof d.apps === 'object' && !Array.isArray(d.apps)) for (const [id, a] of Object.entries(d.apps)) if (okId(id) && a && typeof a === 'object') out[id] = slim(a.targets); } catch (_) {}
-    return out;
+  // One small versioned file in that folder. `mine` is what this browser still has to save: merged into the newest copy
+  // on every try, replaced and never edited, so a write in flight keeps its own.
+  function boxFile(url, { parse, merge, body, gap }) {
+    const f = { data: {}, version: null, known: false, gone: false, mine: null, read, keep };
+    let at = 0, reading = null, timer = null, put = 0, busy = false;
+    function read(force = false) {
+      if (f.gone || typeof window.fetch !== 'function') return Promise.resolve();
+      if (reading) return reading;
+      if (!force && Date.now() - at < 60000) return Promise.resolve();
+      const ac = typeof AbortController === 'function' ? new AbortController() : null, stop = setTimeout(() => ac?.abort(), 8000);
+      reading = window.fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, ...(ac ? { signal: ac.signal } : {}) })
+        .then(async r => {
+          const j = await r.json().catch(() => null);
+          if (r.status === 200 && typeof j?.text === 'string') { f.data = parse(j.text); f.version = typeof j.version === 'string' ? j.version : null; f.known = true; }
+          else if (r.status === 404 && j?.error === 'file_not_found') { f.data = {}; f.version = null; f.known = true; }
+          else if (r.status === 404 || r.status === 403) f.gone = true; // no Pages on this box, or not the owner: this browser only
+        }, () => {}).finally(() => { clearTimeout(stop); reading = null; at = Date.now(); });
+      return reading;
+    }
+    function keep(mine) {
+      if (f.gone) return;
+      f.mine = mine;
+      clearTimeout(timer); timer = setTimeout(save, Math.max(2000, put + gap - Date.now()));
+    }
+    async function save() {
+      if (busy) { timer = setTimeout(save, 2000); return; }
+      busy = true;
+      try {
+        // A fresh read first; a 409 hands back the newer file, which is merged and saved again.
+        for (let i = 0; i < 4 && f.mine; i++) {
+          if (f.gone) { f.mine = null; return; }
+          if (i === 0 || !f.known) await read(true);
+          if (!f.known) return; // offline or failing: kept, sent with the next change
+          const mine = f.mine, next = merge(f.data, mine);
+          if (JSON.stringify(next) === JSON.stringify(f.data)) { if (f.mine === mine) f.mine = null; return; }
+          const text = JSON.stringify({ version: 1, ...body(next), updated: new Date().toISOString() }, null, 1) + '\n';
+          put = Date.now();
+          const r = await window.fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, version: f.version }) });
+          const j = await r.json().catch(() => null);
+          if (r.ok && typeof j?.version === 'string') { f.data = next; f.version = j.version; at = Date.now(); if (f.mine === mine) f.mine = null; return; }
+          if (r.status === 409 && j?.current && typeof j.current === 'object') { f.data = j.current.exists ? parse(j.current.text) : {}; f.version = typeof j.current.version === 'string' ? j.current.version : null; continue; }
+          if (r.status === 404 || r.status === 403) f.gone = true;
+          return;
+        }
+      } catch (_) { /* offline: kept, sent with the next change */ } finally { busy = false; }
+    }
+    return f;
   }
-  function readBox(force = false) {
-    if (bx.gone || typeof window.fetch !== 'function') return Promise.resolve();
-    if (bx.read) return bx.read;
-    if (!force && Date.now() - bx.at < 60000) return Promise.resolve();
-    const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => ac?.abort(), 8000);
-    bx.read = window.fetch(BOX, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, ...(ac ? { signal: ac.signal } : {}) })
-      .then(async r => {
-        const j = await r.json().catch(() => null);
-        if (r.status === 200 && typeof j?.text === 'string') { bx.apps = parseBox(j.text); bx.version = typeof j.version === 'string' ? j.version : null; bx.known = true; }
-        else if (r.status === 404 && j?.error === 'file_not_found') { bx.apps = {}; bx.version = null; bx.known = true; }
-        else if (r.status === 404 || r.status === 403) bx.gone = true; // no Pages on this box, or not the owner: this browser only
-      }, () => {}).finally(() => { clearTimeout(timer); bx.read = null; bx.at = Date.now(); });
-    return bx.read;
+  const entriesOf = (text, key) => { try { const v = JSON.parse(text)?.[key]; return v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : []; } catch (_) { return []; } };
+  const slim = list => cleanTargets(list).map(({ id, name, detail, used }) => ({ id, name, ...(detail ? { detail } : {}), ...(used ? { used } : {}) }));
+  const peopleBox = boxFile('/wizard/v1/pages/wizard-share/people.json', { gap: 30000,
+    parse: text => Object.fromEntries(entriesOf(text, 'apps').filter(([id, a]) => okId(id) && a && typeof a === 'object').map(([id, a]) => [id, slim(a.targets)])),
+    merge: (box, mine) => ({ ...box, ...mine }),
+    body: apps => ({ apps: Object.fromEntries(Object.entries(apps).map(([id, targets]) => [id, { targets }])) }) });
+  function keepOnBox(appId) { if (receivers[appId]) peopleBox.keep({ ...peopleBox.mine, [appId]: slim(receivers[appId].targets) }); }
+  /* Who the owner really shares to (wizard-ux#3440, on for everyone): each real share to a person or group is one time
+   * under '<app id>|<chat id>', on the box in Pages/wizard-share/used.json so every device suggests the same people.
+   * Copies only ever grow and are merged as a union (newest 12 times a chat, 60 days, 100 chats), so two devices sharing
+   * at once, or one that was offline, lose nothing. Never the shared words.
+   *   { version: 1, used: { 'messenger|<chat id>': { name, detail?, at: [ms, …] } }, updated } */
+  function mergeUsed(...maps) {
+    const all = new Map();
+    for (const map of maps) for (const [key, u] of Object.entries(map && typeof map === 'object' ? map : {})) {
+      const at = usedTimes(u?.at), name = clean(u?.name, 80), detail = clean(u?.detail, 60); if (!okId(key) || !name || !at.length) continue;
+      const had = all.get(key), fresh = !had || at[0] > had.at[0] ? { name, ...(detail ? { detail } : {}) } : had;
+      all.set(key, { ...fresh, at: usedTimes([...at, ...(had?.at || [])]) });
+    }
+    return Object.fromEntries([...all].sort(([a, x], [b, y]) => y.at[0] - x.at[0] || (a < b ? -1 : 1)).slice(0, 100));
   }
-  function keepOnBox(appId) {
-    if (bx.gone || !receivers[appId]) return;
-    bx.mine = { ...bx.mine, [appId]: slim(receivers[appId].targets) }; // replaced, never edited: a write in flight keeps its own
-    clearTimeout(bx.timer); bx.timer = setTimeout(writeBox, Math.max(2000, bx.put + 30000 - Date.now()));
+  const usedBox = boxFile('/wizard/v1/pages/wizard-share/used.json', { gap: 2000, parse: text => mergeUsed(Object.fromEntries(entriesOf(text, 'used'))), merge: mergeUsed, body: used => ({ used }) });
+  let used = mergeUsed(read(localStorage, USED, {})); // this browser's copy: works offline, and is offered to the box at load
+  const usedNow = () => mergeUsed(usedBox.data, used);
+  // A share that really went out (or was handed to the app for that chat): never a pick the owner cancelled.
+  function countShare(appId, person) {
+    remember(appId + '|' + person.id, appId);
+    used = mergeUsed(usedNow(), { [appId + '|' + person.id]: { name: person.name, detail: person.detail, at: [Date.now()] } });
+    write(localStorage, USED, used); usedBox.keep(used);
   }
-  async function writeBox() {
-    if (bx.busy) { bx.timer = setTimeout(writeBox, 2000); return; }
-    bx.busy = true;
-    try {
-      // A fresh read first; a 409 hands back the newer file, which is merged per app and saved again.
-      for (let i = 0; i < 4 && Object.keys(bx.mine).length; i++) {
-        if (bx.gone) { bx.mine = {}; return; }
-        if (i === 0 || !bx.known) await readBox(true);
-        if (!bx.known) return; // offline or failing: kept, sent with the next change
-        const mine = bx.mine, next = { ...bx.apps, ...mine };
-        if (JSON.stringify(next) === JSON.stringify(bx.apps)) { if (bx.mine === mine) bx.mine = {}; return; }
-        const apps = Object.fromEntries(Object.entries(next).map(([id, targets]) => [id, { targets }]));
-        const text = JSON.stringify({ version: 1, apps, updated: new Date().toISOString() }, null, 1) + '\n';
-        bx.put = Date.now();
-        const r = await window.fetch(BOX, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, version: bx.version }) });
-        const j = await r.json().catch(() => null);
-        if (r.ok && typeof j?.version === 'string') { bx.apps = next; bx.version = j.version; bx.at = Date.now(); if (bx.mine === mine) bx.mine = {}; return; }
-        if (r.status === 409 && j?.current && typeof j.current === 'object') { bx.apps = j.current.exists ? parseBox(j.current.text) : {}; bx.version = typeof j.current.version === 'string' ? j.current.version : null; continue; }
-        if (r.status === 404 || r.status === 403) bx.gone = true;
-        return;
-      }
-    } catch (_) { /* offline: kept, sent with the next change */ } finally { bx.busy = false; }
-  }
+  // Often and lately: each share counts 1 and halves every 14 days.
+  const score = times => usedTimes(times).reduce((n, t) => n + 0.5 ** (Math.max(0, Date.now() - t) / (14 * DAY)), 0);
   // This browser's own copy when the app has published one here, else the box's.
   function targetsOf(appId, r) {
     const own = cleanTargets(r?.targets);
-    return own.length ? own : cleanTargets(bx.apps[appId]);
+    return own.length ? own : cleanTargets(peopleBox.data[appId]);
   }
+  const readBox = () => Promise.all([peopleBox.read(), usedBox.read()]);
   // Load: read the box, and offer it the people this browser already has for an app the box holds nothing for yet
   // (an app publishes only when its list changes, so a list cached earlier would otherwise wait for the next change).
   // A list the box already holds is left alone: this browser's cached copy may be older than another device's.
   function boxStart() {
     return readBox().then(() => {
-      if (!bx.known || bx.gone) return;
-      for (const [id, r] of Object.entries(receivers)) if (r?.targets?.length && !Object.hasOwn(bx.apps, id)) keepOnBox(id);
+      if (Object.keys(used).length && usedBox.known) usedBox.keep(used); // shares counted while the box was away
+      if (!peopleBox.known || peopleBox.gone) return;
+      for (const [id, r] of Object.entries(receivers)) if (r?.targets?.length && !Object.hasOwn(peopleBox.data, id)) keepOnBox(id);
     });
   }
   if (typeof setTimeout === 'function') setTimeout(boxStart, 0);
   const live = kind => Object.entries({ ...DEFAULTS, ...receivers }).filter(([id, r]) => r?.accepts?.includes(kind) && installed(id));
   const rank = key => { const i = recent.indexOf(key); return i < 0 ? 1e6 : i; };
-  function people(kind) {
-    // Cached metadata from every registered receiver; never open/unlock an app to choose a person.
-    const rows = [];
-    for (const [appId, r] of live(kind)) targetsOf(appId, r).forEach((t, order) => rows.push({ appId, ...t, order }));
-    return rows.sort((a, b) => (rank(a.appId + '|' + a.id) - rank(b.appId + '|' + b.id)) ||
-      ((b.lastActivity || 0) - (a.lastActivity || 0)) || (a.order - b.order)).slice(0, MAX_PEOPLE);
+  // An app's chats, the ones the owner shares to most first, then recent activity, then the app's own order. A chat he
+  // shares to is there even when the app's short published list has no room for it; one Messenger no longer has is not.
+  function chatsOf(appId, r) {
+    const list = targetsOf(appId, r), mine = usedNow(), have = new Set(list.map(t => t.id)), all = appId === SEND_APP && allChats ? new Map(allChats.map(c => [c.id, c])) : null;
+    const add = t => { if (!have.has(t.id)) { have.add(t.id); list.push(t); } };
+    if (list.length || all) for (const [key, u] of Object.entries(mine)) {
+      const id = key.slice(appId.length + 1);
+      if (key.startsWith(appId + '|') && (!all || all.has(id))) add({ id, name: u.name, detail: u.detail || '' });
+    }
+    if (all) for (const c of all.values()) if (usedTimes(c.used).length) add(c); // forwards Messenger counted
+    return list.map((t, order) => ({ appId, ...t, nets: all?.get(t.id)?.nets || '', order, score: Math.max(score(mine[appId + '|' + t.id]?.at), score(t.used), score(all?.get(t.id)?.used)) })).sort(byUse);
   }
+  const byUse = (a, b) => (b.score - a.score) || (rank(a.appId + '|' + a.id) - rank(b.appId + '|' + b.id)) || ((b.lastActivity || 0) - (a.lastActivity || 0)) || (a.order - b.order);
+  // Cached metadata from every registered receiver; never open/unlock an app to choose a person.
+  const people = kind => live(kind).flatMap(([appId, r]) => chatsOf(appId, r)).sort(byUse).slice(0, MAX_PEOPLE);
   const apps = kind => live(kind).map(([appId]) => appId).sort((a, b) => rank(a) - rank(b));
   const wants = kind => live(kind).length > 0;
 
@@ -289,8 +332,8 @@
     const icon = AG?.sigil ? AG.sigil(a, 'shs-ic') : `<span class="shs-ic">${esc(initials(a.label))}</span>`;
     return `<button type="button" class="shs-agent${AG?.isPrivate?.(a) ? ' private' : ''}" data-shs-agent="${esc(a.id)}"${off ? ' disabled' : ''} aria-label="${esc(`New chat with ${a.label}${off ? ' (stopped)' : ''}`)}">${icon}<span class="shs-nm">${esc(a.label)}</span></button>`;
   }
-  function render(payload, kind, thumbnail, agents) {
-    const list = apps(kind), ppl = people(kind);
+  function render(payload, kind, thumbnail, agents, ppl) {
+    const list = apps(kind);
     const preview = clean([payload.name, payload.title, payload.text, payload.url].filter(Boolean).join(' · '), 160);
     const el = document.createElement('div');
     el.className = 'wos-share'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Share');
@@ -313,6 +356,7 @@
    * call carries no request id, so it can never send. A Messenger without the route (404) gets today's handoff.
    * Pictures and files keep today's path. Same sheet and code path in every layout. */
   const SEND_APP = 'messenger', SENT_MS = 6000;
+  let allChats = null; // every Messenger chat, once its picker has loaded them: memory only
   const canSend = (appId, kind) => appId === SEND_APP && (kind === 'text' || kind === 'url') && typeof window.fetch === 'function';
   let layer = null; // { el, kind: 'send' | 'pick', st? }: above the share sheet, or alone when the Sent bar reopens it
   let bar = null; // { el, timer }
@@ -340,14 +384,29 @@
   // so what the owner saw is what arrives; a Wizard chat gets the agent field instead.
   const replyNet = detail => String(detail || '').toLowerCase().split(/\s*·\s*/).find(Boolean) || '';
   const guessPre = (detail, as) => (as && !['messenger', 'wizard', 'marmot', 'private'].includes(replyNet(detail)) ? `From ${as.name}\n\n` : '');
-  async function callSend(body, ms) {
+  async function callMessenger(path, opts, ms) {
     const ac = typeof AbortController === 'function' ? new AbortController() : null, timer = setTimeout(() => ac?.abort(), ms);
     try {
-      const r = await window.fetch(appBase(SEND_APP) + 'api/agent-send', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Wizard-Send': '1' }, body: JSON.stringify(body), ...(ac ? { signal: ac.signal } : {}) });
+      const r = await window.fetch(appBase(SEND_APP) + path, { credentials: 'same-origin', cache: 'no-store', ...opts, headers: { Accept: 'application/json', ...opts.headers }, ...(ac ? { signal: ac.signal } : {}) });
       const j = await r.json().catch(() => null);
       return { status: r.status, ok: r.ok, j: j && typeof j === 'object' ? j : {} };
     } catch (e) { return { status: 0, ok: false, j: {}, timeout: e?.name === 'AbortError' }; } finally { clearTimeout(timer); }
+  }
+  const callSend = (body, ms) => callMessenger('api/agent-send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Wizard-Send': '1' }, body: JSON.stringify(body) }, ms);
+  // Every person and group Messenger has (its New chat directory). A browser with no Messenger session yet asks for one
+  // the way Messenger's own page does at start. Answers '' once loaded, else 'locked' (Messenger must be opened) or 'failed'.
+  async function loadChats() {
+    let r = await callMessenger('api/unified/directory', {}, 15000);
+    if (r.status === 401 && (await callMessenger('api/view/session', {}, 15000)).ok) r = await callMessenger('api/unified/directory', {}, 15000);
+    const d = r.j.result;
+    if (!r.ok || !Array.isArray(d?.people)) return r.status === 403 || lockedRes(r) ? 'locked' : 'failed';
+    const row = (p, group) => {
+      const nets = [...new Set((Array.isArray(p?.identities) ? p.identities : []).map(i => clean(i?.network, 20)).filter(Boolean))].map(n => n[0].toUpperCase() + n.slice(1)).join(' · ');
+      return { id: p?.id, name: clean(p?.display_name, 80), detail: group ? 'Group' : nets, nets, used: p?.used };
+    };
+    const rows = [...d.people.map(p => row(p, false)), ...(Array.isArray(d.groups) ? d.groups : []).map(g => row(g, true))];
+    allChats = rows.filter(c => okId(c.id) && c.name).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return '';
   }
   const lockedRes = r => r.j.error === 'locked' || ['locked', 'vault_locked', 'owner_unlock_required', 'unauthorized'].includes(r.j.code) || r.status === 401;
   const noRoute = r => (r.status === 404 || r.status === 405) && r.j.state !== 'failed'; // a chat Messenger can't find answers state: failed
@@ -382,21 +441,57 @@
     return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
   }
   function avatar(name) { return `<span class="shs-av shsn-av" style="--h:${hue(name)}">${esc(initials(name))}</span>`; }
-  // Messenger in the Apps row: its people here (the same list the People row draws from), or Messenger's own picker.
+  const fold = v => String(v).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const pickRow = p => `<button type="button" class="shsn-row" data-shsn-pick="${esc(p.id)}">${avatar(p.name)}<span class="shsn-who"><span class="shsn-nm">${esc(p.name)}</span>${p.detail ? `<span class="shsn-dt">${esc(p.detail)}</span>` : ''}</span></button>`;
+  const OPEN_IT = '<button type="button" class="shsn-row shsn-more" data-shsn-unlock>Open Messenger</button>';
+  const MORE = {
+    loading: '<div class="shsn-note" role="status">Loading all chats…</div>',
+    failed: '<div class="shsn-note" role="status">Couldn’t load all chats</div><button type="button" class="shsn-row shsn-more" data-shsn-retry>Try again</button>' + OPEN_IT,
+    locked: '<div class="shsn-note" role="status">Open Messenger once to see everyone</div>' + OPEN_IT,
+  };
+  const PICK_ROWS = 200; // drawn at once; search reaches the rest
+  // Messenger in the Apps row (wizard-ux#3440): one picker with all its people and groups, the ones the owner shares to
+  // on top and search over everyone, so nobody has to go on to Messenger's own picker.
   function openPick(share, payload, from) {
-    const ppl = targetsOf(SEND_APP, { ...DEFAULTS[SEND_APP], ...receivers[SEND_APP] });
-    if (!ppl.length) return false;
+    if (!sendPlan(payload, from).text) return false;
     dropLayer();
-    const html = `<div class="shs-b"><div class="shs-t">Send to…</div><div class="shsn-list">${ppl.map(p => `<button type="button" class="shsn-row" data-shsn-pick="${esc(p.id)}">${avatar(p.name)}<span class="shsn-who"><span class="shsn-nm">${esc(p.name)}</span>${p.detail ? `<span class="shsn-dt">${esc(p.detail)}</span>` : ''}</span></button>`).join('')}
-      <button type="button" class="shsn-row shsn-more" data-shsn-more>Another chat in Messenger…</button></div></div>`;
-    const el = layerEl('wos-share-pick', 'Send to', html, e => {
-      if (e.target.closest('[data-shsn-more]')) { remember(SEND_APP); handoff(share, payload, null); return; }
+    const known = () => chatsOf(SEND_APP, { ...DEFAULTS[SEND_APP], ...receivers[SEND_APP] });
+    let first = known(), state = 'loading'; // ranked once, not on every keystroke
+    const chats = () => {
+      const all = allChats || [], ids = new Set(all.map(c => c.id)), top = first.slice(0, MAX_PEOPLE), on = new Set(top.map(c => c.id));
+      return { top, rest: [...all, ...first.filter(c => !ids.has(c.id))].filter(c => !on.has(c.id)) };
+    };
+    const el = layerEl('wos-share-pick', 'Send to', `<div class="shs-b"><div class="shs-t">Send to…</div>
+      <input type="search" class="shsn-find" data-shsn-find placeholder="Search people and groups" aria-label="Search people and groups" autocomplete="off" enterkeyhint="search">
+      <div class="shsn-list" data-shsn-list></div></div>`, e => {
+      if (e.target.closest('[data-shsn-retry]')) { void load(); return; }
+      if (e.target.closest('[data-shsn-unlock]')) {
+        dropLayer(); if (share && open === share) close('cancelled');
+        window.WizOpenApp?.(SEND_APP); showBar({ app: SEND_APP, payload, from }, 'choose'); return;
+      }
       const b = e.target.closest('[data-shsn-pick]'); if (!b) return;
-      const p = ppl.find(x => x.id === b.dataset.shsnPick); if (!p) return;
-      remember(SEND_APP + '|' + p.id, SEND_APP);
-      openSend(share, payload, from, p);
+      const { top, rest } = chats(), p = [...top, ...rest].find(x => x.id === b.dataset.shsnPick);
+      if (p) openSend(share, payload, from, p);
     });
-    layer = { el, kind: 'pick' };
+    const me = layer = { el, kind: 'pick', stop: keyboardSafe(el) }, find = el.querySelector?.('[data-shsn-find]'), list = el.querySelector?.('[data-shsn-list]');
+    function paint() {
+      if (layer !== me || !list) return;
+      const words = fold(find?.value || '').split(/\s+/).filter(Boolean), { top, rest } = chats();
+      const hit = c => { const n = fold(c.name); return words.every(w => n.includes(w)); };
+      const a = top.filter(hit), b = rest.filter(hit), shown = b.slice(0, PICK_ROWS);
+      const head = !words.length && a.length && b.length ? ['<div class="shs-sub">Suggested</div>', '<div class="shs-sub">All chats</div>'] : ['', ''];
+      list.innerHTML = head[0] + a.map(pickRow).join('') + head[1] + shown.map(pickRow).join('')
+        + (b.length > shown.length ? '<div class="shsn-note">Search to find more</div>' : '') + (!state && !a.length && !b.length ? `<div class="shsn-note">${words.length ? 'No one matches' : 'No chats in Messenger yet'}</div>` : '') + (MORE[state] || '');
+    }
+    async function load() {
+      state = 'loading'; paint();
+      state = await loadChats();
+      first = known(); // the same order, unless Messenger's list brought forwards it counted or chats we did not know
+      paint();
+    }
+    find?.addEventListener('input', () => { paint(); if (list) list.scrollTop = 0; });
+    if (document.documentElement?.dataset?.shell === 'desktop') find?.focus({ preventScroll: true });
+    void load();
     return true;
   }
   // Today's path: Messenger opens with the item waiting for that chat (or its own picker).
@@ -417,7 +512,7 @@
   function openSend(share, payload, from, person, words) {
     const plan = sendPlan(payload, from);
     const st = { app: SEND_APP, target: person.id, name: person.name, detail: person.detail || '', net: person.detail || 'Messenger',
-      text: words ?? plan.text, as: plan.as, pre: guessPre(person.detail, plan.as), ready: false, rid: rid(), from, payload };
+      text: words ?? plan.text, as: plan.as, pre: guessPre(person.nets || person.detail, plan.as), ready: false, rid: rid(), from, payload };
     if (!st.text) return false;
     dropLayer();
     const el = layerEl('wos-share-send', 'Send to ' + st.name, sendHtml(st), e => {
@@ -434,12 +529,12 @@
       if (r.ok && (r.j.state === 'sent' || r.j.state === 'queued')) {
         try { console.warn('[share] Messenger sent on the preview call (it ignored preview); not sending again'); } catch (_) {}
         if (layer === me) { dropLayer(); if (share && open === share) close('shared'); }
-        showBar(st, 'sent'); return;
+        sentTo(st); return;
       }
       if (layer !== me) return;
       if (noRoute(r)) { // an older Messenger: today's handoff, with any words the owner already edited here
         const head = /^From [^\n]{1,80}:\n\n/.exec(String(payload.text || ''))?.[0] || '', words = typed(me);
-        remember(SEND_APP + '|' + st.target, SEND_APP);
+        countShare(SEND_APP, { id: st.target, name: st.name, detail: st.detail });
         handoff(share, words && words !== st.text ? { text: head + words, ...(payload.title ? { title: payload.title } : {}) } : payload, st.target); return;
       }
       if (r.ok && r.j.state === 'preview' && typeof r.j.text === 'string') {
@@ -472,10 +567,11 @@
     // words and the agent field goes only where no line was shown (a Wizard chat, labelled by Messenger).
     const own = !st.told && !!st.pre;
     const r = await callSend({ chat_id: st.target, text: own ? st.pre + st.text : st.text, request_id: st.rid, ...(st.as && !own ? { as_agent: st.as } : {}) }, 30000);
-    if (r.ok && (r.j.state === 'sent' || r.j.state === 'queued')) showBar(st, 'sent');
+    if (r.ok && (r.j.state === 'sent' || r.j.state === 'queued')) sentTo(st);
     else if (lockedRes(r)) showBar(st, 'locked');
     else showBar(st, r.timeout ? 'unsure' : 'failed');
   }
+  function sentTo(st) { countShare(SEND_APP, { id: st.target, name: st.name, detail: st.detail }); showBar(st, 'sent'); }
   const BAR = {
     sending: n => [`Sending to ${n}…`, []],
     sent: n => [`Sent to ${n}`, [['open', 'Open chat'], ['dismiss', 'Dismiss']]],
@@ -483,6 +579,7 @@
     unsure: n => [`Couldn’t confirm it reached ${n}`, [['open', 'Open chat'], ['dismiss', 'Dismiss']]],
     locked: () => ['Messenger is locked', [['unlock', 'Unlock'], ['dismiss', 'Dismiss']]],
     unlocked: n => [`Unlocked Messenger? Send to ${n}`, [['again', 'Send'], ['dismiss', 'Dismiss']]],
+    choose: () => ['Messenger open? Choose who to send to', [['choose', 'Choose'], ['dismiss', 'Dismiss']]],
   };
   function dropBar() { if (!bar) return; const b = bar; bar = null; b.timer?.clear?.(); clearTimeout(b.t); b.el.classList.remove('on'); setTimeout(() => b.el.remove(), 160); }
   function chatPath(st) { return appBase(st.app) + (/^[A-Za-z0-9_-]{1,64}$/.test(st.target) ? '#chat=' + st.target : ''); }
@@ -506,6 +603,7 @@
       if (a === 'open') { dropBar(); if (!window.WizOpenApp?.(st.app, chatPath(st))) window.WizOpenApp?.(st.app); return; }
       if (a === 'stage') { dropBar(); deliver(st.app, { text: st.pre + st.text }, st.target); return; } // nothing lost: in that chat's composer
       if (a === 'unlock') { window.WizOpenApp?.(st.app); showBar(st, 'unlocked'); return; }
+      if (a === 'choose') { dropBar(); openPick(null, st.payload, st.from); return; }
       if (a === 'again' && e.isTrusted) void post(st); // after unlocking: his one more tap of Send, same approved words
     });
     document.body.appendChild(el);
@@ -528,7 +626,8 @@
     dropLayer();
     return new Promise(resolve => {
       const thumbnail = kind === 'image' ? URL.createObjectURL(payload.file) : null;
-      const el = render(payload, kind, thumbnail, agents);
+      const drawn = people(kind); // a tap means the person drawn here, however the ranking moves while the sheet is open
+      const el = render(payload, kind, thumbnail, agents, drawn);
       const me = open = { el, resolve, native, thumbnail };
       // Only a fresh gesture may act on a just-opened sheet. A timeout both let
       // slow long-press releases through and discarded quick intentional taps.
@@ -551,11 +650,11 @@
         const b = e.target.closest('[data-shs-app]'); if (!b) return;
         const appId = b.dataset.shsApp, target = b.dataset.shsTarget || null;
         // Text and links to a Messenger person go through the send sheet, over this one.
+        const person = target && drawn.find(p => p.appId === appId && p.id === target);
         if (canSend(appId, kind)) {
-          const person = target && people(kind).find(p => p.appId === appId && p.id === target);
           if (person ? openSend(me, payload, from, person) : !target && openPick(me, payload, from)) return;
         }
-        remember(...(target ? [appId + '|' + target] : []), appId);
+        if (person) countShare(appId, person); else remember(appId);
         close(deliver(appId, payload, target) ? 'shared' : 'unsupported');
       });
       document.body.appendChild(el);

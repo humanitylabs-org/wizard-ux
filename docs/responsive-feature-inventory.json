@@ -361,6 +361,13 @@
       ],
       "note": "Chats Inbox rows: only what needs you, as Signal-style rows with Archive (issue 1779, on for everyone); called by createChats"
     },
+    "core/chats-projects.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Projects home, New project and the project page (issue 3317, switch wizard/projects); called by createChats"
+    },
     "core/chats-pull.js": {
       "loadedBy": [
         "phone",
@@ -448,6 +455,14 @@
       ],
       "classification": "shared",
       "note": "Settings › Privacy: Private mode row, Privacy check, switch-over sheet, Why it matters (issue 1801; on for everyone, switch wizard/private-mode removed)"
+    },
+    "core/access-levels.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Settings › AI: one AI per access level, and the repair card in chat (wizard-agent-service issue 1089; switch wizard/access-levels)"
     },
     "core/action-cards.js": {
       "loadedBy": [
@@ -632,6 +647,13 @@
       ],
       "note": "Chats thread streaming (an answer streaming into an open thread) and a thread's working state line moved out of chats.js (issue 1665); called by createChats"
     },
+    "core/chats-tasklinks.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Reply to one linked task inside its chat (issue 3378); called by createChats"
+    },
     "core/chats-threadacts.js": {
       "loadedBy": [
         "phone",
@@ -761,6 +783,13 @@
         "desktop"
       ],
       "note": "Skin host built-in: the phone Chats list header row (desktop-style list, wizard-ux issue 1236); no-op on desktop"
+    },
+    "core/edge-back.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "The iPhone/iPad left-edge swipe as Wizard's own Back (iOS browsers only); app-client.js loads it in app frames"
     },
     "core/edge-peek.js": {
       "loadedBy": [
@@ -923,6 +952,27 @@
       ],
       "note": "Direct entrypoint import; Settings → About: base main commit and how far ahead/behind main"
     },
+    "core/external-drive.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import; the chat's external drive card and its confirmation (switch wizard/external-drive)"
+    },
+    "core/secret-request.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import; the chat's credential request card"
+    },
+    "core/app-checks.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import; Settings → Schedules: App checks, a read-only app action on a schedule (switch wizard/scheduled-app-checks)"
+    },
     "core/disk-status.js": {
       "loadedBy": [
         "phone",
@@ -980,6 +1030,13 @@
         "desktop"
       ],
       "note": "Direct entrypoint import: the Get Wizard on your phone banner (wizard-ux#2569)"
+    },
+    "core/app-ready.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Direct entrypoint import: what an app's window says while the app can't open yet, and the one button that fixes it (wizard-ux issue 3467)"
     },
     "core/chat-onboarding.js": {
       "loadedBy": [
@@ -1134,11 +1191,24 @@
       ],
       "note": "Pinned home-screen app task: one app full screen with its own Back history"
     },
+    "core/boot-picture.js": {
+      "loadedBy": [
+        "phone"
+      ],
+      "note": "The last chat list and the orb in the first paint of a reload (issue 3459)"
+    },
     "core/pin-doc.js": {
       "loadedBy": [
         "phone"
       ],
       "note": "Slim pin page (issue 1584): a pinned app session builds its host from the shell's own files"
+    },
+    "core/file-versions.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Each shell file's own version (issue 3459), for files loaded by name at runtime"
     },
     "core/poll-clock.js": {
       "loadedBy": [
@@ -1285,14 +1355,7 @@
         "phone",
         "desktop"
       ],
-      "note": "Notifications in the style of the device (wizard-ux#2528): WosNotify; docks the update banners and hands Wizard for Mac's update bar to a card only while wizard/mac-style-notifications is on."
-    },
-    "core/mac-style-notifications.js": {
-      "loadedBy": [
-        "phone",
-        "desktop"
-      ],
-      "note": "wizard/mac-style-notifications (wizard-ux#2528): built into the shell, imported by the skin host's loader (core/core-features.json), never a script tag."
+      "note": "Notifications in the style of the device (wizard-ux#2528): WosNotify; docks the update banners and hands Wizard for Mac's update bar to a card."
     },
     "core/unified-inbox.js": {
       "loadedBy": [
@@ -1804,6 +1867,11 @@
       "classification": "native",
       "reason": "Android pinned-shortcut app-only task (AppSessionActivity); desktop windows already isolate apps."
     },
+    "core/boot-picture.js": {
+      "shell": "phone",
+      "classification": "adapter",
+      "reason": "Keeps the phone's own markup (desks, dock, orb); the desktop shell draws its windows from its layouts."
+    },
     "core/pin-doc.js": {
       "shell": "phone",
       "classification": "native",
@@ -1820,14 +1888,18 @@
     "/wizard-os-home/apple-touch-icon.png",
     "app-appspanel.js",
     "app-chatsswitch.js",
+    "core/access-levels.css",
+    "core/access-levels.js",
     "core/action-cards.css",
     "core/action-cards.js",
     "core/agents.js",
     "core/alert-cards.css",
     "core/android-relay.js",
     "core/app-capture.js",
+    "core/app-checks.js",
     "core/app-kinds.js",
     "core/app-reading-position.js",
+    "core/app-ready.js",
     "core/app-route.css",
     "core/app-route.js",
     "core/app-services-boundary.js",
@@ -1894,6 +1966,7 @@
     "core/chats-outbox.js",
     "core/chats-places.js",
     "core/chats-posts.js",
+    "core/chats-projects.js",
     "core/chats-pull.js",
     "core/chats-ready.js",
     "core/chats-readylist.js",
@@ -1911,6 +1984,7 @@
     "core/chats-stream.js",
     "core/chats-swipe.js",
     "core/chats-switcher.css",
+    "core/chats-tasklinks.js",
     "core/chats-threadacts.js",
     "core/chats-threadpaint.js",
     "core/chats-title-bar.css",
@@ -1935,10 +2009,13 @@
     "core/dom-morph.js",
     "core/downloads.css",
     "core/downloads.js",
+    "core/edge-back.js",
     "core/edge-peek.js",
     "core/escape-back.js",
     "core/experience.js",
+    "core/external-drive.js",
     "core/features.js",
+    "core/file-versions.js",
     "core/files.js",
     "core/first-run-touches.css",
     "core/first-run-touches.js",
@@ -1997,6 +2074,7 @@
     "core/schedules.js",
     "core/screen-capture.js",
     "core/screen-text.js",
+    "core/secret-request.js",
     "core/sel-menu.css",
     "core/sel-menu.js",
     "core/settings-view.js",
@@ -2032,6 +2110,7 @@
     "core/status.js",
     "core/swipe-away.css",
     "core/swipe-away.js",
+    "core/task-links.css",
     "core/text-size.css",
     "core/thread-swipe-back.js",
     "core/thread-tracker.css",

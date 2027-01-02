@@ -13,6 +13,8 @@
   // blip (wizard-ux issue 2435: 502 transcript_seam_unresolved re-uploaded 6 MB every minute or two for 35+ minutes).
   const STT_REFUSED_TRIES = 3;
   const VOICE_WAIT_LABEL = 'Waiting for voice · sends when it’s ready'; // issue 2592: the box's voice is down, not the connection
+  const UPDATE_WAIT_LABEL = 'Waiting while WizardOS updates · sends when it’s done'; // issue 3393: held on purpose, goes by itself
+  const ROUTE_WAIT_LABEL = 'Waiting for your Wizard · sends by itself'; // issue 3281: the box hasn't given its model list yet
   const LATE_MESSAGE_MS = 6 * 60 * 60 * 1000;
   const COUNT_CAP = /^Too many attachments including the recording\b/;
   const countReadmits = new Set(); // re-admitted on this load; persisted before the first pump so it happens once
@@ -217,7 +219,8 @@
     // Keep sealKey/nativeId too, so their independent owners cannot restore a duplicate.
     if (it.durable) {
       const marker = { id, state: 'sent', sentAt: it.sentAt, updatedAt: it.updatedAt,
-        createdAt: it.createdAt, sealKey: it.sealKey, nativeId: it.nativeId, nativeIds: it.nativeIds, meetingEventId: it.meetingEventId, compact: true };
+        createdAt: it.createdAt, sealKey: it.sealKey, nativeId: it.nativeId, nativeIds: it.nativeIds, meetingEventId: it.meetingEventId, compact: true,
+        ...(it.withdrawn ? { withdrawn: true } : {}) };
       items.set(id, marker); await put(marker);
     }
     emit();
@@ -363,7 +366,7 @@
   }
   const transient = e => !e.status || [408, 425, 429].includes(e.status) || e.status >= 500;
   function reason(e) {
-    if (e.localAudio) return e.message;
+    if (e.localAudio || e.attachment || e.task) return e.message;
     if (!e.status) return 'Couldn’t reach Wizard';
     if (e.status === 403) return 'Wizard sign-in needed';
     if (e.status === 413) return 'Too large for Wizard';
@@ -462,7 +465,8 @@
    * background"). The message carries placeholders { id: 'pending:<key>' } (core/uploads.js WizUploads.pending);
    * their bytes are kept with the message (up to PENDING_KEEP_BYTES; bigger ones live with the page's running
    * upload), and delivery swaps each placeholder for its Wizard Files receipt first. A file that can never upload
-   * (refused, too large, bytes lost with a closed page) is dropped with a note to the agent, so the words still go. */
+   * (refused, too large) is dropped with a note to the agent, so the words still go. One whose bytes stopped getting
+   * through, or that this device can't read any more, fails the message instead (issue 3372): its owner can act on it. */
   const PENDING_KEEP_BYTES = 25 * 1048576;
   const PEND = () => window.WizUploads?.pending || null;
   const isPendingId = id => typeof id === 'string' && id.startsWith('pending:');
@@ -484,6 +488,9 @@
       let got = null;
       try { got = await P.settle(f, it.pendingBlobs?.[f.id]); }
       catch (e) {
+        if (e.code === 'stopped') throw new StopRequested();
+        if (e.code === 'gone') f.gone = true;
+        if (e.code === 'gone' || e.code === 'stuck') throw Object.assign(new HttpError(0, e.message), { attachment: true });
         if (!e.permanent) throw new HttpError(Number(e.status) >= 500 ? Number(e.status) : 0, `Attachment still uploading · ${e.message || 'retrying'}`);
         missing.push(`${f.name || 'a file'} (${String(e.message || 'upload refused').replace(/\.$/, '')})`);
       }
@@ -593,10 +600,29 @@
     for (const fn of dumpHooks) try { fn(it); } catch (e) { console.error(e); }
     return true;
   }
+  // A new chat saved without its model and provider, nothing frozen yet (issue 3281). An agent's own route is fitAgentRoute.
+  const needsRoute = it => it.kind === 'new' && !it.agent && (!it.model || !it.provider) && !it.body && !it.steerBody;
+  async function fillRoute(it) {
+    let route;
+    try { route = await bounded(() => window.WosModels.newChatRoute({ model: it.model, provider: it.provider }), 15000); }
+    catch (e) {
+      if (e.notLoaded || e instanceof HttpError) throw Object.assign(new HttpError(0, ROUTE_WAIT_LABEL), { routeWait: true }); // no answer yet, or none in time
+      throw new HttpError(409, e.message);
+    }
+    halt(it);
+    Object.assign(it, route); delete it.waitingFor; await put(it);
+    if (it.agent) window.WizLive?.pinAgent?.(it.sessionId, it.agent);
+  }
+  // The message waits for the box's model list and is tried again by itself, at most 30 s apart.
+  function waitForRoute(it) {
+    const wait = BACKOFF[Math.min(Math.max(1, it.attempts || 0), 4) - 1];
+    Object.assign(it, { state: 'waiting', waitingFor: 'route', error: ROUTE_WAIT_LABEL, errorStatus: 0, nextAt: now() + wait });
+  }
   async function deliver(it) {
     halt(it);
     if (it.kind === 'conversation') throw new HttpError(409, 'App voice input messages use explicit conversation delivery only');
     if (fitAgentRoute(it)) await put(it);
+    if (needsRoute(it) && window.WosModels?.newChatRoute) await fillRoute(it);
     // Retry works the route out again (wizard-ux issue 1973): a reply saved with its model but no provider (the phone's
     // model list was missing) takes the provider the thread's box has saved for that same model, before anything is frozen.
     if (it.kind === 'reply' && it.model && !it.provider && !it.agent && !it.body && !it.steerBody && window.WosModels?.savedProvider) {
@@ -641,9 +667,26 @@
     const release = await laneTurn(laneOf(it));
     try { return await admit(it, onSaved); } finally { release(); }
   }
+  /* A message for one linked task (core/chats-tasklinks.js, wizard-ux issue 3378): the one check every sender passes, typed
+   * or said, also a recording recovered later. Right before it leaves, Tasks is asked whether that task is still linked to
+   * this chat. If not, the message stops here with its words and recording (Retry asks again) and never goes to the chat
+   * instead; its quote of the task goes too. No answer yet: it waits and is tried again. */
+  async function taskStillThere(it) {
+    const id = taskIn(it.reply); if (!id) return;
+    const agent = it.agent || window.WizLive?.agentOf?.(it.sessionId) || '';
+    let tasks = null;
+    try { tasks = (await (await call(`/tasks/api/tasks/links?chat=${encodeURIComponent(it.sessionId)}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`)).json())?.tasks; }
+    catch (e) { if (e.status === 401) throw Object.assign(new HttpError(401, 'Wizard sign-in needed · your message is kept'), { task: true }); if ([403, 404, 410].includes(e.status)) tasks = []; else if (!e.status && e instanceof HttpError) throw e; }
+    if (!Array.isArray(tasks)) throw Object.assign(new HttpError(503, 'Waiting for Tasks to answer · your message is kept'), { task: true });
+    if (tasks.some(t => t?.id === id)) return;
+    it.reply = { ...it.reply, title: 'Task', message: `Task id: ${id}` };
+    if (!it.taskPosted) it.body = ''; // (an earlier try may have arrived: its retry must be the same message)
+    throw Object.assign(new HttpError(409, `This task is no longer available · ${it.taskPosted ? 'an earlier try may already have arrived' : 'your message is kept'}`), { task: true });
+  }
   // Run admission (steer or POST /runs): one message per thread at a time, in the order they reached this point.
   async function admit(it, onSaved) {
     halt(it);
+    await taskStillThere(it); halt(it); // before the body is built: nothing about a task that is gone is written down
     // An agent without file access still hears the voice note: its transcript is the message, and the recording
     // stays in the owner's custody instead of riding along as a file the agent may not open.
     const noFiles = !!it.agent && window.WosAgents?.get?.(it.agent)?.permissions?.files === 'none';
@@ -763,10 +806,12 @@
     // Offline replies (issue 3133): saved before the run request leaves, so a reload while it is in flight still knows
     // it may have reached Wizard (no Edit or Delete for it then; its retry reconciles by Idempotency-Key).
     if (offlineReplies() && !deviceOffline() && !it.postLeft) { it.postLeft = true; await put(it); }
+    if (forTask(it.reply) && !it.taskPosted) { it.taskPosted = true; await put(it); }
     admitting.add(it.id);
     let r;
     try { r = await call('/wizard/hermes/v1/runs' + aq, { method: 'POST', headers: { ...J, 'Idempotency-Key': it.id }, body: it.body }); }
     catch (e) {
+      if (e.status && !transient(e)) delete it.taskPosted; // refused: it did not arrive
       // The box has no saved route for this thread either: say what to do. Picking a model saves one, so Retry then works.
       if (onSaved && e.status === 400) throw new HttpError(409, 'Couldn’t tell which AI runs this chat · tap the model name, pick one, then Retry');
       throw e;
@@ -851,15 +896,17 @@
       if (it.cancelRequested) { await finishCancel(it); return; } // one explicit Retry authorizes one attempt
       // Offline replies (issue 3133): Wizard answered this attempt with an error, so its run was not taken: Edit and
       // Delete are safe again.
-      if (it.postLeft && e.status >= 400 && offlineReplies()) delete it.postLeft;
+      if (it.postLeft && e.status >= 400 && !e.task && offlineReplies()) delete it.postLeft;
       it.attempts = (it.attempts || 0) + 1; it.error = reason(e); it.errorStatus = e.status || 0; it.lastAttemptAt = now();
       const voiceWait = !!e.stt && !transcriptionTimedOut(it, e) && (e.voiceDown || await voiceDown());
       if (voiceWait) it.waitingFor = 'voice'; else delete it.waitingFor;
       // A finite STT deadline keeps the recording but releases the thread; automatic replay of the same body can
       // otherwise spend almost all its time in Sending. Other transport failures still retry from durable custody.
       if (transcriptionTimedOut(it, e)) { it.state = 'failed'; it.nextAt = 0; it.error = 'Transcription timed out · original recording kept. Retry when ready.'; }
+      else if (e.routeWait) waitForRoute(it);
       // The device lost this recording's bytes: no network retry can fix that, so stop and say so plainly.
       else if (e.localAudio) { it.state = 'failed'; it.nextAt = 0; it.audioUnreadable = true; }
+      else if (e.attachment) { it.state = 'failed'; it.nextAt = 0; }
       // The box's voice is down (issue 2592): wait for voice, with the same backoff, and say so.
       else if (voiceWait) { it.state = 'waiting'; it.error = VOICE_WAIT_LABEL; it.nextAt = now() + BACKOFF[Math.min(it.attempts - 1, BACKOFF.length - 1)]; }
       // Wizard keeps refusing this take's words the same way: stop uploading it and say why; Retry is one more try.
@@ -1008,11 +1055,14 @@
     timer = setTimeout(pump, ms);
   }
   const replyOf = o => window.WosChat?.reply?.clean(o?.reply) || null;
+  // A reply to one linked task (core/chats-tasklinks.js, wizard-ux issue 3378) never steers the run going on, which may be
+  // another task's: it is the chat's next turn, which the Agent Service holds until that run is done.
+  const taskIn = r => /^task:([0-9a-f-]{36})$/.exec(r?.key || '')?.[1] || '', forTask = r => !!taskIn(r);
   const newSessionId = () => `wizard_${now()}_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`;
   function make(o) {
     return { id: o.nativeId ? 'wos-native-' + o.nativeId : 'wos-' + crypto.randomUUID(), createdAt: Number.isFinite(o.createdAt) && o.createdAt > 0 && o.createdAt <= now() ? o.createdAt : now(), attempts: 0, state: 'preparing',
       meetingEventId: o.meetingEventId || '', parkedDraft: o.parkedDraft || null, nativeIds: [...new Set([...(o.nativeIds || []), o.nativeId].filter(Boolean))],
-      kind: o.kind === 'conversation' ? 'conversation' : o.kind === 'reply' ? 'reply' : 'new', conversation: o.conversation || null, sessionId: o.kind === 'conversation' ? '' : o.sessionId || newSessionId(), steerRunId: o.meetingEventId ? '' : o.steerRunId || '',
+      kind: o.kind === 'conversation' ? 'conversation' : o.kind === 'reply' ? 'reply' : 'new', conversation: o.conversation || null, sessionId: o.kind === 'conversation' ? '' : o.sessionId || newSessionId(), steerRunId: o.meetingEventId || forTask(o.reply) ? '' : o.steerRunId || '',
       text: String(o.text || '').trim(), typed: o.audio && !String(o.text || '').trim() ? String(o.typed || '').trim() : '', instructions: o.instructions || '', files: (o.files || []).map(f => ({ ...f })),
       retryRunId: typeof o.retryRunId === 'string' ? o.retryRunId : '',
       audio: o.audio || null, audioType: o.audio?.type || '', model: o.model || '', provider: o.provider || '',
@@ -1096,7 +1146,7 @@
           if (!it.durable || it.storageError) throw new Error('Device save failed · App voice input message not dispatched; keep this tab open');
           if (!window.WizAppServices?.conversation) throw new Error('App voice input conversation unavailable');
           // WizardOS is updating: this direct delivery waits like every send in pump(), and goes once it is over.
-          if (osUpdating()) { heldForUpdate.add(id); it.state = 'held'; it.error = 'Waiting while WizardOS updates · sends when it’s done'; await put(it); return it; }
+          if (osUpdating()) { heldForUpdate.add(id); it.state = 'held'; it.error = UPDATE_WAIT_LABEL; await put(it); return it; }
           it.state = 'sending'; await put(it);
           const receipt = await bounded(() => window.WizAppServices.conversation.deliver(it.conversation, { request_id: it.id, text: it.text, files: it.files }));
           if (receipt?.accepted !== true || receipt.request_id !== it.id) throw new Error('App voice input receipt uncertain');
@@ -1225,7 +1275,7 @@
       }
       // A follow-up in a chat whose last send a graceful restart holds (WizReach.restartHeld) is a new turn in the same
       // chat, saved like that send, never a steer of the saved run (its message box reads as idle; wizard-ux issue 1432).
-      if (it.steerRunId && it.kind === 'reply' && window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId))) it.steerRunId = '';
+      if (it.steerRunId && it.kind === 'reply' && (forTask(it.reply) || window.WizReach?.restartHeld?.(window.WizLive?.session?.(it.sessionId)))) it.steerRunId = '';
       // Only the delivery caller (including an explicit Send-to-agent choice) may
       // promote a command. Recovery and reconnect never create this authorization.
       it.deliveryRequested = true;
@@ -1249,7 +1299,9 @@
         if (it.agent) window.WizLive?.pinAgent?.(it.sessionId, it.agent);
       } catch (e) {
         if (it.cancelled || it.cancelRequested || e.stopRequested) { if (!it.cancelled) await finishCancel(it); return it; }
-        it.state = 'failed'; it.error = String(e.message || e);
+        // Sent while the box can't give its model list: it waits for the list instead of failing (issue 3281).
+        if (!routeError && M?.newChatRoute && (!M.ready || M.error) && needsRoute(it)) waitForRoute(it);
+        else { it.state = 'failed'; it.error = String(e.message || e); }
       }
       await put(it); pump(); return it;
     },
@@ -1274,12 +1326,25 @@
       return wait;
     },
     stopped: it => !!it?.cancelled,
+    // An attachment of this message has stopped getting through (issue 3372): its bubble offers Retry and Discard.
+    uploadStuck(it) { const x = typeof it === 'string' ? items.get(it) : it; return x?.state === 'sending' && !x.cancelRequested && (x.files || []).some(f => isPendingId(f?.id) && PEND()?.slow?.(f.id)); },
+    // Discard it: withdrawn, its upload stopped, and gone from this device (a recording stays kept in Unsent).
+    async discardUpload(id) {
+      const it = items.get(id); if (!it) return false;
+      const out = api.cancel(id);
+      for (const f of it.files || []) if (isPendingId(f?.id)) PEND()?.stop(f.id, 'stopped');
+      if ((await out).outcome !== 'cancelled') return false;
+      for (let n = 0; running.has(id) && n < 100; n++) await new Promise(r => setTimeout(r, 50)); // the attempt's last write
+      return it.audio || it.audioFile ? true : api.remove(id);
+    },
+    // Edit: the draft holds the same placeholders, so their bytes outlive this message.
+    keepUploads(it) { for (const f of it?.files || []) if (isPendingId(f?.id)) PEND()?.keep(f.id, it.pendingBlobs?.[f.id]); },
     // Offline replies (issue 3133): is the switch on; does this reply wait for the connection (not for voice or a steer).
     offlineReplies,
     offlineWaiting(it) {
       const x = typeof it === 'string' ? items.get(it) : it;
       if (!x || !offlineReplies() || !['new', 'reply'].includes(x.kind) || quarantine.has(x.id) || x.cancelled || x.cancelRequested) return false;
-      if (x.state === 'waiting') return x.waitingFor !== 'voice' && !x.steerWaitSince;
+      if (x.state === 'waiting') return x.waitingFor !== 'voice' && !(x.waitingFor === 'route' && !deviceOffline()) && !x.steerWaitSince;
       return ['queued', 'sending', 'preparing'].includes(x.state) && deviceOffline() && !admitting.has(x.id);
     },
     // Edit a queued reply (issue 3133): hold it out of delivery (false when it is already leaving), then resume() if the
@@ -1291,7 +1356,10 @@
     },
     resume(id) { if (editing.delete(id)) { emit(); pump(); } },
     canRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting', 'empty', 'held']) && (x.state !== 'held' || x.lateHeld === true) && !lostAudio(x); },
-    retry(id) { return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true); },
+    retry(id) {
+      if (api.uploadStuck(id)) { for (const f of items.get(id).files) if (isPendingId(f?.id) && PEND().slow(f.id)) PEND().stop(f.id, 'restart'); return true; }
+      return queueRetry(items.get(id), ['failed', 'waiting', 'empty', 'held'], true);
+    },
     lateLabel,
     // Issue 2436: one check for "Retry all would take this item", so a view offers Retry all only when it does something.
     bulkRetry(it) { const x = typeof it === 'string' ? items.get(it) : it; return eligible(x, ['failed', 'waiting']) && !lostAudio(x) && !lateMessage(x); }, // a >6h-old one needs its own Retry (owner consent)
@@ -1299,6 +1367,7 @@
     // Why a listed item gets no Retry now, in plain words ('' when it can be retried, or held/unconfirmed say it themselves).
     whyNoRetry(it) {
       if (typeof it === 'string') it = items.get(it);
+      const hold = api.updateHold(it); if (hold) return hold;
       if (!it || api.canRetry(it) || ['held', 'unconfirmed', 'empty'].includes(it.state) || quarantine.has(it.id)) return '';
       const soon = t => { const s = Math.max(1, Math.round((t - now()) / 1000)); return s < 60 ? `in ${s} s` : `in ${Math.round(s / 60)} min`; };
       if (it.state === 'sending') return 'Already sending · awaiting receipt';
@@ -1309,8 +1378,12 @@
       if (it.intent === 'command' && it.deliveryRequested !== true) return 'Command kept · not queued';
       return 'Not retried from this device';
     },
+    // Held while WizardOS updates, with no attempt running (issue 3393): its line, or ''. It sends by itself afterwards.
+    updateHold(it) { const x = typeof it === 'string' ? items.get(it) : it; return x && osUpdating() && !running.has(x.id) && (eligible(x, ['queued', 'waiting']) || (x.state === 'held' && heldForUpdate.has(x.id))) ? UPDATE_WAIT_LABEL : ''; },
     // A waiting voice note whose transcription the box's voice can't take yet (issue 2592): its line, or ''.
     voiceWait(it) { const x = typeof it === 'string' ? items.get(it) : it; return x?.state === 'waiting' && x.waitingFor === 'voice' ? VOICE_WAIT_LABEL : ''; },
+    // A new chat waiting for the box's model list (issue 3281): its line, or ''.
+    routeWait(it) { return it?.state === 'waiting' && it.waitingFor === 'route' ? ROUTE_WAIT_LABEL : ''; },
     nextTry(it) { const t = it?.state === 'waiting' && (it.nextAt || 0) - now(); if (!(t > 0)) return ''; const s = Math.max(1, Math.round(t / 1000)); return s < 60 ? `next try in ${s} s` : `next try in ${Math.round(s / 60)} min`; },
     retryFeedback(n) { return n ? `Queued ${n === true || n === 1 ? 'retry' : n + ' retries'} · originals kept until confirmed` : 'Nothing eligible to retry · originals kept'; },
     unsent() { return [...items.values()].filter(it => !['dictation', 'capture'].includes(it.kind) && it.state !== 'sent').sort((a, b) => a.createdAt - b.createdAt); },
@@ -1395,7 +1468,9 @@
   };
   addEventListener('beforeunload', e => { if ([...items.values()].some(it => it.state !== 'sent' && !it.durable)) { e.preventDefault(); e.returnValue = ''; } });
   addEventListener('online', wake);
+  addEventListener('wos:upload-slow', emit);
   addEventListener('wos:sending-paused', e => {
+    emit(); // every screen switches between the update line and Sending now, not at the next outbox change
     if (e.detail?.paused) return;
     wake();
     for (const id of [...heldForUpdate]) { heldForUpdate.delete(id); api.retryConversation(id); }   // app voice input held above

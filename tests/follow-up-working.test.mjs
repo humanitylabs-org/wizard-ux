@@ -67,7 +67,10 @@ test('the row icon and the open thread read Working: one mark, no Done tick', ()
   const head = paint.slice(paint.indexOf('const headMark = '), paint.indexOf('\n', paint.indexOf('const headMark = ')));
   const mark = vm.runInContext(`(working, s) => ${head.replace(/^const headMark = /, '').replace(/;$/, '')}`, vm.createContext({
     globalThis: { WizCore: { headMarkHtml: m => m }, WizChatsListModel: M }, isNew: false, NV: null, chanNeeds: s => s.attention?.state === 'needs_you', stiKind: s => c.stiKind(s) }));
-  assert.equal(mark(false, watched), 'working');
+  // Only its watcher waits here, no real work going on, so the header shows the clock, not the spinner
+  // (humanitylabs-org/wizard-ux#3278, on for everyone).
+  assert.equal(mark(false, watched), 'waiting');
   assert.equal(mark(false, { ...watched, followUp: null }), '');
   assert.equal(mark(false, { ...watched, attention: { state: 'needs_you', ask: 'Decide' } }), 'needs');
+  assert.equal(mark(true, watched), 'working', 'real work wins over the watcher');
 });

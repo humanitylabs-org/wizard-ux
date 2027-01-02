@@ -106,6 +106,8 @@ class InstallTest(unittest.TestCase):
         self.assertNotIn('Tailscale-User-Login', Registry.seen[0])
         self.get(headers={'Tailscale-User-Login':'fixture@example.test'})
         self.assertEqual(Registry.seen[-1]['Tailscale-User-Login'], 'fixture@example.test')
+        self.get(headers={'X-Wizard-Owner-Proof':'proof-fixture'})
+        self.assertEqual(Registry.seen[-1].get('X-Wizard-Owner-Proof'), 'proof-fixture')
 
     def at(self, segment, headers=None, query=''):
         request = urllib.request.Request(self.origin + '/wizard-os-home/install/at/' + segment + '.webmanifest' + query, headers=headers or {})

@@ -33,21 +33,21 @@ row `#f1f4f9` (hover `#e8edf5`); line `#dbe2ec`; ink `#1d2533`; sub `#556073`; a
   The header island stops 56 px short of the right edge below 1100 px so the cog's corner stays clear.
 - Apps island: "Apps" and a wrap of rounded 72 px tiles (pale row grey, 20 px corners) with the icon and the name; a
   red badge when `badge` is set. Tap: `apps.open(id, tapped element)`.
-- One island per group, "Needs you", "Working", "Done": a heading with the state dot and a count chip in the state's
-  colours. Groups always show; an empty one says "Nothing needs you. Calm seas." / "Nothing in progress." / "No
-  finished chats yet." With no chats at all the Needs you island says "No chats yet. Tap New chat to start one."
+- One island per group, "Needs you", "Working", "Ready": a heading with the state dot and a count chip in the state's
+  colours. Groups always show; an empty one says "Nothing needs you. Calm seas." / "Nothing in progress." / "Nothing new to
+  read." With no chats at all the Needs you island says "No chats yet. Tap New chat to start one."
 - Layout. Phone: islands stacked with 18 px gaps. 760 px and up: two columns, 24 px gaps: header and apps full width,
-  Needs you beside Working, Done full width. 1100 px and up: three columns (320 px + two equal), 28 px gaps: header
-  across the top, then apps with Done under it in the first column and Needs you and Working in the other two.
+  Needs you beside Working, Ready full width. 1100 px and up: three columns (320 px + two equal), 28 px gaps: header
+  across the top, then apps with Ready under it in the first column and Needs you and Working in the other two.
 - `prefers-reduced-motion`: no animation or hover lift.
 
 ## Chat rows (one `<button data-id>` per chat, at most 48, newest first)
 - An 18 px-cornered row inside its island: the title (15 px semibold, wraps) over the age ("10 min ago"), and a
-  status chip on the right. aria-label "<title>: needs you | working | done | snoozed".
+  status chip on the right. aria-label "<title>: needs you | working | ready | snoozed".
 - `needs-you`: a warm peach row and a filled amber "Your turn" chip with white text.
 - `working`: an outlined blue "Working" chip with a small dot that bobs gently.
-- `ready`: an outlined green "Done" chip; unread rows read "New reply · 1 h ago" in green.
-- `snoozed`: (in Done) a transparent row with a hairline edge, the title in the sub colour, a grey "Snoozed" chip.
+- `ready`: an outlined green "Ready" chip; unread rows read "New reply · 1 h ago" in green.
+- `snoozed`: (in Ready) a transparent row with a hairline edge, the title in the sub colour, a grey "Snoozed" chip.
 - Hover/focus: the row darkens a touch, lifts 1 px and gets a 2 px ring in its group colour. Tap:
   `chats.open(id, tapped element)`.
 
@@ -65,3 +65,10 @@ white; white on the amber chip, the accent button and the red badge passes 4.5:1
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; `ready()` after the first draw; then
 `chats.watch` keeps the islands current; a one-minute repaint keeps the ages right.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

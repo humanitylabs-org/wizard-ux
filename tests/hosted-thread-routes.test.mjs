@@ -20,7 +20,7 @@ function scene(kind, seed={}) {
  vm.createContext(env);vm.runInContext(read('web/core/chat-kit.js'),env);env.KIT=window.WosChat;
  env.W={w:{id:'w',appId:'wisdom'}};env.hosted=hosted;
  env.LIVE={pinAgent:(...a)=>calls.push(['pin',...a])};env.closeHosted=()=>{throw Error('must not replace existing thread')};env.getComputedStyle=()=>({position:'relative'});env.openChat=(...a)=>calls.push(['open',...a]);env.requestAnimationFrame=fn=>fn();
- launcherFixture(env);vm.runInContext(source.slice(source.indexOf('  function openHosted('),source.indexOf('  function closeHosted('))+';this.openHosted=openHosted;',env);
+ launcherFixture(env);vm.runInContext(source.slice(source.indexOf('  function openHosted('),source.indexOf('  function closeHosted('))+';this.openHosted=openHosted;this.takeLanding=takeLanding;',env);
  vm.runInContext(withServicesParts(read('web/core/app-services.js')),env);
  let visible=true;
  window.WizAppServices.attach(frame,{appId:'wisdom',path:'/wisdom/',isVisible:()=>visible,openThread:(id,opts)=>env.openHosted('w',frame,id,opts)});
@@ -57,5 +57,18 @@ for(const kind of ['main','host-profile','container','restricted']) {
   const sends=calls.filter(a=>a[0]==='send');assert.equal(sends.length,2);
   for(const a of sends){assert.equal(a[2],f.sid);assert.equal(a[6],route);assert.equal(a[8],'hosted-capture-'+kind);assert.equal(a[9],'run-'+kind)}
   assert.equal(calls.filter(a=>a[0]==='ack').length,1);assert.equal(meta.sessionId,f.sid);
+ });
+ test(kind+': an app opens this agent\'s chat at one reply, replaces only what it is told to, and asks about it in its own scope (tasks#9)',async()=>{
+  const f=scene(kind,{['direct:'+(kind==='main'?'synthetic-main':'agent:synthetic-'+kind+':synthetic')]:{text:'my words',files:[],reply:{key:'wisdom:older',title:'Old',message:'older'}}}),key='direct:'+f.sid,who=f.agent?{agent:f.agent}:{},reply={key:'wisdom:newer',title:'New',message:'newer'},asked=[];
+  f.env.closeHosted=()=>{};
+  assert.equal(f.nav.openThread(f.sid,{...who,reply,message:{id:'41'}}),true);assert.equal(f.window.WosChat.drafts.get(key).reply.title,'Old');
+  assert.deepEqual({...f.env.takeLanding(f.sid)},{message_id:'41',at:0});assert.equal(f.env.takeLanding(f.sid),null,'handed out once');
+  assert.equal(f.nav.openThread(f.sid,{...who,reply,replace:true,message:{at:5}}),true);
+  const kept=f.window.WosChat.drafts.get(key);assert.equal(kept.reply.title,'New');assert.equal(kept.text,'my words');
+  assert.equal(f.nav.openThread(f.sid,who),true);assert.equal(f.env.takeLanding(f.sid),null,'a later plain open never takes an earlier target');
+  const pins=f.calls.filter(c=>c[0]==='pin').length;f.window.fetch=async url=>{asked.push(url);return{ok:true,status:200}};
+  assert.equal(await f.nav.hasThread(f.sid,f.agent),true);
+  assert.deepEqual(asked,['/wizard/hermes/api/sessions/'+encodeURIComponent(f.sid)+(f.agent?'?agent='+f.agent:'')]);
+  assert.equal(f.calls.filter(c=>c[0]==='pin').length,pins,'asking never re-routes the chat');
  });
 }

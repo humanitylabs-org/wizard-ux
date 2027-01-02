@@ -182,17 +182,6 @@ async function cornerCase(browser, width) {
   } finally { await context.close(); }
 }
 
-// With the Mac-style notifications switch on (its phone toast is a full-width card at the top), a take note still sits
-// beside the orb.
-async function macStyleCase(browser) {
-  const { context, page } = await boot(browser, { width: 412, height: 915, skin: 'nebula', mix: { 'wizard/mac-style-notifications': true } });
-  try {
-    await openWhere(page, 'thread'); await watchToast(page); await shortTake(page);
-    const a = await look(page);
-    placeChecks('412 nebula mac-style notifications', a, '"Didn’t catch that"');
-  } finally { await context.close(); }
-}
-
 async function genericCase(browser) {
   const { context, page } = await boot(browser, { width: 412, height: 915, skin: 'nebula' });
   try {
@@ -225,7 +214,6 @@ async function fitCase(browser) {
     for (const width of CASES) for (const skin of SKINS) for (const where of ['new', 'thread']) await chatCase(browser, width, skin, where);
     for (const width of CASES) await cornerCase(browser, width);
     await genericCase(browser);
-    await macStyleCase(browser);
     await fitCase(browser);
   } finally { await browser.close(); }
   console.log(`\n${fails.length ? 'FAILED ' + fails.length : 'ALL PASSED'} · shots in ${out}`);

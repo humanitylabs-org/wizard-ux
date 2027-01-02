@@ -96,8 +96,12 @@
       return `<div class="ch-act-fr"><span>${esc(f.label)}</span><p>${esc(f.value)}</p></div>`;
     }).join('')}</div>`;
   }
+  // Not an app's action: WizardOS's own cards, an external drive (core/external-drive.js) and a credential request
+  // (core/secret-request.js, always) and a repair (core/access-levels.js). One with an on() shows only while its switch is on.
+  const own = m => m && [window.WosExternalDrive, window.WosSecretRequest, window.WosAccessLevels?.card].find(D => D && m[1] === D.APP && (!D.on || D.on())) || null;
   function rows(key) {
     const m = KEY.exec(key); if (!m) return '';
+    if (own(m)) return own(m).rows(m[2]);
     const c = cardOf(key), a = appOf(m[1]), name = a?.name || m[1];
     const head = sub => `<div class="ch-act-h"><span class="ch-act-app">${esc(name)}${sub ? ` · ${esc(sub)}` : ''}</span></div>`;
     if (!a) return head() + `<p class="ch-act-note">${esc(name)} isn’t installed on this Wizard.</p>`;
@@ -112,7 +116,7 @@
   const keysOf = list => [...new Set((Array.isArray(list) ? list : String(list || '').split(' ')).filter(k => KEY.test(String(k))))].slice(0, 4);
   // The thread's markup for one reply's cards (core/chats-attach.js turnHtml).
   function html(list) {
-    return keysOf(list).map(key => `<div class="ch-act" data-action-card="${esc(key)}" data-morph-key="act:${esc(key)}" role="group" aria-label="Proposed action">${rows(key)}</div>`).join('');
+    return keysOf(list).map(key => { const inner = rows(key); return `<div class="ch-act" data-action-card="${esc(key)}" data-morph-key="act:${esc(key)}" role="group" aria-label="${esc(own(KEY.exec(key))?.label || 'Proposed action')}"${inner ? '' : ' hidden'}>${inner}</div>`; }).join('');
   }
   function paint() {
     let nodes = []; try { nodes = [...(document.querySelectorAll?.('[data-action-card]') || [])]; } catch (_) {}
@@ -121,7 +125,10 @@
       if (n.__wosAct === next) continue;
       const f = n.contains(document.activeElement) ? document.activeElement : null;
       const field = f?.dataset?.actField, act = f?.dataset?.act, sel = field && typeof f.selectionStart === 'number' ? [f.selectionStart, f.selectionEnd] : null;
+      const typed = n.querySelector('[data-act-keep]'); // a field whose text is kept nowhere else stays the same field
       n.innerHTML = next; n.__wosAct = next; n.hidden = !next;
+      const slot = typed && n.querySelector('[data-act-keep]');
+      if (slot) { slot.replaceWith(typed); if (f === typed) typed.focus({ preventScroll: true }); }
       const back = field ? n.querySelector(`[data-act-field="${CSS.escape(field)}"]`) : act ? n.querySelector(`[data-act="${CSS.escape(act)}"]`) : null;
       if (back) { back.focus({ preventScroll: true }); if (sel) try { back.setSelectionRange(sel[0], sel[1]); } catch (_) {} }
     }
@@ -155,9 +162,11 @@
     toast?.('!', `Open ${a.name} from Apps`);
   }
   // A tap inside a card (core/chats-bind.js routes [data-act] here). Returns true when it was a card's button.
-  function tap(btn, toast) {
+  function tap(btn, toast, ctx = {}) {
     const card = btn?.closest?.('[data-action-card]'), key = card?.dataset.actionCard, act = btn?.dataset?.act;
     if (!card || !KEY.test(String(key)) || !act || btn.disabled) return false;
+    const mine = own(KEY.exec(key)), id = KEY.exec(key)[2];
+    if (mine) { mine.tap(act, id, toast, ctx, card); return true; }
     const c = cardOf(key);
     if (act === 'open') openIn(key, toast);
     else if (act === 'approve' || act === 'reject') void decide(key, act, toast);

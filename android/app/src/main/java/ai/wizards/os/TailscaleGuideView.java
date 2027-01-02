@@ -9,6 +9,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.text.Html;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -21,9 +24,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.function.Consumer;
+
 /**
- * Draws TailscaleGuide: a scrolling page of four steps with the Get/Open Tailscale button on the step needed now,
- * "What is Tailscale?" and "Use a different Wizard". Used by ReachScreen and ConnectActivity in their own colours.
+ * Draws TailscaleGuide: a scrolling page of three steps with the Get/Open Tailscale button on the step needed now,
+ * "What is Tailscale?" and "Use a different Wizard". While the Wizard isn't answering (TailscaleGuide.away) the page is
+ * short: its name, the way to another one, the one thing to check, and the Tailscale help folded (wizard-ux issue 3374). Used by ReachScreen and ConnectActivity in their own colours.
  * The host keeps checking the Wizard and opens it by itself; this view only explains.
  */
 final class TailscaleGuideView {
@@ -43,9 +49,10 @@ final class TailscaleGuideView {
     private final Runnable onOther;
     private final ScrollView scroll;
     private final LinearLayout body;
-    private boolean aboutOpen;
+    private boolean aboutOpen, helpOpen;
     private String shownKey = "";
-    /** The can't-reach screen's in-app recovery row (wizard-ux issue 2313), under the status line; null in Connect. */
+    /** The can't-reach screen's in-app recovery row (wizard-ux issue 2313), under the status line, or under the
+     *  one step while the Wizard isn't answering; null in Connect. */
     private ReachActions recovery;
     private View recoveryAfter;
 
@@ -91,6 +98,7 @@ final class TailscaleGuideView {
 
     /** Show (or refresh) the guide for `origin` (TailscaleGuide.steps for `missing`). Redraws only when it changes. */
     void show(String origin, boolean on, Boolean missing, boolean installed) {
+        if (!isShowing() && helpOpen) { helpOpen = false; shownKey = ""; } // a new outage starts with the help closed
         String key = origin + "|" + on + "|" + missing + "|" + installed;
         if (!key.equals(shownKey)) { shownKey = key; build(origin, on, missing, installed); }
         if (recovery != null) recovery.place(body, recoveryAfter, lp(dp(18)));
@@ -118,7 +126,7 @@ final class TailscaleGuideView {
         TextView eyebrow = text(TailscaleGuide.EYEBROW.toUpperCase(java.util.Locale.ROOT), 11, p.accent, true);
         eyebrow.setLetterSpacing(0.16f);
         body.addView(eyebrow, lp(dp(8)));
-        body.addView(text(TailscaleGuide.headline(on, missing), 22, p.text, true), lp(dp(6)));
+        body.addView(text(TailscaleGuide.headline(origin, on, missing), 22, p.text, true), lp(dp(6)));
 
         LinearLayout pill = new LinearLayout(a);
         pill.setGravity(Gravity.CENTER_VERTICAL);
@@ -131,6 +139,7 @@ final class TailscaleGuideView {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); sl.leftMargin = dp(10);
         pill.addView(status, sl);
         body.addView(pill, lp(dp(14)));
+        if (TailscaleGuide.away(on, missing)) { away(origin, net, installed); return; }
         recoveryAfter = pill; // the recovery row goes right under the status line (show places it)
         body.addView(html(TailscaleGuide.LEAD, 15, p.text2), lp(dp(14)));
 
@@ -156,17 +165,8 @@ final class TailscaleGuideView {
             LinearLayout col = new LinearLayout(a); col.setOrientation(LinearLayout.VERTICAL);
             col.addView(text(TailscaleGuide.title(n, on, missing), 16, p.text, true), lp(dp(4)));
             col.addView(html(TailscaleGuide.body(n, on, missing, installed, net), 14.5f, p.text2), lp(dp(3)));
-            if (n == 2 && !net.isEmpty()) {
-                TextView chip = text(net, 13, p.text, false);
-                chip.setTypeface(Typeface.MONOSPACE);
-                chip.setPadding(dp(10), dp(6), dp(10), dp(6));
-                chip.setBackground(round(p.surface, 10));
-                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                cl.topMargin = dp(8);
-                col.addView(chip, cl);
-            }
+            if (n == 2) network(col, net);
             if (n == 2 && TailscaleGuide.vpnTip(on, missing, installed)) col.addView(html(TailscaleGuide.VPN, 14.5f, p.text2), lp(dp(8)));
-            if (n == 2 && TailscaleGuide.stuckTip(on, missing)) col.addView(html(TailscaleGuide.STUCK, 14.5f, p.text2), lp(dp(8)));
             if (n == 2 && TailscaleGuide.removed(on, missing)) {
                 TextView warn = text(TailscaleGuide.REMOVED, 14.5f, p.text, false);
                 warn.setPadding(dp(10), 0, 0, 0);
@@ -192,25 +192,88 @@ final class TailscaleGuideView {
         }
 
         body.addView(line(), lineLp(dp(16)));
-        TextView about = text(TailscaleGuide.ABOUT, 15, p.accent, false);
-        about.setPadding(0, dp(10), 0, dp(6));
-        about.setClickable(true); about.setFocusable(true);
-        LinearLayout aboutBody = new LinearLayout(a); aboutBody.setOrientation(LinearLayout.VERTICAL);
-        for (String para : new String[]{ TailscaleGuide.ABOUT1, TailscaleGuide.ABOUT2, TailscaleGuide.ABOUT3 }) aboutBody.addView(html(para, 14.5f, p.text2), lp(dp(8)));
-        aboutBody.setVisibility(aboutOpen ? View.VISIBLE : View.GONE);
-        about.setOnClickListener(v -> { aboutOpen = !aboutOpen; aboutBody.setVisibility(aboutOpen ? View.VISIBLE : View.GONE); });
-        body.addView(about, lp(0));
-        body.addView(aboutBody, lp(0));
+        about();
 
         TextView other = text(TailscaleGuide.OTHER, 15, p.accent, false);
         other.setPadding(0, dp(12), 0, dp(4));
         other.setClickable(true); other.setFocusable(true);
         other.setOnClickListener(v -> onOther.run());
         body.addView(other, lp(dp(6)));
-        String host = Uri.parse(origin).getAuthority();
-        TextView addr = text(host == null ? "" : host, 12, p.muted, false);
+        TextView addr = text(host(origin), 12, p.muted, false);
         addr.setTypeface(Typeface.MONOSPACE);
         body.addView(addr, lp(0));
+    }
+
+    /**
+     * The Wizard isn't answering: the way to another one, the one step that matters, the recovery row, and the Tailscale
+     * help folded. The way out is one quiet text line above the step and never its peer: a stuck owner should not read
+     * it as the cure for a box that is merely down (James, 24 Oct 2026, ReachScreen).
+     */
+    private void away(String origin, String net, boolean installed) {
+        String where = host(origin) + "  ·  ";
+        SpannableString line = new SpannableString(where + TailscaleGuide.OTHER);
+        line.setSpan(new ForegroundColorSpan(p.accent), where.length(), line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView other = text("", 13, p.muted, false);
+        other.setText(line);
+        other.setGravity(Gravity.CENTER_VERTICAL);
+        other.setMinHeight(dp(48));
+        other.setClickable(true); other.setFocusable(true);
+        other.setContentDescription(host(origin) + ". " + TailscaleGuide.OTHER);
+        other.setOnClickListener(v -> onOther.run());
+        body.addView(other, lp(dp(4)));
+
+        LinearLayout step = new LinearLayout(a); step.setOrientation(LinearLayout.VERTICAL);
+        step.addView(text(TailscaleGuide.title(3, true, false), 16, p.text, true));
+        step.addView(html(TailscaleGuide.body(3, true, false, installed, net), 14.5f, p.text2), lp(dp(3)));
+        body.addView(step, lp(dp(6)));
+        recoveryAfter = step;
+
+        body.addView(line(), lineLp(dp(16)));
+        LinearLayout help = new LinearLayout(a); help.setOrientation(LinearLayout.VERTICAL);
+        help.addView(html(TailscaleGuide.body(2, true, false, installed, net), 14.5f, p.text2), lp(dp(8)));
+        network(help, net);
+        help.addView(html(TailscaleGuide.STUCK, 14.5f, p.text2), lp(dp(8)));
+        fold(TailscaleGuide.STILL, help, helpOpen, open -> helpOpen = open);
+        about();
+    }
+
+    private static String host(String origin) {
+        String host = Uri.parse(origin).getAuthority();
+        return host == null ? "" : host;
+    }
+
+    /** The Wizard's Tailscale network, as a chip. */
+    private void network(LinearLayout into, String net) {
+        if (net.isEmpty()) return;
+        TextView chip = text(net, 13, p.text, false);
+        chip.setTypeface(Typeface.MONOSPACE);
+        chip.setPadding(dp(10), dp(6), dp(10), dp(6));
+        chip.setBackground(round(p.surface, 10));
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        l.topMargin = dp(8);
+        into.addView(chip, l);
+    }
+
+    /** "What is Tailscale?" */
+    private void about() {
+        LinearLayout inner = new LinearLayout(a); inner.setOrientation(LinearLayout.VERTICAL);
+        for (String para : new String[]{ TailscaleGuide.ABOUT1, TailscaleGuide.ABOUT2, TailscaleGuide.ABOUT3 }) inner.addView(html(para, 14.5f, p.text2), lp(dp(8)));
+        fold(TailscaleGuide.ABOUT, inner, aboutOpen, open -> aboutOpen = open);
+    }
+
+    /** A title that shows and hides `inner`; `changed` keeps the choice for the next redraw. */
+    private void fold(String title, View inner, boolean open, Consumer<Boolean> changed) {
+        TextView head = text(title, 15, p.accent, false);
+        head.setPadding(0, dp(10), 0, dp(6));
+        head.setClickable(true); head.setFocusable(true);
+        inner.setVisibility(open ? View.VISIBLE : View.GONE);
+        head.setOnClickListener(v -> {
+            boolean now = inner.getVisibility() != View.VISIBLE;
+            inner.setVisibility(now ? View.VISIBLE : View.GONE);
+            changed.accept(now);
+        });
+        body.addView(head, lp(0));
+        body.addView(inner, lp(0));
     }
 
     /* ---------- pieces ---------- */

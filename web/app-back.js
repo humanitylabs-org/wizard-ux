@@ -92,8 +92,9 @@ window.WizCore.appParts.back = function ({ $, $$, agentWin, appVars, CHATS, clos
   }
   /* A browser or OS back swipe (iOS Safari's left edge, Chrome's overscroll, Android's edge) that starts under a finger
    * a skin gesture has claimed (api.gesture.claim, e.g. a layout's edge drawer) belongs to that gesture: it is not
-   * also a Back step. Nothing claims a finger in Desks, so every Back there is unchanged. */
-  const ownedSwipe = () => !!window.WosSkinHost?.claimedLately?.();
+   * also a Back step. Nothing claims a finger in Desks, so every Back there is unchanged. The iPhone's edge swipe is
+   * Wizard's own Back (core/edge-back.js): a popstate under that finger is the same swipe, never a second step. */
+  const ownedSwipe = () => !!(window.WosSkinHost?.claimedLately?.() || window.WizEdgeBack?.lately());
   function onBack() {
     const did = backStep();
     window.__backLog = (window.__backLog || []).concat(did || 'root').slice(-30);

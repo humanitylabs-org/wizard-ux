@@ -127,22 +127,72 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     if (on === pillImm) return; pillImm = on;
     if (on) pillWake(); else { clearTimeout(pillT); immPill.dataset.state = 'awake'; }
   };
-  // The keyboard is up: the bottom edge belongs to the text field, not the shell. Checked every 400 ms only while a
-  // window is full screen (wizard-ux issue 2331: it ticked 2.5 times a second all day, full screen or not).
-  let typingT = 0;
+  // The keyboard is up: the bottom edge belongs to the text field, not the shell, in full screen and with the navigation
+  // hidden (wizard-ux issue 3348: that handle's strip lay over a draft's last line, + and Send). Checked every 400 ms only
+  // then (wizard-ux issue 2331: it ticked 2.5 times a second all day), so a field in an app's frame counts too; a field of
+  // the shell counts at once. Leaving one waits for the next check with nothing pressed: a press on Send, which takes the focus, never
+  // moves the box from under the finger or the mouse.
+  let typingT = 0, pressed = false;
   const typingCheck = () => {
-    if (!appVars.immOn) return;
+    if (!appVars.immOn && !appVars.zen) return;
     let a = document.activeElement;
     try { if (a && a.tagName === 'IFRAME') a = a.contentDocument?.activeElement; } catch (e) {}
-    device.classList.toggle('imm-typing', !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable));
+    const on = !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || !!a.isContentEditable);
+    if (on || !pressed) device.classList.toggle('imm-typing', on);
   };
   const typingSync = () => {
-    const on = device.classList.contains('immersive');
+    const on = device.classList.contains('immersive') || device.classList.contains('zen');
     if (on && !typingT) { typingT = setInterval(typingCheck, 400); typingCheck(); }
     else if (!on && typingT) { clearInterval(typingT); typingT = 0; }
   };
-  if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); }).observe(device, { attributes: true, attributeFilter: ['class'] });
+  /* The keyboard is up for a field in an app (wizard-ux issue 3454): .app-typing takes the app's view switcher and the
+   * phone bar away and the app reaches the keyboard (core/phone-sections.css), in every layout. The keyboard is a real
+   * height drop, never focus alone: a field keeps its focus after the keyboard is dismissed, and a hardware keyboard takes
+   * no height. Only events, no timer while idle (issue 2331). A recording always has the bar, and a press on the shell
+   * moves nothing until it is over. */
+  const KB_MIN = 120; // px: more than a browser's own bars take
+  const KEYLESS = /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/;
+  let fullH = 0, nowH = 0, atW = 0, kbUp = false, shortT = 0, heldT = 0;
+  // true: a field in the app in front; false: the app in front, no field; null: focus is elsewhere.
+  const appField = () => {
+    let a = document.activeElement;
+    if (a?.tagName !== 'IFRAME' || !a.closest('.win')) return null;
+    const B = window.WizBrowserBoundary;
+    if (B?.enabled === true && B.owns?.(a)) return B.fieldState?.(a)?.typing === true;
+    try { while (a?.tagName === 'IFRAME' || a?.shadowRoot?.activeElement) a = a.tagName === 'IFRAME' ? a.contentDocument?.activeElement : a.shadowRoot.activeElement; } catch (e) { return false; }
+    return !!a && (a.tagName === 'TEXTAREA' || !!a.isContentEditable || (a.tagName === 'INPUT' && !KEYLESS.test(a.type)));
+  };
+  const noField = () => !appField() && !document.activeElement?.matches?.('input, textarea, [contenteditable]');
+  const appTypingSync = () => {
+    const was = device.classList.contains('app-typing'), f = appField();
+    // Between two fields the app reports none for a moment: what is up stays up meanwhile.
+    const on = kbUp && (f === true || (f === false && was)) && (device.dataset.voice || 'idle') === 'idle';
+    clearTimeout(heldT); clearTimeout(shortT);
+    // Still shorter with no field anywhere (split screen, also one entered while typing): that is the full height now.
+    if (kbUp && noField()) shortT = setTimeout(() => { if (kbUp && noField()) { fullH = nowH; kbUp = false; appTypingSync(); } }, 1000);
+    if (on === was) return;
+    if (pressed) { heldT = setTimeout(appTypingSync, 400); return; }
+    device.classList.toggle('app-typing', on);
+  };
+  const measure = () => {
+    const vv = window.visualViewport, w = window.innerWidth, h = Math.round(Math.min(window.innerHeight, vv ? vv.height * vv.scale : Infinity));
+    if (!(h > 0)) return;
+    // Turned with the keyboard up: the full height is the old width less what the system's bars took; else start over.
+    if (w !== atW) { fullH = kbUp && Math.max(w, atW) > 1.2 * Math.min(w, atW) ? atW - (w - fullH) : h; atW = w; }
+    nowH = h; fullH = Math.max(fullH, h); kbUp = fullH - h > KB_MIN;
+    appTypingSync();
+  };
+  const appTypingLater = () => { if (kbUp) setTimeout(appTypingSync, 0); };
+  // Capturing: the bar is back before the shell's own resize listeners measure it.
+  window.addEventListener('resize', measure, true); window.visualViewport?.addEventListener('resize', measure);
+  window.addEventListener('blur', appTypingLater); document.addEventListener('focusin', appTypingLater); // focus moved into an app's frame, or out of it
+  try { window.WizBrowserBoundary?.onField?.(appTypingLater); } catch (e) {}
+  // (the first one right before the first frame: here it would lay the page out in the middle of the start, issue 3459)
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(measure); else measure();
+  if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); if (kbUp) appTypingSync(); }).observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
   else typingT = setInterval(typingCheck, 400);
+  document.addEventListener('focusin', e => { if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) typingCheck(); });
+  for (const t of ['pointerdown', 'pointerup', 'pointercancel']) window.addEventListener(t, () => { pressed = t === 'pointerdown'; }, true);
   typingSync();
 
   /* ---------------- sheets ---------------- */

@@ -516,11 +516,11 @@ window.WosChatPower = function chatPower(A) {
       if (!r.ok || ended.includes(outcome.status)) {
         // 409: the thread moved on (a newer message, a gate, a live run). Its latest request stays in charge.
         const stale = r.status === 409 || ended.includes(outcome.status);
-        if (stale) { const s = LIVE.session(sid); if (s) s.backgroundResult = null; LIVE.backgroundSettled?.(rid); }
+        if (stale) { LIVE.backgroundSettled?.(rid); const s = LIVE.session(sid); if (s) s.backgroundResult = null; }
         toast('!', stale ? 'This thread changed · its latest request stays in charge' : 'Couldn’t continue · tap again', 2600);
         LIVE.refresh?.(); return;
       }
-      const s = LIVE.session(sid); if (s) s.backgroundResult = null; LIVE.backgroundSettled?.(rid);
+      LIVE.backgroundSettled?.(rid); const s = LIVE.session(sid); if (s) s.backgroundResult = null;
       toast('↻', outcome.status === 'completed' ? 'Already continued from the saved result' : 'Continuing from the saved result', 1600);
       LIVE.refresh?.();
     } catch (e) { toast('!', 'Couldn’t reach Wizard · tap Continue again', 2600); }
@@ -675,7 +675,7 @@ window.WosChatPower = function chatPower(A) {
   // Issue 1488: the card and the header warning go on the same frame; Wizard saves it quietly in the background.
   // The row this window shows: a routed thread may share its id with a main one (rowOf in chats.js).
   const rowFor = (wid, sid) => { const w = H.win(A.owner ? A.owner(wid) : wid), a = w ? A.winAgent?.(w) : ''; return (a && LIVE.sessionFor ? LIVE.sessionFor(sid, a) : null) || LIVE.session(sid); };
-  function dismissThread(wid, sid) { E?.dismissFailure(sid, rowFor(wid, sid)); rerenderAll(); }
+  function dismissThread(wid, sid) { const row = rowFor(wid, sid); E?.dismissFailure(sid, row); globalThis.WizCore?.backgroundLists?.settle?.(row); rerenderAll(); }
   function rerenderAll() { for (const id of Object.keys(A.CH)) { const w = H.win(id); if (w) A.renderChats(w); } H.changed?.(); }
   // A subscription signed out or back in (WosUsage reading): failed-send cards switch between Reconnect and Retry.
   // Issue 1799: the sign-in card promises "Sign in to Claude and it will send … on its own". When this device saw a

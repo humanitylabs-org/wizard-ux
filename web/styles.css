@@ -898,6 +898,7 @@ html.wos-doc-scroll .device.orb-corner .wos-doc-thread .ch-compose { padding-rig
 .zen-edge { position: absolute; left: 0; right: 0; bottom: 0; height: calc(24px + var(--safe-b)); z-index: 59; display: none; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
 .device.zen .zen-edge { display: block; }
 .device.zen.immersive:not(.orb-corner) .zen-edge { display: none; }
+.device.zen.imm-typing .zen-edge { display: none; } /* typing: the bottom edge belongs to the text field, as in full screen */
 .device.zen[data-voice]:not([data-voice="idle"]) .zen-edge { display: none; }
 .zen-edge i { position: absolute; left: 50%; bottom: calc(10px + var(--safe-b)); width: 44px; height: 4px; margin-left: -22px; border-radius: 99px;
   background: rgba(205, 190, 255, .55); box-shadow: 0 0 0 1px rgba(0, 0, 0, .28), 0 1px 6px rgba(0, 0, 0, .35); transition: width 220ms var(--spring), margin-left 220ms var(--spring), background 300ms, box-shadow 300ms; }
@@ -960,3 +961,9 @@ html[data-shell="phone"] .wbar > .wtools > .wtool.wtool-ic[data-tool] { min-widt
 html[data-shell="phone"] .wbar > .wtools { position: relative; z-index: 1; }   /* the hit area may reach a few px past a slim bar */
 html[data-shell="phone"] .wbar > .wtools > .wtool-ic::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 html[data-shell="phone"] .wbar > .wtools > .wtool-ic.wtool-dot::after { right: 10px; }
+
+/* The last list, drawn before the shell has started (core/boot-picture.js, wizard-ux issue 3459). The shell draws itself
+   behind it, out of sight, then takes its place in one step (cut away, not faded: the bar has a transition on its opacity). */
+.device.boot-picture > :is(#desks, #dock):not([data-boot-picture]) { clip-path: inset(100%) !important; }
+/* ("Updating…" is already on screen when the shell's own comes: no second fade in) */
+[data-boot-picture], .device.boot-drawn .ch-sync, [data-boot-picture] :not(.ch-spin) { animation: none !important; transition: none !important; }

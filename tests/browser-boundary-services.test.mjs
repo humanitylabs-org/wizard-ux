@@ -1039,11 +1039,13 @@ test('nav.back takes the window\'s own Back step, only while the window is in vi
 
 test('nav.openContextDraft opens a main Chats draft keyed to the window\'s own app id; the page never names it', () => {
   const drafts = [];
-  const f = fixture({ attach: { openContextDraft: (key, item) => { drafts.push({ key, item }); return { kind: 'unsent-draft', id: 'new:1', sent: false }; } } });
+  const f = fixture({ attach: { openContextDraft: (key, item, draft) => { drafts.push({ key, item, ...(draft ? { draft } : {}) }); return { kind: 'unsent-draft', id: 'new:1', sent: false }; } } });
   assert.equal(f.call('nav.openContextDraft', { id: 'day-1', title: 'Monday', message: 'The report', app: 'wizard-mail' }), true);
   assert.deepEqual(JSON.parse(JSON.stringify(drafts)), [{ key: 'morning-report:day-1', item: { title: 'Monday', message: 'The report' } }]);
   for (const bad of [null, { id: 'a b', title: '', message: '' }, { id: 'x', title: 1, message: '' }, { id: 'x', title: '', message: 'm'.repeat(32001) }])
     assert.throws(() => f.call('nav.openContextDraft', bad), /Invalid app context/);
+  assert.equal(f.call('nav.openContextDraft', { id: 'day-1', title: 'Monday', message: 'The report', draft: { text: 'Sum it up.' } }), true);
+  assert.equal(drafts.pop().draft, 'Sum it up.');
   // A window with no Chats to open: refused.
   const h = fixture();
   assert.throws(() => h.call('nav.openContextDraft', { id: 'x', title: '', message: '' }), /Context draft unavailable/);
@@ -1069,6 +1071,30 @@ test('nav.openThread: only an app the launcher lets open hosted threads, its own
   h.B.readyNow = false;
   assert.throws(() => h.call('nav.openThread', { id: 'sid-1' }), /not verified/);
   assert.equal(opened.length, 1);
+});
+
+test('nav.openThread at one message, and nav.hasThread: one word about one chat, only for an app that may open it (tasks#9)', async () => {
+  const opened = [], asked = [];
+  const WizLauncher = { hasHostedThread: id => id === 'wisdom' };
+  const WosAgents = { get: id => (id === 'philosopher' ? { status: 'running' } : id === 'asleep' ? { status: 'stopped' } : null), isOther: id => id !== 'hermes' };
+  const WosChat = { reply: { clean: r => (r.key && typeof r.title === 'string' ? { ...r } : null) } };
+  const fetch = async url => { asked.push(url); const status = { gone: 404, sealed: 403, down: 502 }[/sessions\/([^?]+)/.exec(url)[1]] || 200; if (url.endsWith('/cut')) throw new TypeError('offline'); return { ok: status === 200, status }; };
+  const openThread = (sid, o) => { opened.push(JSON.parse(JSON.stringify(o))); return true; };
+  const f = fixture({ id: 'wisdom', win: { WizLauncher, WosAgents, WosChat, fetch }, attach: { openThread } });
+  const reply = { key: 'wisdom:q1', title: 'Q', message: 'M' };
+  f.call('nav.openThread', { id: 'sid-1', opts: { message: { id: 42 }, reply, replace: true } });
+  f.call('nav.openThread', { id: 'sid-1', opts: { message: { at: 1700000000000 }, replace: true } });
+  assert.deepEqual(opened, [{ reply, message: { message_id: '42', at: 0 }, replace: true }, { message: { message_id: null, at: 1700000000000 } }]);
+  for (const message of [{}, { id: 'a b' }, { id: 'x'.repeat(129) }, { at: -5 }]) assert.throws(() => f.call('nav.openThread', { id: 'sid-1', opts: { message } }), /Invalid thread message/);
+  for (const [id, want] of [['sid-1', true], ['gone', false], ['sealed', false], ['down', null], ['cut', null]]) assert.equal(await f.call('nav.hasThread', { id }), want, id);
+  assert.equal(await f.call('nav.hasThread', { id: 'sid-2', agent: 'philosopher' }), true);
+  assert.match(asked.at(-1), /sessions\/sid-2\?agent=philosopher$/);
+  assert.equal(await f.call('nav.hasThread', { id: 'sid-2', agent: 'unknown' }), false);
+  assert.equal(await f.call('nav.hasThread', { id: 'sid-2', agent: 'asleep' }), null);
+  await assert.rejects(async () => f.call('nav.hasThread', { id: '__new__' }), /Thread navigation unavailable/);
+  const g = fixture({ win: { WizLauncher, WosAgents, WosChat, fetch }, attach: { openThread } });
+  await assert.rejects(async () => g.call('nav.hasThread', { id: 'sid-1' }), /Thread navigation unavailable/);
+  assert.equal(asked.length, 6);
 });
 
 // ux#1509: a sandboxed window's picture stand-in (a placeholder address, or its own blob's bytes) reaches the viewer too.

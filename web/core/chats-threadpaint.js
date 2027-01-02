@@ -10,7 +10,7 @@
 'use strict';
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey, esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteCardsHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle }) {
+window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey, esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteCardsHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, projects, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle }) {
   let echoed, localSent, pendingFor, pendingHtml, PW, reconcileSent, retryShown, threadAlive, threadErrHtml, turnsCurrent; // late-bound: chats.js declares these after the call, see bindLate
   // The live work row for sends the transcript doesn't show yet: WosWork's own row (dots, Working, the timer from the send).
   // A send counts from the tap until the box lists its run (sent, no row yet); never a failed or held one.
@@ -240,7 +240,9 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // name and New chat / Earlier chats in the header, none of the thread machinery (tracker, actions row, Mark done,
     // status mark, quick links). Its bubbles are the tweak's CSS (web/tweaks/wizard/chat-tab/tweak.css).
     const CHAT = window.WizCore.chatTab?.of?.(w) || '';
-    const state = threadState(s, TAG), working = state.working, held = working && !!globalThis.WizReach?.restartHeld?.(s);
+    // A project's page (wizard-ux issue 3317, switch wizard/projects): its coordinator's thread with the project around it.
+    const PJ = !isNew && !CHAT && typeof projects !== 'undefined' ? projects?.page(w, el) || null : null;
+    const state = threadState(s, TAG), working = state.working, held = working && (!!globalThis.WizReach?.restartHeld?.(s) || !!globalThis.WizChatsListModel?.updateHeld?.(s));
     const sub = isNew ? `Starts a new thread with ${agentName(TAG)}` : state.sub;
     const storedTurns = (c.loadedFor === w.thread || c.cachedFor === w.thread) && turnsCurrent(c, s) ? c.turns || [] : null;
     const turns = storedTurns && reconcileSent(storedTurns, OUTBOX ? OUTBOX.forThread(w.thread) : [], s);
@@ -309,11 +311,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
       // (a Chat view thread draws no Needs you line: a chat has no attention state, humanitylabs-org/wizard-ux#3113)
       const need = typeof needsMark === 'function' && !isNew && !CHAT && s ? needsMark(w.id, w.thread, s, shown) : { k: -1, html: '' }; // issue 1331
       c.cardDone = false; // turnHtml: a reply card drew the one Mark done (wizard-ux issue 2064)
+      c.needsDone = false; // turnHtml: the Needs you line drew the one Mark done (issue 3224)
       c.restartHeld = held; // turnHtml: a held send's last turn is not live (wizard-ux issue 1362)
       c.stopping = s?.status === 'stopping'; // turnHtml: the live work line says Stopping… from the tap (issue 1576)
       c.otherChat = s?.queueReason === 'other_chat'; // the live work line says it waits behind another chat (wizard-os issue 1514)
       // Issue 2150: only its own sends so far and Working (or still on its way): the live work row goes under the bubble.
-      const pendWork = !held && !shown.length && (working ? pend.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && pend.some(p => PEND_ON.includes(p.state)));
+      // (a send held while WizardOS updates is not on its way: its own line under the bubble says so, issue 3393)
+      const going = pend.filter(p => !globalThis.WosOutbox?.updateHold?.(p)), pendWork = !held && !shown.length && (working ? going.some(p => PEND_ON.includes(p.state)) : (isNew || !s) && going.some(p => PEND_ON.includes(p.state)));
+      c.taskLinks = globalThis.WizCore?.taskLinks?.links(w, turns || []) || null; // turnHtml: the tasks linked to each reply (issue 3378)
       msgs = (from > 0 ? `<button type="button" class="ch-earlier" data-chearlier>Load earlier messages · ${from} more</button>` : '')
         + shown.map((tn, k, arr) => {
           const at = turnAt(tn), dk = KIT.time.dayKey(at);
@@ -328,18 +333,21 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
         + approvalHtml(c, s)
         + pend.map(p => pendingHtml(p, c, s)).join('')
         // A send a graceful restart holds: one quiet saved line, never a Working timer (wizard-ux issue 1362).
-        + (held ? `<div class="ch-held-line" role="status" data-restart-held>${STI.held}<span>Saved · sends after Wizard restarts</span></div>` : '')
+        + (held && !s.pendUpdate ? `<div class="ch-held-line" role="status" data-restart-held>${STI.held}<span>Saved · sends after Wizard restarts</span></div>` : '')
         + tapWait
         // A thread with only its own sends so far (a new chat before the box has its transcript) that is already Working
         // shows the live work row under the bubble from the tap, as a reply's turn does (wizard-ux issue 2150).
         // A new chat's first frame (still on its way to the box, no row yet) counts as Working already.
-        + (pendWork ? pendWorkHtml(c, pend, s) : '')
+        + (pendWork ? pendWorkHtml(c, going, s) : '')
         // Offline (issue 3140) the message's own row already says it is saved until the device is back: no live row.
-        + (pend.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork && !globalThis.WizReach?.offline?.() ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${pend.some(p => p.state === 'waiting') ? (pend.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
+        + (going.some(p => ['queued', 'sending', 'waiting'].includes(p.state)) && !working && !pendWork && !globalThis.WizReach?.offline?.() ? `<details class="steps live"><summary><i class="dots"><b></b><b></b><b></b></i> ${going.some(p => p.state === 'waiting') ? (going.every(p => p.state !== 'waiting' || globalThis.WosOutbox?.voiceWait?.(p)) ? 'Waiting for voice · will send' : 'Waiting for Wizard · will retry') : 'Sending'}</summary></details>` : '');
     }
     // The Daily view (issue 1469): earlier days folded above the open day, an empty Today under it before today's first post.
     const DL = !NV && typeof dailyHtml === 'function' ? dailyHtml(w, c) : null;
     if (DL) msgs = isNew && !pend.length ? DL.above + DL.below : DL.above + msgs + DL.below;
+    if (PJ && turns && !turns.length && !pend.length) msgs = PJ.empty;
+    const PJN = !isNew && !PJ && !turns?.length && !pend.length && c.goneFor !== w.thread && typeof projects !== 'undefined' ? projects?.hello(w.thread) || '' : ''; // a project's chat before its first message
+    if (PJN) msgs = PJN;
     msgs += syncStream(w, c, turns, TAG);
     if (turns) { const pvAgent = winAgent(w) || TAG || ''; previewFor(w, turns, pvAgent); msgs += pvBar(pvThread(w.thread, pvAgent)); }
     // A saved copy painted after a failed read says so, so it never passes for a fresh one.
@@ -349,12 +357,12 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     const acts = isNew ? [] : threadActions(s, turns);
     const box = el.querySelector('.ch-msgs');
     PW?.capture(box); // save the shared eye-line record before rows above it change
-    const dkey = draftKey(w);
+    const dkey = globalThis.WizCore?.taskLinks?.boxKey(w) || draftKey(w); // what the box in front is on: this chat, or one of its tasks
     // Only the thread's own box counts: a channel feed's box left in this element (Back from a post lands on its feed)
     // holds that channel's words, never this thread's (wizard-ux issue 1444: the thread's draft showed as the emptied box).
     const ta0 = el.querySelector('textarea'), oldTa = ta0 && !ta0.closest?.('[data-chchanform]') ? ta0 : null;
     const draft = oldTa && el.dataset.draftFor === dkey ? oldTa.value : (c.draftFor === dkey ? c.draft || '' : loadDraft(w));
-    const hadFocus = el.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
+    const hadFocus = el.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA' && !document.activeElement.hasAttribute?.('data-pjtext');
     // Live status/model paints must not replace a sealed dictation target in this same composer.
     // Navigation to another thread still destroys it: never transfer a seal to the new draft.
     // Same draft = same textarea: live repaints (new steps in a working thread) reuse the owner's field so the caret,
@@ -370,7 +378,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // the red square. A chat kept Working only by a follow-up watcher gets it too (data-chstop="watch": it stops the
     // watcher), and the row under the last reply drops its Stop (Stop watching) for as long as the chat runs.
     const oneStop = !isNew && !!s && !held && (canStop || (s.followUp?.active === true && Number(s.followUp.count) > 0 && !!globalThis.WizChatsListModel?.isListWorking?.(s)));
-    const rpl = !(isNew && TAG) ? KIT.drafts.get(dkey).reply : null; // an app item (Notifications, Wisdom passage) waiting with this draft
+    const rpl = !(isNew && TAG) ? (!isNew && globalThis.WizCore?.taskLinks?.reply(w.thread)) || KIT.drafts.get(dkey).reply : null; // an app item (Notifications, Wisdom passage) waiting with this draft
     PW?.ensureModels();
     // The model lives in the message box, bottom-right (James 18 Oct 2026); the header keeps the whole width for the title.
     // Miguel's skins (Dark, Light, Landscapes): a slide switch row above the composer replaces the in-box label.
@@ -386,13 +394,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // A new chat over an app draws that app's own actions instead (issue 2629, on for everyone).
     const quick = isNew && !pend.length && !TAG && !NV && !DL && !rpl && !c.carry && !INC?.active?.(w.id) && typeof quickLinksHtml === 'function' ? quickLinksHtml(w, TAG) : '';
     // Its Mark done shows only where the thread draws Needs you (needsShown: not a check with Smart inbox on, issue 2316).
+    // One Mark done per thread (issue 3224): none here when the Needs you line or its reply card already drew it.
     // Mark done stands in for Archive (wizard-ux issues 2183 and 2166, on for everyone): on a settled thread's plain
     // Snooze · Archive row whose own Mark done shows, the row is Snooze · Mark done, and that Mark done always archives
     // (data-chmarkdone="archive", core/chats-done.js markDone). Restore, Stop watching and working rows keep their buttons.
     // The attention vote (issue 2183) is a chip at the row's left end; a row with no buttons holds only the chip.
     const tacts = NV ? ''
       : ((vote, mdShow) => (mdFor => acts.length && turns && !pend.length ? ((mdb, rest) => mdb || rest.length || vote ? `<div class="ch-tacts${vote ? ' has-avote' : ''}" data-part="thread-actions">${vote}${mdFor ? '' : mdb}${rest.map(a => `<button type="button" data-chact="${a}" aria-label="${ACT[a].hint}" title="${ACT[a].hint}">${ACT[a].icon}<span>${actionLabel(s, a, true)}</span></button>`).join('')}${mdFor ? mdb : ''}</div>` : '')(mdShow ? `<button type="button" class="ch-tact-md" data-chmarkdone${mdFor ? '="archive"' : ''} aria-label="${mdFor ? 'Mark done: clear Needs you and archive' : 'Mark done: clear Needs you'}" title="Mark done">${MARK_DONE_SVG}<span>Mark done</span></button>` : '', acts.filter(a => !(mdFor && a === 'done') && !(typeof oneStop !== 'undefined' && oneStop && a === 'stop_watch')))
-        : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done'))(typeof avote === 'string' ? avote : '', (typeof needsShown === 'function' ? !!needsShown(s) : typeof needsAsk === 'function' && !!needsAsk(s)) && canMarkDone(s) && c.cardDone !== true ? true : false);
+        : vote ? `<div class="ch-tacts has-avote" data-part="thread-actions">${vote}</div>` : '')(mdShow && acts.length === 2 && acts[0] === 'snooze' && acts[1] === 'done'))(typeof avote === 'string' ? avote : '', (typeof needsShown === 'function' ? !!needsShown(s) : typeof needsAsk === 'function' && !!needsAsk(s)) && canMarkDone(s) && c.cardDone !== true && c.needsDone !== true ? true : false);
     clearReading(w.id);
     // Live repaints rebuild the thread. Keep each already-loaded photo node so it doesn't blank and reload (flicker).
     const keepImgs = keepLoadedImages(el);
@@ -402,12 +411,14 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     // mark (core/chats-threadacts.js headMarkHtml), by the rows' rule: working, then waits on him. It is the title area's
     // last item, after the Private badge, so core/chats-title-bar.css pins it to the right end (wizard-ux issue 2441).
     // An active same-thread follow-up is Working too, as its row is (wizard-ux issue 2482).
-    const headMark = s && !isNew && !NV ? globalThis.WizCore.headMarkHtml(working || globalThis.WizChatsListModel?.followUpWorking?.(s) ? 'working' : typeof chanNeeds === 'function' && chanNeeds(s) ? (stiKind(s) === 'check' ? 'check' : 'needs') : '') : '';
-    const threadHTML = `<div data-part="thread" class="ch-thread${TAG ? ' agent' : ''}${CHAT ? ' ch-chatmode' : ''}${NV ? ' ch-notif-thread' : ''}${AC ? ' ch-acards-thread' : ''}"${TAG ? ` style="--agc:${AGS()?.colour(agentRec(TAG)) || ''}"` : ''}>
+    // (only waiting on that follow-up: the row's clock, humanitylabs-org/wizard-ux#3278, on for everyone)
+    const headMark = s && !isNew && !NV ? globalThis.WizCore.headMarkHtml((!working || globalThis.WizChatsListModel?.updateHeld?.(s)) && globalThis.WizChatsListModel?.followUpWaiting?.(s) ? 'waiting' : working || globalThis.WizChatsListModel?.followUpWorking?.(s) ? 'working' : typeof chanNeeds === 'function' && chanNeeds(s) ? (stiKind(s) === 'check' ? 'check' : 'needs') : '') : '';
+    const TP = (!isNew && globalThis.WizCore?.taskLinks?.panel(w, el)) || { cls: '', html: '' }; // one linked task's view, beside or in front of the chat (issue 3378)
+    const threadHTML = `<div data-part="thread" class="ch-thread${TP.cls}${TAG ? ' agent' : ''}${CHAT ? ' ch-chatmode' : ''}${NV ? ' ch-notif-thread' : ''}${AC ? ' ch-acards-thread' : ''}${PJ ? PJ.cls : ''}"${PJ ? PJ.attr : ''}${TAG ? ` style="--agc:${AGS()?.colour(agentRec(TAG)) || ''}"` : ''}>
       ${CHAT ? chatHead(w, TAG) : ''}
-      <div class="ch-head"><button class="ch-back" data-chback aria-label="Back to threads"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="ti" title="${esc(sub)}">${s && !DL ? `<button type="button" class="ti-b" data-chrename aria-label="Rename thread"><b>${esc(winTitle(w))}</b></button>` : `<b>${esc(AC ? AC.title : NV ? NV.reply.title || NV.item?.title || 'Notification' : DL ? (typeof chanTitle === 'function' ? chanTitle(dailyName(w)) : '# ' + dailyName(w)) : winTitle(w))}</b>${AC ? `<span class="ch-notif-hsrc ch-acards-hsub"><span class="ch-notif-hic" aria-hidden="true">${NV.item ? noteIcon(NV.item) : window.WosBell?.icon || ''}</span>${esc(AC.sub)}</span>` : NV ? `<span class="ch-notif-hsrc"><span class="ch-notif-hic" aria-hidden="true">${NV.item ? noteIcon(NV.item) : window.WosBell?.icon || ''}</span>${esc(NV.item?.source === 'cron' ? 'Scheduled job' : NV.item?.appName || NV.item?.app || 'Notifications')}${NV.item?.time ? ` · ${timeTag(NV.item.time * 1000)}` : ''}</span>` : ''}`}${privTag}${headMark}</div>${chip}${incognitoAction}${typeof inboxHeadHtml === 'function' && s && !isNew ? inboxHeadHtml(w, s) : ''}<span data-slot="thread-header-actions"></span></div>
+      <div class="ch-head"><button class="ch-back" data-chback aria-label="Back to threads"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="ti" title="${esc(sub)}">${s && !DL && !PJ ? `<button type="button" class="ti-b" data-chrename aria-label="Rename thread"><b>${esc(winTitle(w))}</b></button>` : `<b>${esc(AC ? AC.title : NV ? NV.reply.title || NV.item?.title || 'Notification' : DL ? (typeof chanTitle === 'function' ? chanTitle(dailyName(w)) : '# ' + dailyName(w)) : winTitle(w))}</b>${AC ? `<span class="ch-notif-hsrc ch-acards-hsub"><span class="ch-notif-hic" aria-hidden="true">${NV.item ? noteIcon(NV.item) : window.WosBell?.icon || ''}</span>${esc(AC.sub)}</span>` : NV ? `<span class="ch-notif-hsrc"><span class="ch-notif-hic" aria-hidden="true">${NV.item ? noteIcon(NV.item) : window.WosBell?.icon || ''}</span>${esc(NV.item?.source === 'cron' ? 'Scheduled job' : NV.item?.appName || NV.item?.app || 'Notifications')}${NV.item?.time ? ` · ${timeTag(NV.item.time * 1000)}` : ''}</span>` : ''}`}${privTag}${headMark}</div>${chip}${incognitoAction}${typeof inboxHeadHtml === 'function' && s && !isNew ? inboxHeadHtml(w, s) : ''}<span data-slot="thread-header-actions"></span>${PJ ? PJ.head : ''}</div>${PJ ? PJ.bar : ''}
       ${s && !isNew && !CHAT && globalThis.WosThreadTracker?.on() ? globalThis.WosThreadTracker.stripHtml(s.id, TAG) : ''}${s && BOOM() ? BOOM().banner(s.id) : ''}<div class="ch-msgs">${!isNew && window.WosPrivateRoute ? window.WosPrivateRoute.chipHtml(w.thread) : ''}${msgs}${CHAT ? '' : tacts}${fail}</div>${PW ? PW.latestBtn() : ''}${s && !isNew && typeof jumpPillsHtml === 'function' ? jumpPillsHtml() : ''}
-      ${msw ? `<div class="ch-swrow">${msw}<span data-slot="thread-switch-row-end"></span></div>` : '<div data-slot="thread-switch-row-end"></div>'}${CHAT ? '' : quick}<form data-slot="composer-end" data-part="composer" class="ch-compose${hasContent(draft, c.files || []) ? ' has-text' : ''}${String(draft || '').trim() ? ' has-words' : ''}${rpl ? ' has-reply' : ''}" data-chform>${replyBubble(rpl)}${attachTray(c)}<div class="ch-row2"><button type="button" class="ch-attach" data-chattach aria-label="Attach photos or files">${CLIP_SVG}</button><div class="ch-field"><textarea rows="1" placeholder="${!isNew && window.WosModels?.foreignApp?.(s) ? `This chat lives in ${esc(window.WosModels.foreignApp(s))} · reply there` : AC ? `Message ${esc(agentName(TAG))} about the open alert…`: working && !held ? `Steer ${esc(agentName(TAG))}…` : `Message ${esc(agentName(TAG))}`}" enterkeyhint="enter">${esc(draft)}</textarea>${mlabel}</div>${PW ? PW.micBtn(w.id) : ''}${canStop || (typeof oneStop !== 'undefined' && oneStop) ? `<button type="button" class="ch-stop" data-chstop${canStop ? '' : '="watch"'} aria-label="Stop ${esc(window.WizConfig.agent())}"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>` : ''}<button type="submit" class="ch-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form>
+      ${msw ? `<div class="ch-swrow">${msw}<span data-slot="thread-switch-row-end"></span></div>` : '<div data-slot="thread-switch-row-end"></div>'}${CHAT ? '' : quick}${(isNew || PJN) && !CHAT && !NV && !rpl && !pend.length && !INC?.active?.(w.id) && typeof projects !== 'undefined' ? projects?.newPick(w) || '' : ''}<form data-slot="composer-end" data-part="composer" class="ch-compose${hasContent(draft, c.files || []) ? ' has-text' : ''}${String(draft || '').trim() ? ' has-words' : ''}${rpl ? ' has-reply' : ''}" data-chform>${replyBubble(rpl)}${attachTray(c)}<div class="ch-row2"><button type="button" class="ch-attach" data-chattach aria-label="Attach photos or files">${CLIP_SVG}</button><div class="ch-field"><textarea rows="1" placeholder="${!isNew && window.WosModels?.foreignApp?.(s) ? `This chat lives in ${esc(window.WosModels.foreignApp(s))} · reply there` : AC ? `Message ${esc(agentName(TAG))} about the open alert…`: typeof rpl !== 'undefined' && rpl?.task ? 'Reply to task' : PJ ? `Message ${esc(PJ.name)}` : working && !held ? `Steer ${esc(agentName(TAG))}…` : `Message ${esc(agentName(TAG))}`}" enterkeyhint="enter">${esc(draft)}</textarea>${mlabel}</div>${PW ? PW.micBtn(w.id) : ''}${canStop || (typeof oneStop !== 'undefined' && oneStop) ? `<button type="button" class="ch-stop" data-chstop${canStop ? '' : '="watch"'} aria-label="Stop ${esc(window.WizConfig.agent())}"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>` : ''}<button type="submit" class="ch-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form>${PJ ? PJ.side : ''}${TP.html}
     </div>`;
     // A focused composer must never leave the page during a live repaint: iPhone Safari closes the keyboard the
     // moment a focused field is detached and will not reopen it from script, so the owner saw a caret and no
@@ -437,6 +448,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     if (!morphed) keepImgs(el);
     if (el.dataset.draftFor !== dkey) el.dataset.draftFor = dkey; c.draft = draft; c.draftFor = dkey;
     if (el.dataset.notificationId !== (NV?.id || '')) el.dataset.notificationId = NV?.id || '';
+    if (PJ) projects.painted(el);
     syncDocumentThread();
     const nb = el.querySelector('.ch-msgs');
     PW?.position(w, el, nb, { turns, working, notification: NV?.id, notificationScroll });
@@ -446,6 +458,7 @@ window.WizCore.chatsParts.threadpaint = function ({ ACT, actionLabel, agentName,
     watchTracker(w, nb);
     if (hadFocus) { const ta = el.querySelector('textarea'); ta.focus({ preventScroll: true }); ta.setSelectionRange(...(keepRange || [ta.value.length, ta.value.length])); }
     growTa(el.querySelector('textarea'));
+    globalThis.WizCore?.taskLinks?.painted(el); // after the box has its height: the task's view ends where the box begins
     // Re-attaching a field resets its scroll to the top; put the owner's view back where it was.
     if (keepTa && !morphed) keepTa.scrollTop = keepScroll;
     // Desktop renders before revealing its thread pane. Measure once it is visible,

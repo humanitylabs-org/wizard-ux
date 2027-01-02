@@ -33,6 +33,8 @@
  * settings.open, read-only and each behind its own permission, answered field by field (systemOf, aiOf, notesOf, ...).
  * Drafts (wizard-ux issue 3217): drafts.list / drafts.watch / drafts.open (permission drafts.read), the unsent drafts
  * Classic's Inbox shows (its Drafts section and the draft marks on chat rows), without their words unless chats.read.
+ * Inbox or Sent (wizard-ux issue 3271): each chats.list row's `place` is where Classic's own lists put the chat
+ * (WizCore.chatPlaceWord); every Look draws Inbox and Working and keeps Sent behind one button (look-api.js sent.mount).
  *   WosLooks: { API, SWITCH, OPS, PERMS, ownOf(look), on, list(), chosen, active, choose(id, options?), adopt(v), consent(look),
  *               handle(op, args, ctx), chatRows(sessions, live, perms), words(perms), settle() } */
 (() => {
@@ -52,7 +54,7 @@
   const OPS = Object.freeze([
     { op: 'ready', perm: null, args: '', returns: '{ look, shell }', does: 'Say the Look has drawn. Send it within 5 seconds of loading, or Wizard shows Classic for this load.' },
     { op: 'error', perm: null, args: '{ message }', returns: 'true', does: 'Report an uncaught error (look-api.js sends them for you). Three in a minute and Wizard shows Classic for this load.' },
-    { op: 'chats.list', perm: 'chats.list', args: '', returns: '[{ id, title, status, unread, time }]', does: 'The owner\'s chats, newest first: status is ready, working, needs-you or snoozed; time is ms since 1970. No message text (with chats.read each row also has `last`).' },
+    { op: 'chats.list', perm: 'chats.list', args: '', returns: '[{ id, title, status, place, unread, time }]', does: 'The owner\'s chats, newest first: status is ready, working, needs-you or snoozed; place is inbox or sent, exactly as Classic\'s own list places the chat (show inbox and working chats on the main screen, sent ones behind one button: `WizardLook.sent.mount`); time is ms since 1970. No message text (with chats.read each row also has `last`).' },
     { op: 'chats.watch', perm: 'chats.watch', args: '', returns: 'true', does: 'From now on the shell pushes { event: "chats", data: rows } whenever the chats change (rows as chats.list).' },
     { op: 'chats.open', perm: 'chats.open', args: '{ id, anchor? }', returns: 'true', does: 'The shell opens the real thread in its own window over the Look, placed and styled by look.json `windows`; anchor { x, y } (the tapped spot) makes it grow from there. The Look does not see it.' },
     { op: 'compose.open', perm: 'compose.open', args: '{ text? }', returns: 'true', does: 'The shell opens its composer with the text as an unsent draft. The Look never sends.' },
@@ -65,7 +67,7 @@
     { op: 'key', perm: null, args: '{ type, key, code, alt, shift, ctrl, meta, repeat }', returns: 'true', does: 'look-api.js sends this for you: a keydown or keyup with ⌥ (Option / Alt) held, so Wizard\'s own ⌥ keys work while the Look has the keyboard, exactly as in Classic (⌥ held shows the keys of Home and Settings). A key the Look handles itself (it calls preventDefault) stays the Look\'s; plain keys never leave it. Only keys that open or move: ⌥N (needs compose.open), ⌥K (chats.list), ⌥↓ ⌥↑ (chats.open), ⌥O ⌥A ⌥Space ⌥1-0 (apps.open) and the window keys; keys that speak or act on a chat never cross.' },
     { op: 'look.exit', perm: null, args: '', returns: 'true', does: 'Back to Classic (the owner\'s choice becomes Classic).' },
     // Classic's Home cards for a Look (wizard-ux issue 3204): read-only, each field copied by name (SERIALIZE below).
-    { op: 'status.counts', perm: 'chats.list', args: '', returns: '{ ready, working, needs_you, snoozed }', does: 'How many of the owner\'s chats are in each state (the rows chats.list gives, counted).' },
+    { op: 'status.counts', perm: 'chats.list', args: '', returns: '{ ready, working, needs_you, snoozed, inbox, sent }', does: 'How many of the owner\'s chats are in each state (the rows chats.list gives, counted), and how many are in his Inbox and in Sent (a working chat counts in neither).' },
     { op: 'system.get', perm: 'system.read', args: '', returns: '{ cpu, memory, disk: { usedPct, freeGB, totalGB }, warnings: [{ level, text, open }], machines: [{ name, role, online }], at }', does: 'The server reading Home\'s Server card shows: cpu and memory are percent used (null when unknown), warnings are what Home flags (level warn or error; open is the Settings page to pass to settings.open), machines are the computers the Wizard runs work on, as Home names them. No addresses, paths or processes. at is ms since 1970 (0: no reading yet).' },
     { op: 'system.watch', perm: 'system.read', args: '', returns: 'true', does: 'From now on the shell pushes { event: "system", data } (data as system.get) when the reading changes, at most once every 2 seconds.' },
     { op: 'ai.usage', perm: 'ai.read', args: '', returns: '[{ provider, service, account_label, used_pct, unlimited, state, resets_at, at }]', does: 'Each AI subscription as Home\'s AI card shows it: used_pct is the share of this week\'s limit used (null when unknown), unlimited is true with no weekly limit, state is ok, stale (Home shows it as the last known reading), unavailable or signed-out, resets_at and at are ms since 1970 (0: unknown). account_label is the name Home shows; never a key, token or full address.' },
@@ -169,22 +171,30 @@
   }));
 
   /* chats.list rows from the shell's live list: titles and states only. `last` (the newest message preview) only with
-   * chats.read. Archived and hidden threads are not on the owner's list, so they are not on a Look's either. */
+   * chats.read. Archived and hidden threads are not on the owner's list, so they are not on a Look's either.
+   * place (wizard-ux issue 3271): 'inbox' or 'sent', the word Classic's own lists give the chat (core/chats-inboxrows.js
+   * ibPlaceWord over WizCore.inboxIds). Without Chats on the page every chat is Inbox: nothing is ever tucked away unasked.
+   * At most ROWS rows; what is in Inbox or working is never the part left out. */
+  const ROWS = 200, onMain = r => r.place === 'inbox' || r.status === 'working';
   const NEEDS = ['waiting_for_approval', 'unknown', 'failed', 'interrupted'];
   function chatRows(sessions, live, perms) {
     const read = (perms || []).includes('chats.read'), M = globalThis.WizChatsListModel;
-    const rows = [];
+    const rows = [], C = globalThis.WizCore;
+    let ids = null; try { ids = C?.chatPlaceWord && C.inboxIds ? C.inboxIds(live) : null; } catch (_) {}
     for (const s of Array.isArray(sessions) ? sessions : []) {
       if (!isObj(s) || typeof s.id !== 'string' || !s.id || s.hidden || s.archived) continue;
+      try { if (C?.autoArchived?.(s)) continue; } catch (_) {} // in Archived for its age (Smart inbox, wizard-ux issue 3395)
       let status = 'ready';
       try { if (M?.isListWorking?.(s)) status = 'working'; else if (NEEDS.includes(s.status) || s.critical || s.attention?.state === 'needs_you') status = 'needs-you'; else if (s.deferred || live?.dispositionOf?.(s)?.deferred) status = 'snoozed'; } catch (_) {}
       let unread = false; try { unread = !!live?.isNew?.(s); } catch (_) {}
       const time = Date.parse(s.activityAt || s.updatedAt || s.createdAt || '') || 0;
-      const row = { id: s.id, title: String(s.title || 'New chat').slice(0, 120), status, unread, time };
+      let place = 'inbox'; try { if (ids && C.chatPlaceWord(s, ids) === 'Sent') place = 'sent'; } catch (_) {}
+      const row = { id: s.id, title: String(s.title || 'New chat').slice(0, 120), status, place, unread, time };
       if (read) row.last = String(s.preview || '').slice(0, 400);
       rows.push(row);
     }
-    return rows.sort((a, b) => b.time - a.time).slice(0, 200);
+    const newest = (a, b) => b.time - a.time; rows.sort(newest);
+    return rows.length <= ROWS ? rows : [...rows.filter(onMain), ...rows.filter(r => !onMain(r))].slice(0, ROWS).sort(newest);
   }
 
   /* Classic's Home cards for a Look (wizard-ux issue 3204). Every answer is built field by field from the shell's own
@@ -196,8 +206,11 @@
   const msOf = v => { const t = typeof v === 'number' ? v : Date.parse(typeof v === 'string' ? v : ''); return Number.isFinite(t) && t > 0 ? t : 0; };
   const plain = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
   function countsOf(rows) {
-    const out = { ready: 0, working: 0, needs_you: 0, snoozed: 0 };
-    for (const r of Array.isArray(rows) ? rows : []) { const k = r?.status === 'needs-you' ? 'needs_you' : r?.status; if (Object.hasOwn(out, k)) out[k]++; }
+    const out = { ready: 0, working: 0, needs_you: 0, snoozed: 0, inbox: 0, sent: 0 };
+    for (const r of Array.isArray(rows) ? rows : []) {
+      const k = r?.status === 'needs-you' ? 'needs_you' : r?.status; if (Object.hasOwn(out, k)) out[k]++;
+      if (k !== 'working') out[r?.place === 'sent' ? 'sent' : 'inbox']++;
+    }
     return out;
   }
   // R: WosResources. Home's Server card: this server's reading, what it flags, and the machines the Wizard works on.
@@ -532,10 +545,12 @@
   // is a Back at the app's root too.
   const DONE = new Set(['back:', 'back:root', 'back:mono', 'window:x']), INNER = new Set(['back:handled', 'back:hosted']);
   const same = (a = {}, b = {}) => appOf(a) === appOf(b) && a.thread === b.thread && a.desk === b.desk && a.view === b.view;
+  function hearClosed() { if (cur && !cur.offClosed) try { cur.offClosed = shellAdapter()?.onClosed?.(onShellClosed) || null; } catch (_) {} }
   function onShellClosed(how) {
-    const mine = cur, w = mine?.aside; if (!w) return;
+    const mine = cur, w = mine?.aside, h = String(how || '');
+    // Back with the Look itself in front: the Look closes the list it has open (look-api.js, its Sent list), if any.
+    if (!w) { if (mine && !mine.away && h.startsWith('back:')) post({ event: 'back', data: null }); return; }
     clearTimeout(w.t);
-    const h = String(how || '');
     if (w.kind !== 'settings' && DONE.has(h)) w.done = true; // a report right after it (closeWin's) keeps it
     if (INNER.has(h)) w.inner = true;
     if (h === 'back:surface' && w.kind === 'app') w.surface = true;
@@ -578,7 +593,7 @@
     let apps = []; try { apps = sh?.openApps?.() || []; } catch (_) {}
     const w = { kind, id, before, apps, snap: null, t: 0 };
     cur.aside = w; keycaps(false);
-    if (!cur.offClosed) { try { cur.offClosed = sh?.onClosed?.(onShellClosed) || null; } catch (_) { cur.offClosed = null; } }
+    hearClosed();
     paintCog();
   }
   // The shell has opened what the Look asked for: what is in front now is what closing must take away.
@@ -736,7 +751,7 @@
       const r = { round: ['18px', '6px'], square: ['4px', '4px'], pill: ['24px', '24px'] }[b.shape];
       out.push(`${S} .msg .bub{border-radius:${r[0]} !important}${S} .msg.u .bub{border-bottom-right-radius:${r[1]} !important}${S} .msg.a .bub{border-bottom-left-radius:${r[1]} !important}`);
     }
-    if (b?.owner) out.push(`${S} .msg.u .bub{background:${b.owner.bg} !important;color:${b.owner.ink} !important;border-color:transparent !important}`);
+    if (b?.owner) out.push(`${S} .msg.u .bub{background:${b.owner.bg} !important;color:${b.owner.ink} !important;border-color:transparent !important;--wz-owner-message:${b.owner.bg};--wz-on-owner-message:${b.owner.ink}}`); // parts drawn on the bubble (the voice note's button) follow it too
     if (b?.agent) out.push(`${S} .msg.a .bub{background:${b.agent.bg} !important;color:${b.agent.ink} !important;padding:10px 13px !important;max-width:88% !important}`);
     if (w.background) out.push(`${S} :is(.ch-msgs,.st-root){background-image:${cssUrl(w.background)} !important;background-size:cover !important;background-position:center !important}`);
     return out.join('');
@@ -984,7 +999,7 @@
     const c = cur; if (!c || e.source !== c.frame.contentWindow) return;
     const m = e.data; if (!isObj(m) || m.api !== API || typeof m.op !== 'string') return;
     const msgId = typeof m.id === 'string' || typeof m.id === 'number' ? m.id : null;
-    if (m.op === 'ready') { c.ready = true; clearTimeout(c.timer); }
+    if (m.op === 'ready') { c.ready = true; clearTimeout(c.timer); hearClosed(); }
     if (m.op === 'key') { relayKey(m.args); return; } // no answer: a key is fire and forget
     if (m.op === 'error') {
       const now = Date.now(); c.errors = c.errors.filter(t => now - t < ERROR_WINDOW); c.errors.push(now);

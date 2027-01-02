@@ -60,7 +60,7 @@ test('AI Chats and Messages wear the phone shapes, Messages is named Messages, t
     assert.deepEqual(words(m), ['Messages', 'Messages · not open', 'Messages, pinned, not open']);
     const mail = c.row('mail');
     assert.equal(sg(c.glyph(mail)), '', 'Mail keeps its own icon');
-    assert.deepEqual(words(mail), ['Mail', 'Mail', 'Mail, pinned']);
+    assert.deepEqual(words(mail), ['Mail', 'Mail · open', 'Mail, pinned, open']);
     const ids = c.rows().map(r => r.getAttribute('data-app') + (r.getAttribute('data-desk') || ''));
     assert.equal(ids[0], 'messenger');
   } finally { c.done(); }

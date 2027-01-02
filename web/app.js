@@ -983,7 +983,7 @@
       const queued = (snap.custodyId ? [snap.audio] : blobs.length ? blobs : [blob]).map((part, i) => {
         const fl = i === 0 ? files : [];   // attached files ride with the first part only
         if (aim == null && sv?.review) return sendReview(sv, '', part, fl, snap.route, snap.custodyId);
-        if (aim == null && sv?.kind === 'chat thread' && W[sv.id]) return sendChat(sv.id, '', 'voice, aimed at this thread', part, { custodyId: snap.custodyId, sid: sv.thread, route: snap.route, files: fl, seal: i === 0 ? snap.seal || false : false, ...pinSpace(sv), instructions: viewContext(sv.id, 'voice, aimed at this thread', snap) });
+        if (aim == null && sv?.kind === 'chat thread' && W[sv.id]) return sendChat(sv.id, '', 'voice, aimed at this thread', part, { custodyId: snap.custodyId, sid: sv.thread, route: snap.route, files: fl, seal: i === 0 ? snap.seal || false : false, ...(i && globalThis.WizCore?.taskLinks?.keyFor(sv.thread, snap.seal?.reply) ? { task: snap.seal.reply } : {}), ...pinSpace(sv), instructions: viewContext(sv.id, 'voice, aimed at this thread', snap) });
         const sl = i === 0 ? snap.seal : null; // the window is gone: the taken composer still rides with it
         return toAgent('', 'Waiting to send · recording kept', { audio: part, desk: aim, source: 'orb', files: withSealFiles(fl, sl), typed: sl?.text || '', snap })
           .then(item => sl?.done(item));
@@ -1127,4 +1127,6 @@
   }
   /* Who the agent orb talks to, and the app window in front; app-agentorb.js. */
   window.WizCore.appParts.agentorb({ $, agentInfo, APP, appAt, APPS, appVars, armBack, backStep, cancelVoice, CHATS, CHATS_APP, closeDesk, closeSheets, closeWin, deskOf, device, esc, FIELDS, framePage, goDesk, HOME, ico, LIVE, mainChats, openAgentChats, openApp, openChatsFiltered, openChatsList, openSettings, openWin, openWizardThread, orbTapBusy, orbWrap, overviewAdapter, phoneBack, secOf, showChats, startVoice, syncImmersive, toast, track, V, winApp, windowRefreshAdapter });
+  if (window.WizBootPicture?.shown) LIVE?.quietBoot?.();
+  window.WizBootPicture?.done(); // the shell is drawn: the picture of the last list steps aside (core/boot-picture.js)
 })();

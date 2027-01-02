@@ -68,7 +68,7 @@
       "help": "Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name."
     },
     "usage": {
-      "help": "Resources (AI usage on older builds): Home's bars, the server's CPU, memory and disk and what each AI account has left; tap a bar for details."
+      "help": "Resources (AI usage on older builds): what's left of each AI account, CPU, memory and storage; tap a row for details."
     },
     "schedules": {
       "help": "Schedules: jobs the agent runs on a timer (e.g. a daily summary), with their next and last run, Run now, New schedule and Import from Hermes.",
@@ -245,13 +245,13 @@
       }
     },
     "phones": {
-      "help": "Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again. Turn off device access leaves Tailscale (asks; chats stay).",
+      "help": "Device access: connect a phone (scan the QR). Your phones: each with last seen and Unpair (removes it on Tailscale). Pair another phone shows the code again.",
       "controls": {
         "Device access": null,
         "Your phones": null,
         "Pair another phone": "opens the pairing pane again",
         "Turn off": null,
-        "Turn off device access": "asks to confirm, then every device loses access until you connect one again"
+        "Turn off device access": "asks, then every device loses access (chats stay); if the installer runs Tailscale it only opens Tailscale, to remove devices there"
       }
     },
     "connections": {
@@ -370,9 +370,17 @@
     }
   },
   "switches": {
-    "wizard/mac-style-notifications": {
-      "help": "Mac-style cards.",
-      "where": "Settings › Try new features › Notifications like a Mac"
+    "wizard/box-status": {
+      "help": "Read-only box_* tools.",
+      "where": "Settings › Try new features › Box status"
+    },
+    "wizard/usb-phone": {
+      "help": "usb_phone_* tools.",
+      "where": "Settings › Try new features › USB phone"
+    },
+    "wizard/scheduled-app-checks": {
+      "help": "Timed read of one app. You approve.",
+      "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
       "where": "Settings › Appearance › Desktop"
@@ -403,7 +411,7 @@
       "where": "Settings › AI › Setup"
     },
     "wizard/offline-replies": {
-      "help": "Text and voice, sent on reconnect.",
+      "help": "Sends on reconnect.",
       "where": "Settings › Try new features › Reply while offline"
     },
     "wizard/lookup-own-context": {
@@ -411,7 +419,7 @@
       "where": "Settings › Try new features › Ask AI checks notes"
     },
     "wizard/keep-chats-offline": {
-      "help": "Saves chats for offline.",
+      "help": "For offline.",
       "where": "Settings › Chats & app screens › Keep chats on this device"
     },
     "wizard/smart-inbox": {
@@ -419,28 +427,44 @@
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
     "wizard/projects": {
-      "help": "Folders as projects.",
+      "help": "They come first.",
       "where": "Settings › Try new features › Projects"
     },
     "wizard/quick-file-share": {
-      "help": "Share on file cards; Messages + takes chat files.",
+      "help": "Share on file cards; Messages + too.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
+    },
+    "wizard/done-collapsed": {
+      "help": "Tap to open.",
+      "where": "Settings › Try new features › Done chats in one line"
     },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"
     },
     "wizard/chat-tab": {
-      "help": "A chat with your agent beside Inbox and Sent.",
+      "help": "One agent chat.",
       "where": "Settings › Try new features › Chat beside Inbox and Sent"
     },
     "wizard/answers-in-inbox": {
-      "help": "Once, with the verdict.",
+      "help": "With the verdict.",
       "where": "Settings › Try new features › Answers to your questions in Inbox"
     },
     "wizard/offers-lapse": {
-      "help": "Ignored offers lapse.",
+      "help": "They lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
+    },
+    "wizard/access-levels": {
+      "help": "One AI for each.",
+      "where": "Settings › Try new features › Pick an AI per kind of work"
+    },
+    "wizard/external-drive": {
+      "help": "Photos to USB.",
+      "where": "Settings › Try new features › Set up an external drive"
+    },
+    "wizard/disk-space": {
+      "help": "Clears caches, warns.",
+      "where": "Settings › Try new features › Keep the disk from filling up"
     },
     "wizard/desktop-bottom-bar": {
       "help": "Any width.",
@@ -463,7 +487,7 @@
       "where": "Settings › Try new features › Phone steps in Devices"
     },
     "wizard/app-files-lock": {
-      "help": "Can the agent edit app files.",
+      "help": "Agent edits app files?",
       "where": "Settings › Privacy"
     },
     "wizard/app-links": {
@@ -471,7 +495,7 @@
       "where": "Settings › Try new features › Links open in apps"
     },
     "wizard/looks": {
-      "help": "Whole-window Looks.",
+      "help": "Whole windows.",
       "where": "Settings › Try new features › Looks"
     },
     "wizard/compact-settings": {
@@ -510,13 +534,13 @@
     "view:home": {
       "name": "Home",
       "help": "The start screen: Working, Ready, Resources bars, your apps.",
-      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house at the left of the top bar (⌥`)",
-      "phone": "Home in the bottom bar. Hold the Messenger tile to pin another app there; a sideways swipe on the Apps tile flips between your last two apps"
+      "desktop": "AI apps view: close the open chat (✕, Esc or ⌥`) for the empty Home: message box, orb, pinned apps; Desks view: the house, top left (⌥`)",
+      "phone": "Home in the bottom bar. Hold the Messenger tile to pin another app; swipe the Apps tile sideways for your last two apps"
     },
     "view:chats": {
       "name": "Chats",
       "help": "Agent chats: Inbox, Sent, Archived; Search, Filter (sorts too). + New chat. Hold or right-click a chat: Pin, Rename, Mark unread, Snooze, Archive/Restore.",
-      "desktop": "AI apps view: the chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
+      "desktop": "AI apps view: chats sidebar on the left (search ⌥K, + New chat ⌥N); Desks view: the Inbox count in the top bar (⌥I)",
       "phone": "Chats in the bottom bar, or hold the orb and say 'chats'"
     },
     "view:work": {
@@ -558,7 +582,7 @@
     "view:apps": {
       "name": "Apps",
       "help": "Every installed app, with search; each opens on its own desk (desktop AI apps view: a panel beside the chat).",
-      "desktop": "AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest and Get more; Tidy closes apps unused for 24 h, with Undo); any view: search (⌥Space)",
+      "desktop": "AI apps view: the Apps column on the right (pinned apps, then open ones; + Add an app lists the rest; Tidy closes apps unused for 24 h); any view: search (⌥Space)",
       "phone": "swipe the orb up"
     },
     "view:store": {
@@ -609,7 +633,7 @@
     },
     "layout:apps": {
       "name": "Apps view",
-      "help": "A view where every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps."
+      "help": "Every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps."
     },
     "layout:orb": {
       "name": "Orb view",
@@ -627,23 +651,23 @@
     },
     {
       "name": "Desks (phone) / desktops",
-      "help": "Separate spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks."
+      "help": "Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks."
     },
     {
       "name": "Phone orb",
-      "help": "Tap: talk to Wizard (tap again to send). Hold: a command for the phone (e.g. 'calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach."
+      "help": "Tap: talk to Wizard (tap again to send). Hold: a command for the phone ('calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach."
     },
     {
       "name": "Spaces",
-      "help": "Named groups of chats you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom)."
+      "help": "Named chat groups you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom)."
     },
     {
       "name": "Snooze and Archive",
-      "help": "From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings either back. One-tap Snooze parks it at Ready's bottom."
+      "help": "From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom."
     },
     {
       "name": "Update card",
-      "help": "At the top of Settings (and a small pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress."
+      "help": "At the top of Settings (and a pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress."
     },
     {
       "name": "My skin",
@@ -653,7 +677,7 @@
   "howTo": {
     "Turn on a new feature (or get them first)?": "Settings › About & updates › Channel › For testers (if not already), then Settings › Try new features › the feature's switch.",
     "Turn on Channels?": "Nothing to turn on: in Chats tap Folders (Inbox · Folders · Sent); your channels and General are there. (Older boxes: Channels / Activity tabs at the top.)",
-    "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (checks and updates apps every hour).",
+    "Make Wizard update automatically?": "Settings › About & updates › Updates › Automatic (installs overnight, never during a chat). For apps: Settings › About & updates › Apps › Automatic (updates apps every hour).",
     "Is my Mac app (Wizard for Mac) up to date?": "Wizard for Mac only: Settings › About & updates › Wizard for Mac shows its version; Check for updates, Update and restart (a ready one), Download (a full release).",
     "Update now?": "When an update is ready, the card at the top of Settings shows Install (or Install now); tap it. 'Interface updated · Reload' just reloads the screen.",
     "Use Wizard on my phone?": "Settings › Phones & devices: scan its QR code with the Wizard phone app (needs Tailscale).",
@@ -668,7 +692,18 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Credential cards": "on for all.",
+    "Wizard menu under its name": "on for all.",
+    "Open chat bar": "on for all.",
+    "Background chats listed": "on for all.",
+    "Reply to one task": "on for all.",
+    "Apps beside AI Chats": "on for all.",
+    "Softer unread rows": "on for all.",
+    "Rail AI usage": "on for all.",
+    "Resources show what's left": "on for all.",
+    "Lines between drafts": "on for all.",
     "Archive on the Sent tab": "on for all.",
+    "Clearer unread rows and a waiting mark": "on for all.",
     "Radio lists for stacked questions": "on for all.",
     "Pick a time for Set a reminder": "on for all.",
     "Accent reply buttons": "on for all.",
@@ -745,6 +780,8 @@
     "Folders instead of tags": "on for all.",
     "Orb sees what you watch": "on for all.",
     "App header": "on for all.",
+    "Notifications like a Mac": "on for all.",
+    "App ×": "on for all.",
     "Choose what buzzes your phone": "on for all.",
     "Full screen Exit capsule": "on for all.",
     "Orb in every app": "on for all.",

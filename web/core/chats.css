@@ -66,7 +66,7 @@ html.wos-doc-scroll .wos-doc-thread .ch-latest { position: fixed; bottom: calc(v
 html.wos-doc-scroll :is(#dock,.general-voice,.pill) { position: fixed; }
 
 .ch-custody-notice { display:block; flex-basis:100%; padding:8px 12px; color:var(--muted, #c4b8d2); font-size:12px; line-height:1.4; }
-.ch-compose > .ch-custody-notice { margin-bottom:12px; }
+.ch-compose > .ch-custody-notice { flex:none; order:-1; } /* above the draft, as core/graceful-restart.css (issue 3292) */
 .voice > .ch-custody-notice { position:absolute; bottom:calc(var(--safe-b, 0px) + var(--dock-h, 64px) + 18px); left:16px; right:16px; background:var(--bg, #160f24); border:1px solid var(--line, #433453); border-radius:12px; }
 .dbar > .ch-custody-notice { position:absolute; bottom:calc(100% + 8px); left:12px; max-width:440px; background:var(--bg, #160f24); border-radius:12px; }
 /* ---------- Chats: native Wizard client ---------- */
@@ -228,6 +228,7 @@ html:root .msg.a .ch-tweak .ch-tweak-upd button { padding: 6px 14px; border: 1px
 .msg.a .ch-rcard[hidden] { display: none; }
 .msg.a .ch-rend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; }
 .msg.a .ch-rend .rless { margin-left: auto; min-height: 30px; }
+.msg.a .ch-rend .ch-rend-ask { flex: 1 1 12em; min-width: 0; font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
 /* Reply buttons on the folded summary (wizard-os issue 1071, on for everyone): only while folded. */
 html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 .msg.a .ch-rquick { display: grid; gap: 8px; }
@@ -273,15 +274,19 @@ html:root .msg.a .ch-rquick > .ch-rb { margin: 0; }
 a.fchip { color: inherit; text-decoration: none; }
 .fimg img { display: block; max-width: 220px; max-height: 260px; border-radius: 12px; object-fit: cover; }
 .vnote { display: flex; align-items: center; gap: 10px; min-width: 200px; max-width: 260px; padding: 2px 4px 2px 0; text-align: left; color: inherit; --p: 0; }
-.vnote .vp { flex: 0 0 auto; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); }
-.vnote .vp svg { width: 16px; height: 16px; fill: #6b3cf0; margin-left: 2px; }
+/* The button is the bubble turned inside out: ink circle, bubble-coloured glyph, so it reads on every skin (the pair is AA,
+ * tests/owner-message-surface). Play and pause share one grid cell, so neither pushes the other off centre (wizard-ux#3389). */
+.vnote .vp { flex: 0 0 auto; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--wz-on-owner-message); }
+.vnote .vp > * { grid-area: 1 / 1; }
+.vnote .vp svg { width: 22px; height: 22px; fill: var(--wz-owner-message); stroke: var(--wz-owner-message); stroke-width: 2.2; stroke-linejoin: round; }
+.vnote .vp i { display: none; box-sizing: border-box; width: 14px; height: 14px; border: solid var(--wz-owner-message); border-width: 0 4.5px; border-radius: 1px; }
 .vnote.playing .vp svg { display: none; }
-.vnote.playing .vp i { display: block; width: 12px; height: 14px; border-left: 4px solid #6b3cf0; border-right: 4px solid #6b3cf0; }
+.vnote.playing .vp i { display: block; }
 .vnote .vw { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .vnote .vt { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 650; }
 .vnote .vt svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.vnote .vbar { position: relative; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .28); overflow: hidden; }
-.vnote .vbar b { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); background: #fff; border-radius: 3px; }
+.vnote .vbar { position: relative; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--wz-on-owner-message) 28%, transparent); overflow: hidden; }
+.vnote .vbar b { position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 100%); background: var(--wz-on-owner-message); border-radius: 3px; }
 .vnote .vd { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .85; min-width: 30px; text-align: right; }
 
 /* ---------- Unsent bubbles in a thread ---------- */
@@ -791,6 +796,8 @@ body > .mviewer { position: fixed; z-index: 200; }
 /* Resumable upload progress (core/uploads.js): a thin bar along the chip's foot, a % on photo tiles. */
 /* Opinionated: Archive header selector for the auto-archive age. */
 .ch-arch-sel { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px 10px; font-size: 12.5px; color: var(--ink-3); }
+.ch-fsheet .ch-arch-sel { padding: 0 4px 4px; font-size: var(--wz-text-sm, 0.8125rem); color: var(--ink); }
+.ch-fsheet .ch-arch-sel select { min-height: 44px; padding: 4px 12px; }
 .ch-arch-sel select { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line-2); border-radius: 10px; padding: 4px 8px; }
 /* Opinionated: Compact list hides previews. */
 .ch-list.compact .ch-row .pv { display: none; }
@@ -1123,27 +1130,37 @@ html:root .ch-jump-arr { font-size: 0.9375rem; line-height: 1; }
 html:root .ch-thread:has(.ch-reply.ch-reply-q) .ch-jump.down { bottom: var(--ch-over-compose, 142px); }
 html:root.wos-doc-scroll .wos-doc-thread .ch-jump { position: fixed; z-index: 51; }
 html:root.wos-doc-scroll .wos-doc-thread .ch-jump.down { bottom: calc(var(--wos-doc-compose, 84px) + var(--wos-doc-switch, 0px) + max(var(--safe-b, 0px), var(--wos-doc-bottom, 0px)) + 12px); }
+/* Unfolded on a phone, the ask takes its own full-width lines under the chip and buttons, not a narrow column between them. */
+@media (max-width: 640px) {
+  html:root .ch-needs-line.open .ch-needs-ask { flex: 1 0 100%; order: 1; }
+  html:root .ch-needs-line.open .ch-needs-also { order: 2; }
+  html:root .ch-needs-line.open .ch-needs-from { order: 3; }
+  html:root .ch-needs-line.open .ch-needs-done { margin-left: auto; }
+}
+/* On a phone the ask gets the room the button's tick and the padding took. */
+@media (max-width: 640px) {
+  html:root .ch-thread .ch-needs-line { column-gap: 6px; }
+  html:root .ch-needs-line .ch-needs-more { padding: 0 6px; }
+  html:root .ch-needs-line .ch-needs-done { padding: 0 10px; }
+  html:root .ch-needs-line .ch-needs-done svg { display: none; }
+}
 /* Needs you in the thread (wizard-ux issue 1331, part of Channels since issue 1358): the amber line above the message that asks, with Mark done beside
  * it; Mark done is the strong button only where a Needs you is open, and Archive turns quiet (a rare action now). */
-html:root .ch-needs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 6px; padding: 4px 0 4px 10px; border-left: 2px solid var(--amber); font-size: 0.8125rem; line-height: 1.35; }
+html:root .ch-needs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 12px 0 6px; padding: 4px 0 4px 10px; border-left: 2px solid var(--amber); font-size: 0.8125rem; line-height: 1.35; }
 html:root .ch-needs-line .ch-post-st.needs { flex: none; }
-html:root .ch-needs-ask { flex: 1 1 12em; min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; }
-/* What the ask is about and where it came from (wizard-ux issue 3058): the item's title over its ask, each other open item
- * on its own row, and "From an earlier reply · <age>" (a tap goes to that reply) when an earlier reply raised it. */
-html:root .ch-needs-what { flex: 1 1 12em; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
-html:root .ch-needs-what .ch-needs-ask { flex: none; }
-html:root .ch-needs-ti { color: var(--ink); font-weight: 600; }
-html:root .ch-needs-oask { color: var(--ink-2); }
-html:root .ch-needs-also { flex: 1 0 100%; display: flex; min-width: 0; padding-top: 4px; border-top: 1px solid var(--wz-border); }
+/* One compact row (wizard-ux issue 3224): chip, the ask on one line (a tap unfolds it, full text on hover), "+N more", Mark done.
+ * The ask shrinks instead of wrapping, so the row never breaks; opened rows and "From an earlier reply" sit under it. */
+html:root .ch-needs-ask { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+html:root .ch-needs-line.open .ch-needs-ask { white-space: normal; overflow-wrap: anywhere; }
+html:root .ch-needs-more { flex: none; min-height: 24px; padding: 0 8px; border: 1px solid var(--wz-border); border-radius: 99px; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; white-space: nowrap; cursor: pointer; }
+html:root .ch-needs-ask:focus-visible, html:root .ch-needs-more:focus-visible, html:root .ch-needs-also:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+html:root .ch-needs-also { flex: 1 0 100%; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+html:root .ch-needs-also.open { white-space: normal; overflow-wrap: anywhere; }
 html:root .ch-needs-from { flex: 1 0 100%; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; text-align: left; }
-html:root .ch-rcard-needs { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 0.8125rem; line-height: 1.35; overflow-wrap: anywhere; }
-/* In the card's column the line's full-width basis would be a height (issue 3093: rows overlapped the summary): rows take their own height. */
-html:root .ch-rcard-needs .ch-needs-also { flex: none; }
 html:root button.ch-needs-from { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-/* Open items fold after two rows (wizard-os issue 1688): one quiet tap line shows the rest, so the reply stays on screen. */
-html:root .ch-needs-more { flex: 1 0 100%; align-self: flex-start; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 0.75rem; text-align: left; cursor: pointer; }
-html:root .ch-rcard-needs .ch-needs-more { flex: none; }
-html:root .ch-needs-more:focus-visible { outline: 2px solid var(--violet-2); outline-offset: 2px; }
+/* The reply card: "+N more" beside its state chip, the opened rows under it (issue 3224). */
+html:root .ch-rcard-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html:root .ch-rcard-needs { display: grid; gap: 2px; min-width: 0; font-size: 0.8125rem; line-height: 1.35; }
 html:root .ch-needs-done, html:root .ch-tacts button.ch-tact-md { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 99px; background: var(--wz-accent); color: var(--wz-base); font-weight: 700; cursor: pointer; }
 html:root .ch-needs-done { flex: none; min-height: 30px; padding: 0 12px; font-size: 0.8125rem; }
 html:root .ch-needs-done svg, html:root .ch-tacts button.ch-tact-md svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -1295,13 +1312,17 @@ html:root .ch-list .ch-ib-wrap { position: relative; display: flex; align-items:
 html:root .ch-list .ch-ib-wrap + .ch-ib-wrap { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wz-border) 70%, transparent); }
 html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row { flex: 1; min-width: 0; height: auto; min-height: 72px; box-sizing: border-box; align-items: center; gap: 12px; padding: 8px 52px 8px 12px; border-radius: 0; background: transparent; }
 html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row::after { content: none; }
-html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row:hover { background: color-mix(in srgb, var(--wz-text) 5%, transparent); }
+/* Hover only where there is a pointer to move away (humanitylabs-org/wizard-ux#3278): a touch screen keeps :hover on
+ * the last tapped row, which then looked brighter than an unread one. */
+@media (hover: hover) { html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row:hover { background: color-mix(in srgb, var(--wz-text) 5%, transparent); } }
 html:root .ch-list .ch-ib-wrap > .ch-row.ch-ib-row:active { background: color-mix(in srgb, var(--wz-text) 9%, transparent); }
 /* humanitylabs-org/wizard-ux#3146 (on for everyone since show-and-tell 18 Dec 2026, switch wizard/nebula-inbox-surfaces
  * removed): in Nebula, with no Look worn, the Inbox (its pill on) and a folder's list (not Archived) wear four
  * surfaces instead of one flat row fill: the header and the window behind the rows sit on the skin's base and
- * window material, and each row's wrapper paints Panel or Card by its row's real unread class ch-ib-u, so an
- * unread Needs you chat gets the unread fill too and keeps its status dot. The row button keeps its own
+ * window material, and each row's wrapper paints Panel or the unread fill by ch-ib-cu, the Inbox count's own rule, so
+ * an unread Needs you chat or alert gets the unread fill too and keeps its status dot. The unread fill is #201A34, the
+ * softer plum of wizard-ux#3338 (show-and-tell 29 Dec 2026, switch wizard/soft-unread-rows removed; before it #231A45 from
+ * #3278, first Card #17102D). The row button keeps its own
  * translucent hover, pressed and selected washes on top. Sent, other skins and a worn Look stay untouched. */
 html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)):not(#_) {
   background: linear-gradient(var(--sk-win), var(--sk-win)), var(--bg);
@@ -1315,8 +1336,8 @@ html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[dat
 html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap:not(#_) {
   background: color(srgb 0.0627 0.0431 0.1294);
 }
-html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap:has(> .ch-ib-row.ch-ib-u):not(#_) {
-  background: color(srgb 0.0902 0.0627 0.1765);
+html:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b > .ch-ib-wrap.ch-ib-cu:not(#_) {
+  background: color(srgb 0.1255 0.1020 0.2039);
 }
 html:root .ch-list .ch-ib-av { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; line-height: 1; background: var(--wz-surface-raised); color: var(--wz-text); overflow: hidden; }
 html:root .ch-list .ch-ib-av svg, html:root .ch-list .ch-ib-av .ag-sig { width: 30px; height: 30px; border-radius: 50%; font-size: 0.875rem; }
@@ -1387,3 +1408,31 @@ html:root .ch-quick:has(+ .ch-compose.has-text) { display: none; }
 .ch-pvrow .pv-err { display: block; font-style: normal; color: var(--ink-3); }
 .ch-pvrow button { border: 1px solid var(--line-2); background: transparent; color: var(--ink); border-radius: 99px; padding: 5px 12px; font: inherit; cursor: pointer; }
 .ch-pvrow .pv-save { background: var(--accent, var(--ink)); color: var(--bg); border-color: transparent; }
+
+/* The open chat stands out from unread chats (wizard-ux#3424; Robert's own UX change, on for everyone since
+ * show-and-tell 1 Jan 2027). Desktop only, in the AI apps pane and the Desks list: the row the list marks as open
+ * (`.cur`, core/chats-listpaint.js rowCur; in Drafts the draft that is open) wears a bar, 2 x 22 px and 4 px from its
+ * left edge, over a fill clearly stronger than the unread one (an open draft keeps its own fill). Nebula has its own
+ * two colours; every other skin, and a worn Look, uses its accent. */
+html[data-shell="desktop"]:root .ch-list {
+  --ocb-bar: var(--wz-accent, var(--violet-2));
+  --ocb-fill: color-mix(in srgb, var(--ocb-bar) 20%, transparent);
+  --ocb-time: color-mix(in srgb, var(--wz-text) 50%, var(--wz-text-muted));
+}
+html[data-shell="desktop"][data-skin="nebula"]:not([data-look]):root .ch-list {
+  --ocb-bar: color(srgb 0.7255 0.6078 1);
+  --ocb-fill: color(srgb 0.1922 0.1412 0.3176);
+  --ocb-time: color-mix(in srgb, var(--wz-text) 25%, var(--wz-text-muted));
+}
+html[data-shell="desktop"]:root .ch-list .ch-row-wrap.cur > .ch-row:not(#_):not(#_) { background: var(--ocb-fill); border-radius: 12px; }
+html[data-shell="desktop"]:root .ch-list :is(.ch-row-wrap, .ch-draft).cur { position: relative; }
+html[data-shell="desktop"]:root .ch-list :is(.ch-row-wrap, .ch-draft).cur::after {
+  content: ""; position: absolute; z-index: 1; left: 4px; top: calc(50% - 11px); width: 2px; height: 22px; border-radius: 1px;
+  background: var(--ocb-bar); pointer-events: none;
+}
+/* The icon circle's rim where the row has one (layouts/ai-apps/desktop.css): the same tint, 14% -> 24%. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.cur .ch-ib-av:is(.ch-ib-ti, .ch-ib-subj):not(#_):not(#_):not(#_) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-ib-tint, var(--ch-ti)) 24%, transparent);
+}
+/* The quiet time keeps its contrast on the stronger fill (as the mockup has it); an unread row's accent time is left alone. */
+html[data-shell="desktop"]:root .ch-list .ch-row-wrap.cur > .ch-row:not(.unread) time:not(#_):not(#_) { color: var(--ocb-time); }

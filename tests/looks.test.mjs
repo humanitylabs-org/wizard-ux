@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { createDocument } from './fixtures/mini-dom.mjs';
 import { render, OUT } from '../tools/build-looks-doc.mjs';
 import { recorder, runRecording } from './fixtures/source-slice.mjs';
+import { skinPage, colour, contrast } from './fixtures/r8A-skin-paint.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const LOOKS = read('web/core/looks.js');
@@ -126,8 +127,8 @@ test('chats.list never carries message text without chats.read; with it, rows ca
   await p.settle(); p.attach();
   const rows = (await p.send('chats.list')).result;
   assert.deepEqual(json(rows), [
-    { id: 's1', title: 'Drafting', status: 'working', unread: false, time: Date.parse('2026-12-16T10:00:00Z') },
-    { id: 's2', title: 'Pick a date', status: 'needs-you', unread: true, time: Date.parse('2026-12-16T09:00:00Z') },
+    { id: 's1', title: 'Drafting', status: 'working', place: 'inbox', unread: false, time: Date.parse('2026-12-16T10:00:00Z') },
+    { id: 's2', title: 'Pick a date', status: 'needs-you', place: 'inbox', unread: true, time: Date.parse('2026-12-16T09:00:00Z') },
   ]);
   assert.ok(!JSON.stringify(rows).includes('SECRET'));
   // chats.open only for a chat chats.list could name (s3 is archived): refused before the shell is asked.
@@ -136,6 +137,13 @@ test('chats.list never carries message text without chats.read; with it, rows ca
   assert.equal((await pp.send('chats.open', { id: 's3' })).error, 'not-found');
   const withRead = p.L.chatRows(p.ctx.WizLive.sessions, p.ctx.WizLive, ['chats.list', 'chats.read']);
   assert.equal(withRead[0].last, 'SECRET draft');
+});
+
+test('a chat Auto-archive took (Smart inbox, wizard-ux#3395) is not on the Look\'s list, like an archived one', async () => {
+  const p = shellPage({ stored: { id: 'pasture', at: 1, options: {} } });
+  await p.settle(); p.attach();
+  p.ctx.WizCore = { ...p.ctx.WizCore, autoArchived: s => s.id === 's2' };
+  assert.deepEqual(json((await p.send('chats.list')).result).map(r => r.id), ['s1']);
 });
 
 test('no ready within 5 s drops to Classic with a notice naming the Look; the choice is kept', async () => {
@@ -572,6 +580,21 @@ test("the windows style is written into the Look's one theme sheet, scoped to th
   assert.ok(!/@import|expression|javascript:/.test(css));
   p.L.choose('classic'); await p.settle();
   assert.equal(p.document.getElementById('wos-look-theme'), null, 'Classic: stock windows');
+});
+
+// wizard-ux issue 3389: a Look paints the owner's bubble in its own colours, and the voice note's button follows them.
+test("the voice note's button and progress line read on the owner's bubble of every shipped Look", async () => {
+  const note = '<div class="ch-msgs"><div class="msg u"><div class="bub"><button class="vnote"><span class="vp"><svg></svg><i></i></span><span class="vbar"><b></b></span></button></div></div></div>';
+  for (const id of SHIPPED) {
+    const p = shellPage({ stored: { id, at: 1, options: {} }, index: { looks: SHIPPED }, extra: { [`https://box.test/wizard-os-home/looks/${id}/look.json`]: JSON.parse(read(`web/looks/${id}/look.json`)) } });
+    await p.settle();
+    const look = p.document.getElementById('wos-look-theme')?.textContent || '', owner = JSON.parse(read(`web/looks/${id}/look.json`)).windows.bubbles.owner;
+    const page = skinPage('nebula', 'desktop', note, { extra: [look], attrs: { 'data-look': id, 'data-look-away': '' } });
+    const paint = (sel, prop) => colour(page.value(page.doc.querySelector(sel), prop).replace(/ !important$/, '')), bubble = paint('.msg.u .bub', 'background'), circle = paint('.vnote .vp', 'background');
+    assert.deepEqual(bubble, colour(owner.bg), `${id}: the Look's own bubble`);
+    assert.ok(contrast(circle, bubble) >= 4.5, `${id}: the circle on the bubble`); assert.ok(contrast(paint('.vnote .vp svg', 'fill'), circle) >= 4.5, `${id}: the triangle on its circle`);
+    assert.ok(contrast(paint('.vnote .vbar b', 'background'), bubble) >= 4.5, `${id}: the progress line`);
+  }
 });
 
 // A phone's status bar (wizard-ux issue 3174): the Look's frame starts below it (looks.css --lk-top), so a window opened

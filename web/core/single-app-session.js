@@ -52,7 +52,7 @@
     return new Promise(done => {
       if (window.WizCore.appParts?.chatsswitchDesk) return done();
       const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
-      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      const u = new URL('app-chatsswitch.js', document.baseURI); if (release) u.searchParams.set('v', window.WizFileVersions?.of(u) || release);
       s.src = u.href; s.onload = s.onerror = () => done(); document.head.appendChild(s);
     }).then(() => {
       const make = window.WizCore.appParts?.chatsswitchDesk;
@@ -89,7 +89,7 @@
         const box = document.createElement('div'); box.hidden = true; box.dataset.orbStandIn = ''; box.append(c, f); document.body.append(box);
       }
       const s = document.createElement('script'), release = document.querySelector('meta[name="wos-release"]')?.content || '';
-      const u = new URL('orb.js', document.baseURI); if (release) u.searchParams.set('v', release);
+      const u = new URL('orb.js', document.baseURI); if (release) u.searchParams.set('v', window.WizFileVersions?.of(u) || release);
       s.src = u.href;
       s.onload = () => { if (standIn) try { window.Orb?.sleep?.(true); } catch (_) {} done(typeof window.Orb?.create === 'function'); };
       s.onerror = () => { orbLib = null; done(false); };
@@ -383,12 +383,29 @@
   function toast(icon, text) { const el = document.getElementById('toast'); el.textContent = text; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1400); }
   // Reuse the shared link/media utilities, but never their desk-placement action.
   // Wisdom's selection Search uses window.open; without this guard it is a dead tap in Android.
+  const notHere = () => toast('!', 'Use your device Home to switch apps');
   const links = window.WizLinks?.mount({ parent:document.body, mode:'sheet', popups:true, allowURL:u => {
     if (!u || (u.origin === location.origin && (policy.isShell(u.href) || /%(?:2f|5c|2e|25)/i.test(u.pathname)))) {
-      toast('!', 'Use your device Home to switch apps'); return false;
+      notHere(); return false;
     }
     return true;
   } });
+  // A link to another Wizard app opens that app over this one, with its services, in both boundary modes (wizard-ux issue
+  // 3410). False: not an installed app's page, the sheet takes it.
+  const openOther = url => {
+    const at = links.state();
+    return (at.open && at.url === new URL(url, location.href).href) || window.WizLinks.popup?.(url) === true; // a double tap opens it once
+  };
+  if (links) links.route = openOther;
+  // Wizard's own links (core/deeplink.js route asks here, as this window has no shell handlers): ?open=<app>&page= opens
+  // the app; Wizard itself, a chat or an app that is not installed can't open here, and it says so.
+  window.WizCore.oneAppLink = u => {
+    const DL = window.WizCore.deeplink, d = DL.parse(u.href), target = d?.open ? registry.APP[d.open] : null;
+    if (!links || !target?.url) return notHere();
+    const page = DL.pageOf(target, d.page), to = page || target.url;
+    if (target.id !== (app?.id || id)) { if (!openOther(to)) links.open(to); return; }
+    links.close(); if (page) window.__wosSessionGo(page); // this window's own app
+  };
   // EXTEND the single-app host, REUSE the real Chats host. No nested shell, workspace or second composer.
   const threadWindow = { id:wid, appId:id, app:'frame', thread:null };
   // Send to Wizard (core/share-wizard.js, wizard-ux issue 1745): the app's Forward to Wizard sends through this real
@@ -410,7 +427,7 @@
       title: w => policy.displayName(app || {id, name:'Thread'}),
       viewContext: (_, how = 'text') => ({kind:'thread', appId:threadWindow.appId}),
       visible: () => frame?.isConnected ? [wid] : [], front: () => wid,
-      openLink: url => links?.open(url),
+      openLink: url => links && (openOther(url) || links.open(url)),
       captureBusy: () => !!window.WizAppCapture?.getState?.()?.active,
     }) || null;
     chats?.bind(win);
@@ -429,6 +446,14 @@
     const target = frame;
     window.WizPinDoc.extras().then(() => { hostChats(); if (frame === target && target?.isConnected) chats?.openHosted(wid, target, sid, opts); });
     return true;
+  }
+  // An app's item in a new unsent chat, over the app like its threads: an app on its own page has no other window for it.
+  function contextDraft(...what) {
+    if (chats) return chats.draftOver(wid, frame, ...what);
+    if (!slim) throw new Error('Chats unavailable');
+    const target = frame; // before the Chats host has arrived: opens once it has, as slimThread
+    window.WizPinDoc.extras().then(() => { hostChats(); if (frame === target && target?.isConnected) chats?.draftOver(wid, target, ...what); }).catch(() => toast('!', 'This chat can’t be opened right now'));
+    return Object.freeze({ kind: 'unsent-draft', id: null, sent: false });
   }
   win.addEventListener('click', e => {
     if (!chats?.isHosted(wid)) return;
@@ -518,6 +543,8 @@
     return 'root'; // Android always consumes, including repeated root Back.
   };
   window.WizAppServices?.guardBack(() => { window.__wosNativeBack(); return true; }, toast);
+  // The slim page loads edge-back.js after the app: guardBack found none yet.
+  if (slim) window.WizPinDoc.arrived().then(() => window.WizEdgeBack?.install({ back: window.__wosNativeBack }));
   window.WizCore.bridge?.handle({ back:window.__wosNativeBack, dictation: text => { if (chats?.isHosted(wid)) chats.insertText(wid, text); } });
   /* App windows (wizard-os issue 650): the Android app opens this window for a link to a page
    * of this app with ?app-path= (a new window) or __wosSessionGo (an open one). Only a page inside the app is followed. */
@@ -531,7 +558,7 @@
     if (!app || !frame || typeof path !== 'string' || !policy.within(path, app.url)) return false;
     checkpoint();
     if (chats?.isHosted(wid)) chats.threadBack(threadWindow);
-    try { window.WizAppServices?.expectLoad?.(frame); } catch (_) {}
+    try { window.WizAppServices?.expectLoad?.(frame, path); } catch (_) {}
     frame.src = new URL(path, location.origin).href;
     return true;
   };
@@ -584,7 +611,7 @@
     if (typeof syncAppOrb === 'function') syncAppOrb();
     const mountedFrame = frame;
     detach = window.WizAppServices?.attach(frame, { appId:next.id || id, path:next.url,
-      openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts),
+      openThread: (sid, opts) => chats?.openHosted(wid, frame, sid, opts) === true || slimThread(sid, opts), openContextDraft: (...what) => contextDraft(...what),
       isVisible: () => !!frame?.isConnected && !chats?.isHosted(wid) && frame === mountedFrame && document.visibilityState === 'visible',
       isFront:() => frame === mountedFrame && mountedFrame.isConnected && !chats?.isHosted(wid) && document.visibilityState === 'visible' && document.hasFocus(),
       back: () => { window.__wosNativeBack(); return true; }, readingStorage:localStorage });

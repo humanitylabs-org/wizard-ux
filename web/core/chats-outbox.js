@@ -22,7 +22,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
    * by its opening words. One whose send was attempted but whose receipt was lost (attempts > 0) matches
    * the same file IDs, or the exact same words in a user turn made after it was written. A queued one that never left
    * the phone never matches: sending the same words twice on purpose keeps both (Codex P2 on #418). */
-  function echoed(turns, p) {
+  function echoed(turns, p) { // p.inHistory: only its own row counts, not a newer answer
     const us = turns.filter(t => t.u && !t.u.localId).map(t => t.u).concat(turns.flatMap(t => t.steers || []).filter(u => !u.localId));
     const files = (p.files || []).filter(f => f && f.id);
     const sameFiles = u => files.length && files.every(f => (u.files || []).some(x => x.id === f.id));
@@ -30,9 +30,12 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // run folds it into its summary (James, 1 Nov 2026: the voice note sat below the reply that answered it). Once a
     // final answer newer than the send is on screen, an accepted steer has been read; queued steers still wait for
     // their own run and keep matching by words.
-    if (p.state === 'sent' && p.steered && !p.steerQueued && isFinite(p.sentAt)
+    if (!p.inHistory && p.state === 'sent' && p.steered && !p.steerQueued && isFinite(p.sentAt)
         && turns.some(t => t.a && t.a.final && !t.a.failed && isFinite(t.a.at) && t.a.at > p.sentAt + 10e3)) return true;
-    if (p.state === 'sent') return us.some(u => sentMatch(u, p));
+    // A steer is read when the run gets to it, minutes later behind a long step, and may share Hermes' row with the next
+    // one; the Agent Service's replay of an unread one comes later still (issue 3461). Its words decide, not the clock.
+    if (p.state === 'sent') return us.some(u => sentMatch(u, p) || (p.steered && isFinite(u.at) && u.at >= (p.createdAt || p.sentAt) - 10e3
+      && (files.length ? sameFiles(u) : typeof KIT !== 'undefined' && !!KIT.steerHas?.(u.text, KIT.tapsOf ? KIT.tapsOf(p.text).text : p.text))));
     if (!['queued', 'sending', 'waiting', 'unconfirmed'].includes(p.state) || !(p.attempts > 0) || p.steerRunId) return false;
     const t = String(typeof KIT !== 'undefined' && KIT.tapsOf ? KIT.tapsOf(p.text).text : p.text || '').trim(), after = u => isFinite(u.at) && u.at >= (p.createdAt || 0) - 10e3; // made after this message was written (10 s for clock skew)
     return us.some(u => after(u) && (files.length ? sameFiles(u) && (!t || String(u.text || '').trim().includes(t)) : !!t && String(u.text || '').trim() === t));
@@ -62,12 +65,12 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   function reconcileSent(turns, pending, session) {
     const out = turns.slice(), start = t => t.at ?? t.later?.at ?? t.work?.[0]?.at ?? t.a?.at;
     for (const p of pending) {
-      if (p.state !== 'sent' || p.steerQueued || (p.runId && (session?.reconnect?.runId === p.runId || session?.lastRunKey === `wizard-saved-retry-${p.runId}`)) || echoed(turns, { ...p, steered: false }) || retryShown(turns, p)) continue;
+      if (p.state !== 'sent' || p.steerQueued || (p.runId && (session?.reconnect?.runId === p.runId || session?.lastRunKey === `wizard-saved-retry-${p.runId}`)) || echoed(turns, { ...p, inHistory: true }) || retryShown(turns, p)) continue;
       const at = p.sentAt || p.createdAt;
       if (!isFinite(at) || (!p.text && !p.files?.length)) continue;
       // A Thread tracker quote rides with the local copy so its header shows at once (canonical history carries it as the marker).
       const quote = p.reply?.quote ? KIT.reply.clean(p.reply) : null;
-      const u = { text: p.text || '', files: p.files || [], images: [], at, localId: p.id, ...(quote ? { reply: quote } : {}) };
+      const u = { text: p.text || '', files: p.files || [], images: [], at, localId: p.id, ...(p.steered ? { waiting: true } : {}), ...(quote ? { reply: quote } : {}) };
       if (p.steered) {
         const target = out.findLastIndex(t => start(t) <= at + 10e3 && (!t.a || t.a.at >= at - 10e3));
         if (target >= 0) { out[target] = { ...out[target], steers: [...(out[target].steers || []), u] }; continue; }
@@ -86,7 +89,9 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
   }
   function retireLanded(sid, turns) {
     let gone = false;
-    if (OUTBOX && turns.length) for (const p of OUTBOX.forThread(sid)) if (p.state === 'sent' && echoed(turns, { ...p, steered: false })) { OUTBOX.landed(p.id); gone = true; }
+    // The Agent Service's copy of a waiting steer goes when the run ends, read or not: only Hermes' row retires ours.
+    turns = turns.map(t => t.steers?.some(u => u.waiting) ? { ...t, steers: t.steers.filter(u => !u.waiting) } : t);
+    if (OUTBOX && turns.length) for (const p of OUTBOX.forThread(sid)) if (p.state === 'sent' && echoed(turns, { ...p, inHistory: true })) { OUTBOX.landed(p.id); gone = true; }
     return gone;
   }
   function pendingState(p, s) {
@@ -100,6 +105,9 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // for the connection says "Waiting to send" with a clock, and can be edited or deleted before it goes.
     const offline = OUTBOX?.offlineReplies?.() ? offlineState(p, s) : '';
     if (offline) return offline;
+    // Held while WizardOS updates (issue 3393): it goes by itself afterwards, so no Retry.
+    const updateHold = OUTBOX?.updateHold?.(p);
+    if (updateHold) return `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(updateHold)}</span>`;
     // The phone has no network (issue 3140): a message on its way waits calmly, with no retry or Troubleshooter; it
     // sends by itself the moment the device is back online (outbox.js holds it meanwhile).
     if (['waiting', 'queued'].includes(p.state) && !OUTBOX?.voiceWait?.(p) && window.WizReach?.offline?.()) return `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(window.WizReach.savedOffline)}</span>`;
@@ -107,7 +115,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     // The box's voice is down, Wizard is up (issue 2592): the note waits for voice, not for the connection.
     const voiceWait = OUTBOX?.voiceWait?.(p);
     if (voiceWait) return `<span class="pst wait">${esc(voiceWait)}</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry now</button>`;
-    if (p.state === 'waiting') return `<span class="pst wait">${esc(p.steerWaitSince ? (/^(Queued|Waiting) · /.test(p.error || '') ? p.error : 'Queued · sends when the current reply can take it') : reachLabel('send'))}</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry now</button>${troubleshoot}`;
+    if (p.state === 'waiting') return `<span class="pst wait">${esc(p.steerWaitSince ? (/^(Queued|Waiting) · /.test(p.error || '') ? p.error : 'Queued · sends when the current reply can take it') : OUTBOX?.routeWait?.(p) || reachLabel('send'))}</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry now</button>${troubleshoot}`;
     const agent = esc(window.WizConfig.agent());
     if (p.state === 'sent') {
       // Admission is not delivery: keep the saved request held through its automatic resend.
@@ -123,6 +131,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
       return `<span class="pst ok">${label}</span><button type="button" class="pbtn ghost" data-obdismiss="${esc(p.id)}">Dismiss</button>`;
     }
     const upl = (p.files || []).filter(f => PEND?.isPending(f.id)).length;
+    if (upl && OUTBOX.uploadStuck?.(p)) return `<span class="pst wait">Upload isn’t getting through · still trying</span><button type="button" class="pbtn" data-obretry="${esc(p.id)}">Retry</button><button type="button" class="pbtn ghost" data-obdiscard="${esc(p.id)}">Discard</button>`;
     if (upl) return `<span class="pst">${upl === 1 ? 'Uploading attachment…' : `Uploading ${upl} attachments…`}</span>`;
     return `<span class="pst">${p.steerRunId && !p.attempts ? 'Steering…' : 'Sending…'}</span>`;
   }
@@ -137,7 +146,7 @@ window.WizCore.chatsParts.outbox = function ({ ch, CH, CHECK_SVG, elOf, esc, H, 
     const recover = H.recoverUnsent && (p.audio || p.audioFile || p.body) ? `<button type="button" class="pbtn ghost" data-obrecover="${id}">Recover</button>` : '';
     if (p.state === 'failed') return p.offlineQueued ? `<span class="pst fail">Couldn’t send · ${esc(p.error || 'Wizard didn’t take it')}</span>${OUTBOX.canRetry(p) && !window.WosModels?.foreignApp?.(s) ? `<button type="button" class="pbtn" data-obretry="${id}">Retry</button>` : ''}${edit}${recover}${del || `<button type="button" class="pbtn ghost" data-obdismissfailed="${id}">Dismiss</button>`}` : '';
     if (!OUTBOX.offlineWaiting(p)) return '';
-    const label = `<span class="pst wait ob-waiting">${CLOCK_SVG}Waiting to send</span>`;
+    const label = `<span class="pst wait ob-waiting">${CLOCK_SVG}${esc(OUTBOX.updateHold?.(p) || 'Waiting to send')}</span>`;
     return p.state === 'waiting' ? label + edit + del : label;
   }
   function pendingHtml(p, c, s) {

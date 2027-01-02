@@ -19,6 +19,7 @@
     "wizard/offers-lapse",
     "wizard/attention-triage",
     "wizard/working-in-inbox",
+    "wizard/done-collapsed",
     "wizard/chat-tab",
     "wizard/answers-in-inbox",
     "wizard/voice-call",
@@ -31,7 +32,13 @@
     "wizard/offline-replies",
     "wizard/compact-settings",
     "wizard/projects",
-    "wizard/quick-file-share"
+    "wizard/quick-file-share",
+    "wizard/scheduled-app-checks",
+    "wizard/disk-space",
+    "wizard/external-drive",
+    "wizard/access-levels",
+    "wizard/usb-phone",
+    "wizard/box-status"
   ],
   "defaults": [],
   "promotedDefaults": [],

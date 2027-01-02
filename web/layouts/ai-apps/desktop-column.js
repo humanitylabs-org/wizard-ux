@@ -8,7 +8,7 @@
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
 import { CHATS, viewChrome } from '../apps/chrome.js';
 import { svgIcon } from './parts.js';
-export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top }) {
+export function columnPart({ api, desks, doc, el, feedBox, icon, keepChats, shade, side, top }) {
   // a slow app: its placeholder in the panel's place from the first frame
   const pLoad = el('div', 'aad-pload', { 'aria-live': 'polite' }); pLoad.hidden = true;
   const pLoadT = el('span', 'aad-pload-t'); pLoad.append(el('span', 'aad-pload-i'), el('i', 'aad-pload-s', { 'aria-hidden': 'true' }), pLoadT);
@@ -127,7 +127,7 @@ export function columnPart({ api, desks, doc, el, feedBox, icon, shade, side, to
   // the + sheet in three levels and room under hosted apps for the floating orb, from the shared view chrome; the orb's
   // spot (its centre, its size) lets an app's own bottom tabs go either side of it
   const orbSpot = () => { const r = orbBox.getBoundingClientRect?.(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2, d: orbBox.offsetWidth || r.width } : null; };
-  const chrome = viewChrome(api, { openIds: () => desks().map(d => d.id), orb: orbSpot });
+  const chrome = viewChrome(api, { openIds: () => desks().map(d => d.id), orb: orbSpot, opening: keepChats });
   const near = (a, b) => a === b || (!!a && !!b && Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.d - b.d) < .5);
   const orbAt = { done: false, slot: null, home: null };   // where placeOrb last put the orb (round 11)
   return { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList };

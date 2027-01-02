@@ -199,7 +199,7 @@
     const detachBoundary = window.WizBrowserBoundary?.enabled ? window.WizBrowserBoundary.attach(frame, { home: appHome(url) }) : null;
     const stopNav = detachBoundary ? (st.boundaryNav = true, trackNav(st)) : null;
     // A sandboxed document that answers on a new channel learns a pending shell update, as a connecting one does.
-    const onBoundaryReady = () => { if (available && boundaryLive(st)) window.WizBrowserBoundary.notice(frame, 'update', { available }); reloadOwn(st); };
+    const onBoundaryReady = () => { if (available && boundaryLive(st)) window.WizBrowserBoundary.notice(frame, 'update', { available }); reloadOwn(st); edgeTell(st); };
     if (detachBoundary) frame.addEventListener('wizard:boundary-ready', onBoundaryReady);
     const detachServices = st.detach;
     st.detach = () => { detachReading?.(); stopNav?.(); detachBoundary?.(); if (detachBoundary) frame.removeEventListener('wizard:boundary-ready', onBoundaryReady); detachServices(); queueSweep(); };
@@ -931,6 +931,7 @@
     const doc = source.document;
     if (st.doc && st.doc !== doc) reset(st);
     st.doc = doc; if (client !== undefined) st.client = client; st.lastAlive = Date.now();
+    edgeTell(st);
     const check = () => { if (!valid(st, doc)) throw fault('App frame is no longer authorized'); st.lastAlive = Date.now(); };
     const shareAlive = () => frames.get(st.frame) === st && st.frame.isConnected && valid(st, st.doc);
     const hold = (reason, options = {}) => {
@@ -1055,7 +1056,8 @@
       nav: Object.freeze({ threadAgents: true, threadDrafts: true,
       back() { check(); return navBack(st); },
       openContextDraft(data) { check(); return contextDraft(st, data); },
-      openThread(id, opts) { check(); return threadOpen(st, id, opts, hostedThreadAuthorized(st)); } }),
+      openThread(id, opts) { check(); return threadOpen(st, id, opts, hostedThreadAuthorized(st)); },
+      hasThread(id, agent) { check(); return threadHas(st, id, agent, hostedThreadAuthorized(st)); } }),
       share: Object.freeze({ text(data) {
         check();
         if (data?.url && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(String(data.url))) {
@@ -1199,6 +1201,20 @@
   // The document a fresh-data ask is for: the connected same-origin document, or, for a sandboxed app (browser
   // boundary), the verified document now answering on its channel (its generation).
   const freshDocOf = st => st.doc || (boundaryLive(st) ? 'boundary:' + window.WizBrowserBoundary.gen(st.frame) : null);
+  /* The iPhone's edge swipe in an app's window (core/edge-back.js, issue 3404): only the shell knows where the frame sits
+   * and how far Text size zooms it, so it says how much of the edge strip the frame covers: to each new document, and
+   * again when that changes (checked every second, and at once after a resize or a move). Nothing off iOS. */
+  function edgeTell(st) {
+    const doc = window.WizEdgeBack?.on ? freshDocOf(st) : null; if (!doc) return;
+    const px = window.WizEdgeBack.reach(st.frame);
+    if (st.edgeDoc === doc && st.edgePx === px) return;
+    if (valid(st, st.doc)) { try { st.frame.contentWindow.postMessage({ type: 'wizard:app:edge', version: VERSION, px }, ORIGIN); } catch (_) { return; } }
+    else if (!boundaryLive(st) || !window.WizBrowserBoundary.notice(st.frame, 'edge', { px })) return;
+    st.edgeDoc = doc; st.edgePx = px;
+  }
+  const edgeTick = () => { for (const st of frames.values()) edgeTell(st); };
+  (window.WizCore?.tick?.every || ((ms, fn) => setInterval(fn, ms)))(1000, edgeTick);
+  for (const type of ['resize', 'pointerup', 'transitionend', 'animationend']) addEventListener(type, edgeTick, true);
   function freshTick(now = Date.now()) {
     if (document.hidden) return;
     for (const st of frames.values()) {
@@ -1326,11 +1342,13 @@
       if (!armed && navigator.userActivation?.isActive) { history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true; }
       if (!watcher && 'CloseWatcher' in window) { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; consume(); setTimeout(arm, 0); }; }
     }
+    window.WizEdgeBack?.install({ back: consume });
     rootArm = arm; document.addEventListener('pointerdown', arm, true);
     addEventListener('popstate', e => {
       if (e.state?.__wizardApp?.version === VERSION) return;
       armed = false;
-      consume(); history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true;
+      if (!window.WizEdgeBack?.lately()) consume(); // not a second step for the edge swipe edge-back.js already took
+      history.pushState({ ...history.state, __wizardShellGuard: true }, ''); armed = true;
     });
   }
   // Only a trusted installed catalog capability admits app voice input.
@@ -1405,7 +1423,7 @@
     try { return !!app && new URL(app.url, location.href).href === st.url.href; } catch (_) { return false; }
   }
   /* Media viewer, Back, thread links and the Update ready reload plan: core/app-services-windows.js. */
-  const { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadOpen, updateFrames } = window.WizCore.servicesParts.windows({ apps, changed, fault, frames, from, ORIGIN, reconcile, uid, valid, VERSION, within });
+  const { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadHas, threadOpen, updateFrames } = window.WizCore.servicesParts.windows({ apps, changed, fault, frames, from, ORIGIN, reconcile, uid, valid, VERSION, within });
   /* Closed means closed (James, 19 Oct 2026). Each shell reports the app ids that still have a window after a
    * close; any app outside that set loses its microphone at once (its take is saved for recovery, never
    * discarded). Hidden desks, Back and frame reloads keep the window, so they never reach this. */
@@ -1640,6 +1658,7 @@
       if (method === 'nav.back') return navBack(st);
       if (method === 'nav.openContextDraft') return !!contextDraft(st, args);
       if (method === 'nav.openThread') return threadOpen(st, args?.id, args?.opts, hostedThreadAuthorized(st, true));
+      if (method === 'nav.hasThread') return threadHas(st, args?.id, args?.agent, hostedThreadAuthorized(st, true));
       throw fault('Not available');
     });
     window.WizBrowserBoundary.onReset(frame => {
@@ -1662,7 +1681,8 @@
     });
   }
   // The shell is about to load a page in this window itself (location.replace keeps src as it was): see trackNav.
-  const expectLoad = frame => { const st = frames.get(frame); if (st) st.navExpect = true; };
+  // `url`: where it goes, so a new `#place` in the same document keeps the page's channel (browser-boundary.js moving).
+  const expectLoad = (frame, url) => { const st = frames.get(frame); if (!st) return; st.navExpect = true; window.WizBrowserBoundary?.moving?.(frame, url); };
   window.WizAppServices = Object.freeze({ bindHold, tookHold, expectLoad, fresh: Object.freeze({ tick: freshTick, tool: freshTool, look: lookTick }), voiceCommand, runVoiceCommand, authorized: frame => { const st = frames.get(frame); return valid(st, st?.doc); }, version: VERSION, claimShare, attach, connect, back, home, guardBack, ownsThreadLink, appsClosed, trackOpenApps,
     titlebar: Object.freeze({ render: renderTools }),
     menu: Object.freeze({ of: menuOf, onBar: menuOnBar }), // an app's own bar-tile menu (wizard-ux issues 2854, 2860)

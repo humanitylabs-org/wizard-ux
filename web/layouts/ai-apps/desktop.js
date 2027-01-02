@@ -88,6 +88,7 @@ import { keysPart } from './desktop-keys.js';
 import { modesPart } from './desktop-modes.js';
 import { gbarPart } from './desktop-gbar.js';
 import { lookOwns, panesPart, twoSides } from './desktop-panes.js';
+import { railmeterPart } from './desktop-railmeter.js';
 import { readyPart } from './desktop-ready.js';
 import { sectionsPart } from './desktop-sections.js';
 import { sidebarPart } from './desktop-sidebar.js';
@@ -282,13 +283,16 @@ export default function desktop(api) {
   const { agentName, appName, badgeText, cancelBtn, field, findBtn, foot, fuel, head, khMarks, lit, newBtn, rail, readSessions, scroll, searchBox, setBtn, side, titleOf, togBtn, ttAgent, ttDots, wsBtn, wsName } = sidebarPart({ aadVars, actOn, api, desks, el, icon, LKINDS });
   /* The rail's Wizard switcher, the agent choices, the Channels pane and another Chats look; layouts/ai-apps/desktop-sidetabs.js. */
   let gbarApi = null;   // the global title bar (wizard-ux issue 3219), made below once the orb's parts exist
-  const { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintView, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: sidetabsLate } = sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar: () => gbarApi, head, icon, one, oneSplit, panes, rail, readSessions, scroll, side });
+  const { cBack, chanTitle, cTop, cX, FEED, feedBox, feedOn, modeBars, oneBack, paintAgents, paintChan, paintClose, paintView, pClose, pIcon, pName, pTools, pTop, pX, rFind, rList, rNew, rSet, rTog, rWs, shade, sName, sTop, top, tt, windowMode, bindLate: sidetabsLate } = sidetabsPart({ aadVars, actOn, api, el, flip, foot, gbar: () => gbarApi, head, icon, one, oneSplit, panes, rail, readSessions, root, scroll, side });
   // (in memory only: after a reload in full screen, Esc goes to tiled)
   var fullFrom = 'tiled';
   /* The window arrangement buttons and the Mac title-bar strip; layouts/ai-apps/desktop-modes.js. */
   const { macHoles, paintModes, bindLate: modesLate } = modesPart({ aadVars, api, cTop, cX, doc, el, gbar: () => gbarApi, MODE_LABELS, modeBars, panes, pTop, pX, root, sTop, top, windowMode });
   /* A slow app's placeholder, the apps column on the right and the orb's place; layouts/ai-apps/desktop-column.js. */
-  const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, shade, side, top });
+  // An app picked in the Apps column (a row or its + sheet) with AI chats alone, not in its own Full screen: AI chats
+  // stays, on the left (wizard-ux issue 3341)
+  const keepChats = id => { if (!gbarApi?.chatsFull?.()) globalThis.WosAppRail?.beside?.(id); };
+  const { chrome, cv, fb, fitOrbGlyph, hBack, hMid, near, orbAt, orbBox, orbBtn, paintOrbIdentity, pLoad, pLoadT, scene, tidyBtn, tidyS, tidyW, toast, toastU, toastW, vChats, vChatsN, vOne, vtAll, vtFoot, vtList } = columnPart({ api, desks, doc, el, feedBox, icon, keepChats, shade, side, top });
 
   /* ---------- the sidebar's width: open, the rail, or open over the page (narrow) ---------- */
   let folded = api.storage.get('folded') === true, peek = false;
@@ -297,13 +301,14 @@ export default function desktop(api) {
   let oneList = true, oneLast = null, oneSeen, oneWas = false, oneWide = false;
   // A chat docked beside an app panel needs that room: there the sidebar keeps the old 900 px breakpoint, so the app
   // is never squeezed to nothing between the docked chat and the open-apps column (Codex review on PR 1313).
-  // (sides swapped, wizard-ux issue 3245: AI chats' half can be too small for the list beside its chat, as a narrow window is)
+  // (sides swapped, wizard-ux issue 3245: a window with no room for the list, its chat and the app is a narrow one too)
   const tight = () => typeof fitSide === 'function' && fitSide() === 'rail';
   const narrow = () => (globalThis.innerWidth || 1440) < (root.dataset.aadChat && root.dataset.aadSplit ? CROWDED_FROM : DOCKED_FROM) || tight();
-  // (peek: the list shown over the page, by ◫ on a narrow window or by a chat's Back wherever the list is not beside it:
-  // narrow, folded to the rail, or full screen)
-  const peekable = () => narrow() || folded || panes.get().mode === 'full';
-  const sideWant = () => one() ? (pane ? 'none' : oneSplit() ? 'open' : oneList ? 'full' : 'none') : peek && peekable() ? 'over' : narrow() || folded ? 'rail' : 'open';
+  // (peek: the list shown for the moment, by ◫ on a narrow window or by a chat's Back wherever the list is not beside it:
+  // over the page in a narrow window or full screen; folded in a wide one it docks beside the chat, wizard-ux issue 3306)
+  const covers = () => narrow() || panes.get().mode === 'full';
+  const peekable = () => covers() || folded;
+  const sideWant = () => one() ? (pane ? 'none' : oneSplit() ? 'open' : oneList ? 'full' : 'none') : peek && peekable() ? (covers() ? 'over' : 'open') : narrow() || folded ? 'rail' : 'open';
   // Archive on the open chat: the next chat while the list (or its rail) is beside it; narrower than ONE.split the
   // window shows the list or the chat, so it goes back to the list like the phone (wizard-ux issue 2626)
   api.sessions.listBeside?.(() => !one() || oneSplit(), () => { if (one() && !pane && !oneSplit() && !oneList) { oneList = true; paintTop(); } });
@@ -334,6 +339,7 @@ export default function desktop(api) {
   }
   function toggleSide() {
     focusLeave();
+    if (one()) return;   // (one app at a time has no ◫: its keys must not fold the list a later split opens, wizard-ux issue 3306)
     if (narrow() || peek) { peek = !peek; if (peek) offPeek = api.back.push(() => { peek = false; offPeek = null; paintSide(); }); else { offPeek?.(); offPeek = null; } }
     else { folded = !folded; api.storage.set('folded', folded); }
     if (q) setSearch(false);
@@ -419,7 +425,7 @@ export default function desktop(api) {
   // (until he pins or unpins, the defaults follow the installed list: it can still be empty on the first paint)
   let pinsStored = api.storage.get('pins'), pins = pinsFrom(pinsStored, installedIds(), waitingIds());
   /* An app's quick actions, the apps grid and a chat row; layouts/ai-apps/desktop-appmenu.js. */
-  const { chatRow, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: appmenuLate } = appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, waitingIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek });
+  const { chatRow, closeApp, openAppMenu, paintHome, placeHome, refreshPins, setPins, bindLate: appmenuLate } = appmenuPart({ aadVars, api, canPin, chanTitle, closeAll, closeMenu, closeWs, desks, el, goApp, home, homeComposer, icon, installedIds, waitingIds, khMarks, openMenu, root, scene, setSearch, ttAgent, ttDots, unpeek });
   focusLate({ openAppMenu });
   let menu = null, offMenuBack = null;
   function openMenu(wrap, s, at = null) {
@@ -429,7 +435,7 @@ export default function desktop(api) {
     const card = el('div', 'aad-pop aad-rowmenu', { role: 'menu', 'aria-label': s.title });
     for (const [k, w0] of acts) {
       const it = el('button', 'aad-pop-i' + (k === 'done' ? ' is-file' : ''), { type: 'button', role: 'menuitem', 'data-act': k });
-      it.append(icon(k), el('span', '', { text: k === 'pin' && s.pinned ? 'Unpin' : w0 }));
+      it.append(icon(k), el('span', '', { text: k === 'pin' && s.pinned ? 'Unpin' : k === 'move' && globalThis.WizCore?.projectsOn?.() ? 'Move to project…' : w0 }));
       // the row goes on this frame; the later pass reconciles
       api.listen(it, 'click', () => { closeMenu(); api.sessions.act(s.id, k); readSessions(); paintList(true); api.after(120, () => { readSessions(); paintList(true); }); });
       card.append(it);
@@ -493,7 +499,10 @@ export default function desktop(api) {
   // (4 Nov 2026) the gauge reads the AI usage feed directly and keeps it polling while the foot shows
   const ownFuel = () => fuelOf(api.aiUsage?.state?.(), api.aiUsage?.provider?.());
   api.aiUsage?.live?.(foot);
-  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, pg => { unpeek(); api.desk.settings(pg); }, ownFuel); headFit.paintRing(); };
+  const openUsage = pg => { unpeek(); api.desk.settings(pg); };
+  /* The meter at the foot of the Apps column instead of the ring (wizard-ux issue 3326); layouts/ai-apps/desktop-railmeter.js. */
+  const { meterOn, paintMeter, disposeMeter } = railmeterPart({ api, el, root, vtFoot, before: vtSet, own: ownFuel, open: () => { closeMenu(); closeWs(); openUsage('usage'); }, lookOwns, changed: () => { paintFuel(); gbarApi?.paintGbar(); } });
+  const paintFuel = () => { fuelSig = gaugeInto(doc, fuel, fuelSig, openUsage, meterOn() ? null : ownFuel); headFit.paintRing(); paintMeter(); };
   function paintBadges() {
     paintFuel();
     paintVt();
@@ -563,7 +572,7 @@ export default function desktop(api) {
   let manual = api.storage.get('vtManual') === true;
   let vtDrawn = '';
   /* The open-apps column: its rows, moving them and dragging to rearrange; layouts/ai-apps/desktop-tabs.js. */
-  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs });
+  const { closeDesk, dropTo, oneApp, paintOneChats, paintTools, paintVt, bindLate: tabsLate } = tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, keepChats, metaOf, one, oneBar, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide, root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs });
   appmenuLate({ dropTo, paintVt });
   let winsDesk = null, winsN = 0;
   // An app showing its companion (Video Editor's video + Feedback) takes the full width, as if Wider were
@@ -600,7 +609,7 @@ export default function desktop(api) {
   const noteTitle = () => notificationSurface()?.notificationTitle || 'Notification';
   let dropped = null;   // the panel just hidden for Home / Focus while the route still names its app
   /* The app beside a chat after a reload, the split and a channel feed in the chat column; layouts/ai-apps/desktop-split.js. */
-  const { lookCheck, paintSplit, bindLate: splitLate } = splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps });
+  const { lookCheck, paintSplit, bindLate: splitLate } = splitPart({ aadVars, anim, api, applySizes, appName, appTile, chatsEl, cTop, cX, desks, doneLoading, FEED, feedBox, flip, focusFrame, homeComposer, host, markUsed, one, orbBox, paintClose, paintModes, paintTools, paneModel, paneWins, pIcon, placementOf, pName, pTop, pX, retileSoon, root, sName, sTop, syncSide, top, waitLoaded, watchPaneWins, wsps });
   // The post last opened from the feed (its row or its Reply), and the channel it was opened in.
   let fromFeed = null;
   /* A post opened from a channel feed and the way back to it; layouts/ai-apps/desktop-feed.js. */
@@ -612,7 +621,7 @@ export default function desktop(api) {
   // the panel hides (the app keeps running on its desk): back to the chat (docked) or Home
   let closing = null, exitMotion = null;
   /* Hiding the app panel, closing the chat column and Back; layouts/ai-apps/desktop-closing.js. */
-  const { chatBack, closeChat, hidePanel, listBack, setWide, bindLate: closingLate } = closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus });
+  const { chatBack, closeChat, hidePanel, listBack, setWide, bindLate: closingLate } = closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, pClose, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus });
   modesLate({ setSize, setWide });
   homeLate({ hidePanel });
   tabsLate({ closeChat, hidePanel, setWide });
@@ -701,7 +710,7 @@ export default function desktop(api) {
   let focusStash = null;
   function focusIn() {
     readSessions();
-    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized } };
+    focusStash = { folded, thread: chatThread === NOTE ? (stepAt && stepAt.startsWith('notif:') ? stepAt : null) : chatThread === FEED ? null : chatThread, app: pane ? { id: pane.id, desk: Number(pane.desk) } : null, wide, widths: { ...sized }, split: pane ? globalThis.WosAppRail?.putAway?.() : null };
     closeAll(); closeFly(); closeTidy(); closeMenu(); closeWs(); if (q) setSearch(false); unpeek();
     if (pane || docked) goHome();
     folded = true;
@@ -715,6 +724,7 @@ export default function desktop(api) {
     retileSoon();
     if (st.thread) { noteWant = st.thread.startsWith('notif:'); stepAt = st.thread; api.sessions.open(st.thread); }
     if (st.app) api.after(st.thread ? 400 : 0, () => {
+      globalThis.WosAppRail?.bringBack?.(st.split); // (the split it was in, wizard-ux issue 3323)
       const d = desks().find(x => x.desk === st.app.desk && x.id === st.app.id); goApp(st.app.id, d ? d.desk : null);
       if (st.wide) api.after(500, () => setWide(true));
     });
@@ -780,7 +790,7 @@ export default function desktop(api) {
   return () => {
     offAppKeys?.();
     offFrameKeys?.();
-    gbarApi?.disposeGbar(); headFit.off(); barKeep.off(); delete wsBtn.wizMenuMore;
+    gbarApi?.disposeGbar(); headFit.off(); disposeMeter(); barKeep.off(); delete wsBtn.wizMenuMore;
     offPanes(); for (const v of paneVars) root.style.removeProperty(v);
     for (const k of ['aadPaneSide', 'aadDockEdge', 'aadPaneTiled', 'aadMode', 'aadAppSide']) delete root.dataset[k];
     swapMo?.disconnect(); ownMo?.disconnect();

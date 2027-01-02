@@ -204,5 +204,40 @@ window.WizCore.liveParts.streams = function ({ AG, iso, L, otherAgent, PEND, PEN
       if (late.length) withdrawSends(OB, late).then(r => { for (const id of r.started) L.stop(id).catch(() => {}); L.emit(); }).catch(() => {});
     }
   }
-  return { applyStopMarks, pendingFor, STOP_MARK_MS, STOP_MARKS, withdrawSends };
+  /* A chat leaves Working for a wait only on its run's own word (wizard-ux issue 3462). The list the box answers can be
+   * seconds old, and an approval can clear by itself, so a chat sat in Inbox as waiting while its run worked on. A row
+   * the list calls waiting is asked about by its run id: a run that says it is going keeps the row Working, whatever
+   * the list still says; one that says it waits goes to Inbox at once; no answer leaves the list's word. Asked again
+   * while the list says waiting: every 1.5 s for a minute, then every 15 s. s.listWait is the list's own word. */
+  const WAITING = ['waiting_for_approval', 'unknown'], GOING = ['queued', 'accepted', 'started', 'submitting', 'running', 'stopping'];
+  const WAITS = new Map(); // runId -> { sid, since, going }
+  function waitApply(s) {
+    const word = s.listWait || s.status;
+    if (!s.runId || !WAITING.includes(word)) { if (s.runId) WAITS.delete(s.runId); delete s.listWait; return; }
+    let w = WAITS.get(s.runId);
+    if (!w) {
+      const was = L.sessionFor?.(s.id, s.agent || '') || L.session(s.id); // the row on screen until now
+      w = { sid: s.id, since: Date.now(), going: !!was && was !== s && was.runId === s.runId && GOING.includes(was.status) };
+      WAITS.set(s.runId, w);
+      const runId = s.runId; setTimeout(() => askWait(runId, w), 0); // once the new rows are the list (L.run finds the agent there)
+    }
+    if (w.going) { s.listWait = word; s.status = 'running'; } else if (s.listWait) { s.status = word; delete s.listWait; }
+  }
+  async function askWait(runId, w) {
+    if (WAITS.get(runId) !== w) return;
+    const rows = () => [L.sessions, ...Object.values(L.agentSessions)].flat().filter(s => s?.runId === runId && (s.listWait || WAITING.includes(s.status)));
+    if (!rows().length) { WAITS.delete(runId); return; } // archived, or the list moved on without it
+    if (!document.hidden) {
+      let going = false;
+      try { going = GOING.includes((await L.run(runId)).status); } catch (_) {}
+      if (WAITS.get(runId) !== w) return;
+      if (going !== w.going) {
+        w.going = going;
+        for (const s of rows()) { waitApply(s); if (s.orig) s.orig.status = s.status; }
+        L.emit();
+      }
+    }
+    setTimeout(() => askWait(runId, w), Date.now() - w.since < 60e3 ? 1500 : 15000);
+  }
+  return { applyStopMarks, pendingFor, STOP_MARK_MS, STOP_MARKS, waitApply, withdrawSends };
 };

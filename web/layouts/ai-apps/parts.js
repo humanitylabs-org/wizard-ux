@@ -155,9 +155,11 @@ export function fuelOf(state, provider) {
   const left = Math.round(use.reduce((n, s) => n + s.left, 0) / use.length);
   return { left, names: [...new Set(use.map(s => s.group))], old: !!state?.aiError || use.some(s => s.old) };
 }
+/** How a fuel level reads: ok, tight (a quarter or less) or no (a tenth or less). */
+export const fuelTone = left => left <= 10 ? 'no' : left <= 25 ? 'tight' : 'ok';
 /** The fuel tag drawn by the view itself: E, ten cells, F. */
 export function fuelEl(doc, g) {
-  const s = g.left <= 10 ? 'no' : g.left <= 25 ? 'tight' : 'ok', on = Math.round(g.left / 10), old = g.old ? ' (last reading)' : '';
+  const s = fuelTone(g.left), on = Math.round(g.left / 10), old = g.old ? ' (last reading)' : '';
   const b = doc.createElement('button'); b.type = 'button'; b.className = 'mh-gauge'; b.setAttribute('data-s', s);
   b.setAttribute('aria-label', `AI fuel: ${g.left}% left${old}, ${g.names.join(' and ')}. Open AI in Settings`);
   b.setAttribute('title', `AI fuel · ${g.names.join(' + ')} · ${g.left}% left${old}`);
@@ -375,7 +377,10 @@ export function sharedList(box) {
   return l && l.classList?.contains('ch-list') && !l.classList.contains('ch-side') ? l : null;
 }
 /** Its rows in one section (a thread's id, an alert's notif: id), in the order they are drawn. */
-export const sharedIds = node => [...(node?.querySelectorAll?.('[data-chopen], [data-chnotif]') || [])].map(b => b.dataset.chopen || 'notif:' + b.dataset.chnotif);
+const sharedNodes = node => [...(node?.querySelectorAll?.('[data-chopen], [data-chnotif]') || [])], sharedId = b => b.dataset.chopen || 'notif:' + b.dataset.chnotif;
+export const sharedIds = node => sharedNodes(node).map(sharedId);
+/** What ⌥↓ / ⌥↑ walk in that list: the Inbox's rows, then Done's while it is open (wizard-ux#3394). [{ id, node }] */
+export const sharedReady = list => ['ready', 'inboxDone'].flatMap(k => sharedNodes(list?.querySelector?.(`section.ch-sec[data-sec="${k}"]`))).map(node => ({ id: sharedId(node), node }));
 
 /** Round 20 item 9: the flat Ready's tiny muted tag, only on the rows that wait on him (FYI, Done, plain: none). */
 export const STATE_TAG = Object.freeze({ approval: 'Approve', needs: 'Needs you', check: 'Your call', failed: 'Error' });

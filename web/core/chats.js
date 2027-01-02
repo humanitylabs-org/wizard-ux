@@ -71,7 +71,7 @@ window.WizCore.channelFace = function channelFace(name, general = false) {
 };
 window.WizCore.channelEmojiName = function channelEmojiName(name, emoji) {
   const f = window.WizCore.channelFace(name), bare = f.own ? f.bare : String(name || '').trim();
-  if (!emoji) return bare || 'Channel';
+  if (!emoji) return bare || (window.WizCore.projectsOn?.() ? 'Project' : 'Channel');
   // The 60-character limit (UTF-16, as the stores count it): a name that has no room for the emoji is never cut.
   const t = (emoji + (bare ? ' ' + bare : '')).trim();
   return t.length > 60 ? '' : t;
@@ -222,13 +222,20 @@ window.WizCore.chats = function createChats(H) {
     if (opts.draft) requestAnimationFrame(() => { if (hosted.get(wid) === entry) layer.querySelector('.ch-compose textarea')?.focus({preventScroll:true}); });
     return true;
   }
+  // An app's item with the request the owner picked there, in a new unsent chat over the app: Back lands where he tapped
+  // it (humanitylabs-org/tasks#10). The drafts are openContextDraft's: one per item, kept, never sent from here.
+  function draftOver(wid, frame, key, item, text) {
+    if (!openHosted(wid, frame, '__new__')) throw new Error('Chats unavailable');
+    const receipt = openContextDraft(wid, key, item, text); renderChats(W[wid]);
+    return receipt;
+  }
   // An app's quick actions changed (wizard-ux issue 2629, on for everyone): its new chats open over it
   // draw the row again, so they always offer what the app declares now (none once it takes them away).
   globalThis.addEventListener?.('wizard:app-chat-actions', e => {
     for (const { w } of hosted.values()) if (w.appId === e.detail?.appId && w.thread === '__new__') renderChats(w);
   });
   /* What an app's thread brings along, closing it, per-window state; core/chats-hosted.js. */
-  const { androidDocument, ch, CH, closeHosted, isHosted, prepThread, bindLate: hostedLate } = window.WizCore.chatsParts.hosted({ hosted, LIVE, saveDraft });
+  const { androidDocument, ch, CH, closeHosted, isHosted, prepThread, takeLanding, bindLate: hostedLate } = window.WizCore.chatsParts.hosted({ hosted, LIVE, saveDraft });
   shimsLate({ isHosted });
   let docOwner = null, docFrame = 0, docResize = null, docObserved = [], visibleThreads = new Set();
   /* A thread as the page, move to a channel, the Space in front, Focus agents; core/chats-focus.js. */
@@ -394,7 +401,7 @@ window.WizCore.chats = function createChats(H) {
   focusLate({ chanHold, chanOwnPost });
   let secOpen = (() => { try { return { ...SEC_DEFAULT, ...JSON.parse(localStorage.getItem(SEC_OPEN_KEY) || '{}') }; } catch (e) { return { ...SEC_DEFAULT }; } })();
   /* Status marks, loading placeholders and the New chat face; core/chats-status.js. */
-  const { ATT, attOf, deferredOf, newChatHtml, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, STI_TIP, stiBadge, stiKind, bindLate: statusLate } = window.WizCore.chatsParts.status({ agentName: (...a) => agentName(...a), agentRec, AGS: (...a) => AGS(...a), esc, H, handledNow, isHosted, isWorking });
+  const { ATT, attOf, deferredOf, newChatHtml, quickLinksHtml, SEC_PAGE, skelRows, skelThread, STI, STI_LAB, stiTip, stiBadge, stiKind, bindLate: statusLate } = window.WizCore.chatsParts.status({ agentName: (...a) => agentName(...a), agentRec, AGS: (...a) => AGS(...a), esc, H, handledNow, isHosted, isWorking });
   focusLate({ attOf, deferredOf });
   agentrowsLate({ deferredOf });
   chanreadLate({ deferredOf });
@@ -402,9 +409,12 @@ window.WizCore.chats = function createChats(H) {
   // of the screen text sent as context with a message to another agent (core/screen-text.js).
   let rowListAgent = '', rowChan = false, rowCur = '';
   /* A thread row in a list; core/chats-rows.js. */
-  const { alertFeedback, chatRow, INBOX_SVG, inboxCanSend, inboxHeadHtml, inboxMove, READY_ORDER_KEY, READY_ORDER_LABEL, READY_ORDERS, runningBack, runningBody, runningGo, runningHead, runningOn, runningOpen, runningRow, runningSideGo, sweepAnswer, sweepHtml, sweepLater, sweepYesToAll, bindLate: rowsLate } = window.WizCore.chatsParts.rows({ actRowMark, actUndo, undoPlace, agentLabelOf, ago, AGS: (...a) => AGS(...a), ATT, attOf, BOOM, ch, CH, chanName, channelsLate, chanStore, chanTitle, chatVars, clip, deferredOf, draftTag, esc, feedLate, H, isWorking, KIT, LIVE, paintListsNow, PIN, PIN_SVG, renderThreadNow, rerenderList, STI, STI_LAB, STI_TIP, stiKind, storeAgent, subjectOf, toast, TOPIC, topicOn, W, winAgent });
+  const { alertFeedback, chatRow, INBOX_SVG, inboxCanSend, inboxHeadHtml, inboxMove, READY_ORDER_KEY, READY_ORDER_LABEL, READY_ORDERS, runningBack, runningBody, runningGo, runningHead, runningOn, runningOpen, runningRow, runningSideGo, sweepAnswer, sweepHtml, sweepLater, sweepYesToAll, bindLate: rowsLate } = window.WizCore.chatsParts.rows({ actRowMark, actUndo, undoPlace, agentLabelOf, ago, AGS: (...a) => AGS(...a), ATT, attOf, BOOM, ch, CH, chanName, channelsLate, chanStore, chanTitle, chatVars, clip, deferredOf, draftTag, esc, feedLate, H, isWorking, KIT, LIVE, paintListsNow, PIN, PIN_SVG, renderThreadNow, rerenderList, STI, STI_LAB, stiTip, stiKind, storeAgent, subjectOf, toast, TOPIC, topicOn, W, winAgent });
+  /* The Projects home, New project and the project page (wizard-ux issues 3201, 3317, switch wizard/projects); core/chats-projects.js. */
+  const projects = window.WizCore.chatsParts.projects({ ago, AGS: (...a) => AGS(...a), attOf, CH, ch, chanAt, chanElsewhere, chanFace, chanFeedRows, chanModelEmoji, chanOpen, channelsFor, chanStore, CHAN_STORE_MAX, chatsBack: (...a) => chatsBack(...a), chatVars, clip, closeSpacePicker: (...a) => closeSpacePicker(...a), elOf: (...a) => elOf(...a), esc, H, ibFinished: (...a) => ibFinished(...a), ibLine: (...a) => ibLine(...a), ibNeeds: (...a) => ibNeeds(...a), ibTagFace: (...a) => ibTagFace(...a), inChannel, isWorking, KIT, LIVE, norm, openChannelSheet, openChat, openNewDraft: (...a) => openNewDraft(...a), OUTBOX, owner: (...a) => owner(...a), pinMark: () => IB_PIN_MARK, renderChatList: (...a) => renderChatList(...a), renderThreadLive: (...a) => renderThreadLive(...a), renderThreadNow, rowAgent, saveDraft: (...a) => saveDraft(...a), setDraft: (...a) => setDraft(...a), spaceAgent, spaces, storeAgent, toast, W, winAgent });
+  channelsLate({ projects });
   /* The Sent tab and the bottom tabs Inbox · Tags · Sent (wizard-ux issue 1778); core/chats-sent.js. */
-  const { sentBack, sentBar, sentBody, sentClick, sentHold, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs } = window.WizCore.chatsParts.sent({ agentName: (...a) => agentName(...a), agentRec, ago, AGS: (...a) => AGS(...a), ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf: (...a) => elOf(...a), esc, H, ibMark: (...a) => ibMark(...a), ibRecRow: (...a) => ibRecRow(...a), ibRow: (...a) => ibRow(...a), ibTagFace: (...a) => ibTagFace(...a), ibThreadRow: (...a) => ibThreadRow(...a), inChannel, LIVE, openChannel, openChat, owner: (...a) => owner(...a), renderChatList: (...a) => renderChatList(...a), rerenderList, rowAgent, setFocus, toast, W, winAgent });
+  const { sentBack, sentBar, sentBody, sentClick, sentHold, sentOpen, sentSends, sentSheet, sentTabsOn, sentWorkRows, switcher, titleBar, titleBarTab, topTabs } = window.WizCore.chatsParts.sent({ actUndo, agentName: (...a) => agentName(...a), agentRec, ago, AGS: (...a) => AGS(...a), ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf: (...a) => elOf(...a), esc, H, ibMark: (...a) => ibMark(...a), ibRecRow: (...a) => ibRecRow(...a), ibRow: (...a) => ibRow(...a), ibTagFace: (...a) => ibTagFace(...a), ibThreadRow: (...a) => ibThreadRow(...a), inChannel, LIVE, openChannel, openChat, owner: (...a) => owner(...a), paintListsNow, projects, renderChatList: (...a) => renderChatList(...a), rerenderList, rowAgent, setFocus, toast, W, winAgent });
   channelsLate({ sentBack });
   let readyOrder = (() => {
     try {
@@ -422,14 +432,14 @@ window.WizCore.chats = function createChats(H) {
   let spacePicker = null, focusHoldUntil = 0;
   /* Space picker, Focus strip, Activity list and order; core/chats-spaces.js. */
   /* Inbox rows (wizard-ux issue 1779, on for everyone); core/chats-inboxrows.js. */
-  const { archivedRowsBody, ibMark, ibPinWord, ibPlaceWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody } = window.WizCore.chatsParts.inboxrows({ actNeeds, actUnread, AGS: (...a) => AGS(...a), agentName: (...a) => agentName(...a), ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf: (...a) => elOf(...a), esc, inChannel, isWorking, LIVE, noteAlert, noteAt, notePlain, noteRow, noteSrcName, PIN, renderChatList: (...a) => renderChatList(...a), rowAgent, sentTabsOn: (...a) => sentTabsOn(...a), sentWorkRows: (...a) => sentWorkRows(...a), spacesOf, toast, W, winAgent: (...a) => winAgent(...a) });
+  const { archivedRowsBody, ibFinished, ibLine, ibMark, ibNeeds, IB_PIN_MARK, ibPinWord, ibPlaceWord, ibRecRow, ibRow, ibTagFace, ibThreadRow, inboxRowsBody, inboxRowsClick, inboxRowsFacts, tagRowsBody } = window.WizCore.chatsParts.inboxrows({ actNeeds, actUnread, AGS: (...a) => AGS(...a), agentName: (...a) => agentName(...a), ago, attOf, chanAt, chanFace, chanStore, chatVars, ch, clip, closeRowSheet, draftTag, elOf: (...a) => elOf(...a), esc, inChannel, isWorking, LIVE, noteAlert, noteAt, notePlain, noteRow, noteSrcName, PIN, renderChatList: (...a) => renderChatList(...a), rowAgent, sentTabsOn: (...a) => sentTabsOn(...a), sentWorkRows: (...a) => sentWorkRows(...a), spacesOf, toast, W, winAgent: (...a) => winAgent(...a) });
   const { activityBody, activityClick, actSetOrder, anchorListPlace, bindFocusStrip, closeSpacePicker, holdListPlace, listPlace, listSaveT, openSpacePicker, queueListPlace, restoreListPlace, storedListPlace, bindLate: spacesLate } = window.WizCore.chatsParts.spaces({ actNeeds, actUnread, chanTags, inboxRowsBody, inboxRowsClick, agentRec, AGS: (...a) => AGS(...a), ch, CH, CHAN_STORE_MAX, chanAt, chanEmojiPick, chanEmojiSync, chanEmojiTap, chanModelEmoji, chanOpen, chanStore, chanTarget, chanToEnd, chatRow, chatVars, esc, fileInGeneral, fileInSpace, focusAgents, focusOf, focusOptions, H, LIVE, norm, noteAt, noteRow, openChannel, owner: (...a) => owner(...a), READY_ORDER_KEY, renderChatList: (...a) => renderChatList(...a), rerenderList, runningOpen, SEC_PAGE, setFocus, SPACE, spaceAgent, spaceContains, spaceMember, spaces, spacesOf, storeAgent, toast, W, winAgent });
   focusLate({ closeSpacePicker, openSpacePicker });
   chanuiLate({ openSpacePicker });
   /* Painting a Chats list and folding its sections; core/chats-listpaint.js. */
-  const { renderChatList, toggleSection, bindLate: listpaintLate } = window.WizCore.chatsParts.listpaint({ actAllAgents, rowAgent, activityBody, archivedRowsBody, ibPlaceWord, tagRowsBody, agentName: (...a) => agentName(...a), chanTags, agentRec, agoText, AGS: (...a) => AGS(...a), anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner: (...a) => owner(...a), PIN, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered });
+  const { renderChatList, toggleSection, bindLate: listpaintLate } = window.WizCore.chatsParts.listpaint({ actAllAgents, rowAgent, activityBody, archivedRowsBody, ibPlaceWord, tagRowsBody, agentName: (...a) => agentName(...a), chanTags, agentRec, agoText, AGS: (...a) => AGS(...a), anchorListPlace, androidDocument, archSel, attOf, bindFocusStrip, byStatus, ch, chanComposer, chanElsewhere, chanFeedRows, chanHead, chanHold, channelFeed, channelsBody, chanOpen, chanSide, chatRow, chatVars, clip, compactOn, deferredOf, draftRow, esc, filterSheet, focusedAgent, focusLabel, focusMatches, focusOf, focusStrip, growTa, H, holdListPlace, isWorking, jumpPillsHtml, listPlace, LIVE, matchFilters, newDrafts, norm, notes, OUTBOX, owner: (...a) => owner(...a), PIN, projects, reachLabel, readyBody, readyOrdered, restoreListPlace, runningBody, runningHead, runningOpen, runningRow, SEC_OPEN_KEY, SEC_PAGE, SECTIONS_DAY, SECTIONS_STATUS, sendPill, sentBar, sentBody, sentOpen, sentTabsOn, skelRows, snoozeLast, SPACE, spaceAgent, spaces, STALE_LIST, STATUS, storedListPlace, switcher, syncDocumentThread, syncListTitle, titleBar, titleBarTab, topTabs, track, W, winAgent, workingOrderBar, workingOrdered });
   /* Attachments and voice notes; core/chats-attach.js. */
-  const { addFiles, attachTray, CHECK_SVG, CLIP_SVG, fileUrl, hasContent, mediaOfFile, MIC_SVG, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: attachLate } = window.WizCore.chatsParts.attach({ ch, CHEV_SVG, clip, COG_SVG, draftKey: (...a) => draftKey(...a), draftsLate, elOf: (...a) => elOf(...a), esc, fileRef: (...a) => fileRef(...a), INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent });
+  const { addFiles, attachTray, CHECK_SVG, CLIP_SVG, dropUpload, dropUploads, fileUrl, hasContent, mediaOfFile, MIC_SVG, openDraftPhoto, PEND, pendRef, PREVIEW, refreshCompose, refreshReply, syncSend, timeTag, toggleVoice, turnAt, turnHtml, UPLOAD_ABORT, uploadFile, userMedia, bindLate: attachLate } = window.WizCore.chatsParts.attach({ CH, ch, CHEV_SVG, clip, COG_SVG, draftKey: (...a) => draftKey(...a), draftsLate, elOf: (...a) => elOf(...a), esc, fileRef: (...a) => fileRef(...a), INC, KIT, leadText, md, regenOn, replyBubble, replyCard, saveDraft, summaryOf, summaryStartsOpen, sweepHtml, toast, track, W, winAgent });
   agentrowsLate({ hasContent });
   chanuiLate({ mediaOfFile });
   readylistLate({ refreshReply });
@@ -525,7 +535,7 @@ window.WizCore.chats = function createChats(H) {
   function leaveFinishedThread(w, sid) {
     if (!w || !sid || w.thread !== sid) return false;
     const trail = ch(w.id).trail || [], up = trail[trail.length - 1];
-    if (up && up !== sid && LIVE.session(up)) { threadBack(w); return true; }
+    if (up && up !== sid && (LIVE.session(up) || (typeof projects !== 'undefined' && projects?.isCoordinator(up)))) { threadBack(w); return true; }
     if (arguments[2] !== 'list' && listBeside(w)) archiveAdvance(w, sid);
     else { ch(w.id).trail = []; chatsBack(w); window.WosSkinHost?.chatListFront?.(); }
     return true;
@@ -544,10 +554,16 @@ window.WizCore.chats = function createChats(H) {
   const { NOTE_ACT, noteRowAct, ROW_MENU, rowMenu, threadAct, bindLate: rowactsLate } = window.WizCore.chatsParts.rowacts({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRecSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, vib, W });
   let rowSheet = null; // { wid, sid?, nid?, trigger }
   function rowActions(s) {
-    const acts = threadActions(s, null);
-    return LIVE.workGroups([s]).ready.length > 0 && !LIVE.isNew(s) ? ['unread', ...acts] : acts;
+    const acts = threadActions(s, null), g = LIVE.workGroups([s]);
+    // Mark unread on a read chat of any age (humanitylabs-org/wizard-ux#3376): Inbox keeps a chat until he archives it, so
+    // the day it falls under (today, yesterday, past week, aged into Archive) never decides. Not on a working one.
+    const settled = !s.archived && ['ready', 'errors', 'yesterday', 'pastWeek', 'archive'].some(k => g[k]?.length);
+    return settled && !LIVE.isNew(s) ? ['unread', ...acts] : acts;
   }
   function openRowSheet(wid, sid, nid = '') {
+    // The phone's hold menu offers no Mark done (wizard-ux issue 3290): Archive puts a chat away there, and a request is
+    // handled in its open chat. The desktop's row menu keeps it.
+    const rowDone = globalThis.document?.documentElement?.dataset?.shell !== 'phone';
     // An archived chat older than the list's window is only in the title index (the Archived view draws it from there):
     // it is made readable by id first, so hold, swipe and the context menu still offer Restore (issues 1998, 2225).
     const indexed = () => { const r = LIVE.searchRows?.(winAgent(W[owner(wid)]) || '')?.find(x => x && x.id === sid); if (r) LIVE.rememberSearch?.(r); return r ? rowOf(wid, sid) : null; };
@@ -558,12 +574,12 @@ window.WizCore.chats = function createChats(H) {
     const acts = nid ? ['done', ...(s.read ? ['unread'] : ['snooze'])] : rowActions(s);
     el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="${nid ? 'Alert' : 'Thread'} actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(nid ? grp && grp.length > 1 ? `${noteSrcName(s)} · ${grp.length}` : notePlain(s.title) || 'Alert' : s.title)}</div>
       ${nid ? '<button type="button" data-rsopen><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Open</button>' : ''}
-      ${!nid && typeof canMarkDone === 'function' && canMarkDone(s) ? `<button type="button" data-rsmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}
+      ${!nid && rowDone && typeof canMarkDone === 'function' && canMarkDone(s) ? `<button type="button" data-rsmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}
       ${nid ? '' : `<button type="button" data-rsrename>${RENAME_SVG}Rename</button>
       ${PIN.on?.() !== false ? `<button type="button" data-part="pin-action" data-rspin>${PIN_SVG}${typeof ibPinWord === 'function' ? ibPinWord(PIN.shown ? PIN.shown(sid, s) : PIN.has(sid)) : PIN.has(sid) ? 'Unpin' : 'Pin'}</button>` : ''}
       ${typeof inboxCanSend === 'function' && inboxCanSend(wid, s) ? `<button type="button" data-rsinbox>${INBOX_SVG}Send to inbox</button>` : ''}
       <button type="button" data-rsspacepicker>${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? `Move to ${globalThis.WizCore?.projectsOn?.() ? 'project' : 'folder'}…` : SPACE.ch ? 'Move to channel…' : spacesOf(sid).length ? `Move to ${SPACE.one}…` : `Add to a ${SPACE.one}…`}</button>
-      ${spacesOf(sid).map(space => `<button type="button" data-rsspace="${esc(space.id)}" data-add="false">${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? `Remove from ${globalThis.WizCore?.projectsOn?.() ? 'project' : 'folder'}` : `Remove from ${SPACE.ch ? 'channel' : SPACE.one}`} · ${esc(space.name)}</button>`).join('')}
+      ${spacesOf(sid).map(space => `<button type="button" data-rsspace="${esc(space.id)}" data-add="false">${PIN_SVG}${typeof chanTags === 'function' && chanTags() ? `Remove from ${globalThis.WizCore?.projectsOn?.() ? (space.kind ? 'list' : 'project') : 'folder'}` : `Remove from ${SPACE.ch ? 'channel' : SPACE.one}`} · ${esc(space.name)}</button>`).join('')}
       ${topicOn() ? `<button type="button" data-rsemo><span class="ch-sheet-emoji">${TOPIC.get(`thread:${sid}`, [subjectOf(s), s.title, s.preview].filter(Boolean).join(' '))}</span>Choose emoji</button>` : ''}`}
       ${acts.map(a => `<button type="button" data-rsact="${a}">${(nid ? NOTE_ACT : ACT)[a].icon}${nid ? NOTE_ACT[a].label + (grp && grp.length > 1 ? ` all ${grp.length}` : '') : actionLabel(s, a)}</button>`).join('')}
       ${acts.length ? '' : `<p class="ch-sheet-n">${isWorking(s) || ['waiting_for_approval', 'unknown'].includes(s.status) ? `${window.WizConfig.agent()} is still on this one.` : 'Nothing to file yet.'}</p>`}</div></div>`);
@@ -670,19 +686,25 @@ window.WizCore.chats = function createChats(H) {
   const { closeStream, keepLoadedImages, syncStream, threadState, bindLate: streamLate } = window.WizCore.chatsParts.stream({ agentName, agentRec, ago, elOf: (...a) => elOf(...a), esc, isWorking, LIVE, md, renderThreadLive, snoozeLast, stiKind, W });
   listpaintLate({ closeStream });
   /* Painting a thread; core/chats-threadpaint.js. */
-  const { renderThread, bindLate: threadpaintLate } = window.WizCore.chatsParts.threadpaint({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey: (...a) => draftKey(...a), esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteCardsHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle });
+  const { renderThread, bindLate: threadpaintLate } = window.WizCore.chatsParts.threadpaint({ ACT, actionLabel, agentName, agentRec, AGS, approvalHtml, attachTray, BOOM, canMarkDone, ch, chanNeeds, chanTitle, clearReading, clip, CLIP_SVG, dailyHtml, dailyName, dailyWatch, draftKey: (...a) => draftKey(...a), esc, growTa, H, hasContent, inboxHeadHtml, INC, jumpPillsHtml, keepLoadedImages, keptSheet, KIT, LIVE, loadDraft, MARK_DONE_SVG, md, needsAsk, needsMark, needsShown, newChatHtml, noteIcon, noteCardsHead, noteCardsHtml, noteTactsHtml, notifOf, OUTBOX, PAGE, projects, quickLinksHtml, rebuildAround, replyBubble, replyStd, restoreSheet, rowOf, scrollBox, showBoomMessage, skelThread, STI, stiKind, syncDocumentThread, syncStream, threadActions, threadState, timeTag, turnAt, turnHtml, watchTracker, winAgent, winTitle });
+  /* Reply to one linked task of a chat (issue 3378): its links, its view and where the message box goes; core/chats-tasklinks.js. */
+  window.WizCore.taskLinks = window.WizCore.chatsParts.tasklinks({ CH, ch, chanFace, clip, elOf: (...a) => elOf(...a), esc, H, isWorking, jumpToMessage, KIT, LIVE, loadDraft: (...a) => loadDraft(...a), OUTBOX, renderThreadLive, renderThreadNow, saveDraft: (...a) => saveDraft(...a), toast, W });
   /* ---- drafts: one per thread (and one for a new chat), kept across reloads ---- */
   // An agent's new chat keeps its own slot ('agentnew:<id>'), so it never shows in (or takes) the main Drafts.
   const draftKey = w => w.thread === '__new__' ? (winAgent(w) ? 'agentnew:' + winAgent(w) : 'new') : (!w.thread && typeof chanDraftKey === 'function' && chanDraftKey(w)) || 'direct:' + w.thread;
+  // Where the window's one message box saves its words: the chat's own draft (draftKey), or the linked task it is on now
+  // (issue 3378). Only what paints, fills or saves the box asks this; everything else means the chat's own draft.
+  const boxKey = w => globalThis.WizCore?.taskLinks?.boxKey(w) || draftKey(w);
   function loadDraft(w) {
-    const c = ch(w.id), key = draftKey(w), d = KIT.drafts.get(key);
+    const c = ch(w.id), key = boxKey(w), d = KIT.drafts.get(key);
     c.draftFor = key; c.draft = d.text;
     c.files = d.files.map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
+    c.files.push(...(globalThis.WizCore?.draftUploads?.of(key) || [])); // still uploading for this box: not in its saved draft yet (issue 3441)
     return d.text;
   }
   // Saves the window's box only while its words belong to the box the window now shows (c.draftFor): stale words of
   // another box (a channel's, a thread left) never write over, or empty, this box's draft (wizard-ux issue 1444).
-  function saveDraft(wid) { if (INC?.active(wid)) return; const w = W[wid], c = ch(wid); if (!w || (!w.thread && !(typeof chanDraftKey === 'function' && chanDraftKey(w)))) return; const key = draftKey(w); if (c.draftFor !== key) return; KIT.drafts.set(key, c.draft || '', c.files || []); }
+  function saveDraft(wid) { if (INC?.active(wid)) return; const w = W[wid], c = ch(wid); if (!w || (!w.thread && !(typeof chanDraftKey === 'function' && chanDraftKey(w)))) return; const key = boxKey(w); if (c.draftFor !== key) return; KIT.drafts.set(key, c.draft || '', c.files || []); }
   /* Typing into a composer, opening media, pull to refresh; core/chats-pull.js. */
   const { bindPull, openMedia, repaintList, typedInto, bindLate: pullLate } = window.WizCore.chatsParts.pull({ ch, chanUser, chatVars, draftKey, H, INC, KIT, LIVE, renderChatList, saveDraft, toast, vib, W, winAgent });
   /* Long-press or swipe left on a thread row → thread actions (listeners in bind()). */
@@ -692,7 +714,14 @@ window.WizCore.chats = function createChats(H) {
    * performs an action. Tapping elsewhere, scrolling or swiping back closes it; list repaints wait while open. */
   let swipeOpen = null; // { wid, sid, wrap }
   /* Swipe and long-press on a thread row; core/chats-swipe.js. */
-  const { bindGestures, closeSwipe, echoed, loadThread, localSent, pendingFor, pendingHtml, reconcileSent, renderChats, retryShown, threadAlive, threadErrHtml, turnsCurrent, bindLate: swipeLate } = window.WizCore.chatsParts.swipe({ ACT, addFiles, BOOM, ch, CH, chanScrolled, chatVars, CHECK_SVG, esc, eventsLate, flushHeld, H, INC, isWorking, KIT, LIVE, loadApproval, md, MIC_SVG, needsLand, openRowSheet, OUTBOX, paintFeedJump, PEND, queueListPlace, reach, reachLabel, readGuard, renderChatList, renderLive, renderThread, renderThreadLive, repaintList, replyCard, ROW_MENU, rowactsLate, rowMenu, rowOf, scheduleHeld, SCROLL_IDLE, SEL, setupLate, streamLate, syncListTitle, threadAct, threadActions, toast, toTurns, TOUCH, track, troubleshoot, userMedia, vib, W });
+  // Where a just opened chat lands: on the message an app opened it at (humanitylabs-org/tasks#9), else on its Needs you.
+  const openLand = (w, nav) => {
+    const c = ch(w.id); if (c.landNav === nav) return; // one opening, one place: a second read of it (list, then history) keeps the first
+    const at = takeLanding(w.thread); if (!at) return needsLand(w, nav);
+    c.landNav = nav;
+    void jumpToMessage(w.id, { ...at, quiet: !at.message_id, land: node => needsLand(w, nav, node) }).then(found => { if (!found) needsLand(w, nav); });
+  };
+  const { bindGestures, closeSwipe, echoed, loadThread, localSent, pendingFor, pendingHtml, reconcileSent, renderChats, retryShown, threadAlive, threadErrHtml, turnsCurrent, bindLate: swipeLate } = window.WizCore.chatsParts.swipe({ ACT, addFiles, BOOM, ch, CH, chanScrolled, chatVars, CHECK_SVG, esc, eventsLate, flushHeld, H, INC, isWorking, KIT, LIVE, loadApproval, md, MIC_SVG, needsLand: openLand, openRowSheet, OUTBOX, paintFeedJump, PEND, queueListPlace, reach, reachLabel, readGuard, renderChatList, renderLive, renderThread, renderThreadLive, repaintList, replyCard, ROW_MENU, rowactsLate, rowMenu, rowOf, scheduleHeld, SCROLL_IDLE, SEL, setupLate, streamLate, syncListTitle, threadAct, threadActions, toast, toTurns, TOUCH, track, troubleshoot, userMedia, vib, W });
   threadpaintLate({ echoed, localSent, pendingFor, pendingHtml, reconcileSent, retryShown, threadAlive, threadErrHtml, turnsCurrent });
   readylistLate({ renderChats });
   spacesLate({ renderChats });
@@ -727,11 +756,14 @@ window.WizCore.chats = function createChats(H) {
     // stays one while the window rests on it (a layout re-opening its new chat) and ends with any thread opened or Back
     // (a chat thread already sent into is known by its id, LIVE.chatIds).
     if (opts.chat) w.chat = opts.chat; else if (sid !== '__new__' || w.thread !== '__new__') delete w.chat;
+    if (typeof projects !== 'undefined') projects?.opened(wid, sid, !!opts.back);
+    globalThis.WizCore?.taskLinks?.opened(wid, sid);
     w.thread = sid; save(); loadDraft(w);
     if (typeof dailyClaim === 'function') dailyClaim(w, sid); // issue 1469: a Daily tap's thread shows the Daily view
     if (typeof jumpOpened === 'function') jumpOpened(wid, sid, typeof chanSeenRow === 'function' && sid !== '__new__' ? chanSeenRow(wid, sid) : null); // issue 1359: green = unread when opened
     if (sid !== '__new__') { LIVE.markSeen(typeof chanSeenRow === 'function' ? chanSeenRow(wid, sid) : sid); if (typeof chanSeenPaint === 'function') chanSeenPaint(); }
     renderChats(w); applyLayout(deskOf(wid));
+    if (sid === '__new__') paintListsNow(); // the list beside a new chat or a reopened draft marks it at once (wizard-ux#3424)
   }
   /* Unified Chats: a Private model picked inside a standard thread. A new chat on that private agent opens in this
    * window; the standard thread's recent turns go with its first message as labelled, quoted context. The standard
@@ -765,7 +797,7 @@ window.WizCore.chats = function createChats(H) {
   /* One step back from a thread: to the thread it was opened from (trail), else to the list. */
   function threadBack(w) {
     const c = ch(w.id), prev = (c.trail || []).pop();
-    if (prev && prev !== w.thread && LIVE.session(prev)) {
+    if (prev && prev !== w.thread && (LIVE.session(prev) || projects?.isCoordinator(prev))) {
       const d = (c.trailDaily || [])[c.trail.length]; if (d?.sid === prev && typeof dailyChan === 'function' && dailyChan(d.id)) dailyNext = { sid: prev, daily: { id: d.id, agent: d.agent }, at: Date.now() };
       openChat(w.id, prev, { keepTrail: true, back: true }); return 'trail';
     }
@@ -797,7 +829,7 @@ window.WizCore.chats = function createChats(H) {
     if (ta.scrollTop !== top) ta.scrollTop = top;
   }
   /* Presence, clicks inside a Chats window, composer events, text from outside, forget; core/chats-bind.js. */
-  const { appendText, bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: bindLate } = window.WizCore.chatsParts.bind({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, sentHold, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS });
+  const { appendText, bind, click, closeFilterSheet, closeOverlay, elOf, forget, holdList, idOf, insertText, justPressed, markVisibleThreadsSeen, registerBack, bindLate: bindLate } = window.WizCore.chatsParts.bind({ activityClick, actSetOrder, AGS, alertFeedback, bindGestures, bindPull, BOOM, byStatus, ch, CH, chanDropSending, chanEditUnsent, channelClick, channelSend, chanRepaint, chanRowAgent, chanSeenRow, chanSetEmoji, chatsBack, chatVars, chooseApproval, clearAll, clearReading, closeHosted, closeRowSheet, closeSpacePicker, closeStream, closeSwipe, COMPACT_KEY, compactOn, dailyClick, desks, discardDraft, draftKey, dropUpload, dropUploads, focusAgents, focusedAgent, focusOf, growTa, H, idx, inboxMove, INC, isHosted, jumpGo, jumpToMessage, keepThreadOpen, KIT, leaveFinishedThread, listSaveT, LIVE, loadThread, markDone, moveSubject, nextOrder, noteRowAct, notifCardDone, notifCardGo, notifDoneAll, notifHandleAll, notifRoute, openChat, openDraftPhoto, openEmojiSheet, openLengthSheet, openMedia, openNewDraft, openRenameSheet, openSpacePicker, OUTBOX, owner, PAGE, paintPins, PHONE, picker, PIN, PINS_KEY, pinsOn, projects, quoteMessage, readingIn, READY_ORDER_KEY, READY_ORDERS, refreshCompose, refreshReply, rememberedFocus, renderChatList, renderChats, renderEmojiSearch, renderThread, renderThreadLive, renderThreadNow, replyStd, rerenderList, resumeTracked, ROW_MENU, rowMenu, runningBack, runningGo, runningOn, runningSideGo, saveDraft, sendChat, sentClick, sentHold, setDraft, setFocus, setSummaryOpen, showBoomMessage, SPACE, spaceMember, spaces, stopPendingSend, stopTapped, submitChannelRename, submitRename, sweepAnswer, sweepLater, sweepYesToAll, syncSend, threadAct, threadBack, toast, toggleSection, toggleVoice, TOPIC, topicOn, typedInto, UPLOAD_ABORT, vib, W, winAgent, WORKING_ORDERS });
   listpaintLate({ elOf, holdList });
   focusLate({ elOf });
   agentrowsLate({ elOf, holdList });
@@ -808,11 +840,13 @@ window.WizCore.chats = function createChats(H) {
   pullLate({ elOf, holdList, idOf });
   swipeLate({ elOf, idOf });
   // Put words (and already-uploaded files) back into a composer, e.g. editing an unsent message.
-  function setDraft(wid, text, files) {
+  // They are the chat's own, so a box on one of its linked tasks goes back to the chat first (task: that task's own words).
+  function setDraft(wid, text, files, task = false) {
     if (INC?.active(wid)) { toast('!', 'Close Incognito before opening a saved draft', 2200); return; }
     const w = W[wid], c = ch(wid); if (!w) return;
-    c.draft = text || ''; c.files = (files || []).map(f => ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') && f.id ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
-    c.draftFor = draftKey(w); saveDraft(wid);
+    if (!task) globalThis.WizCore?.taskLinks?.clear(w);
+    c.draft = text || ''; c.files = (files || []).map(f => f.uploading ? f : ({ ...f, key: Math.random().toString(36).slice(2), preview: /^image\//.test(f.mime || '') && f.id ? (PREVIEW[f.id] || fileUrl(f.id)) : '' }));
+    c.draftFor = boxKey(w); saveDraft(wid);
     const el = elOf(wid); if (el) delete el.dataset.draftFor;
   }
   // Models, Errors actions, composer mic, work receipts, reading position, Files (core/chat-power.js).
@@ -827,6 +861,27 @@ window.WizCore.chats = function createChats(H) {
   attachLate({ PW });
   trackerLate({ PW });
   restoreSealed();
+  // One live new chat, several windows on it (AI Chats and an app's own window): each keeps a copy of its words, while
+  // the card above them is always read from the draft. When one window changes the draft, or another draft takes its
+  // place, the others read it again, so the words, files and card on screen are one draft's (wizard-ux issue 3412).
+  // Checked after the change is complete: the window that made it already holds the same words and is left alone.
+  let liveBy = '', liveCheck = false;
+  window.addEventListener?.('wos:draft-live', e => {
+    liveBy = e.detail?.by || liveBy;
+    if (liveCheck) return; liveCheck = true;
+    queueMicrotask(() => { const by = liveBy; liveCheck = false; liveBy = ''; readLiveAgain(by); });
+  });
+  function readLiveAgain(by) {
+    const d = KIT.drafts.all().new || {}, ids = fs => (fs || []).filter(f => f?.id && !f.uploading).map(f => f.id).join(), kept = t => (String(t || '').trim() ? String(t).slice(0, 64000) : '');
+    for (const id of Object.keys(CH)) {
+      const w = W[id], c = CH[id], turned = !!by && id !== by; // another window put another draft here
+      if (!w || w.thread !== '__new__' || c.draftFor !== 'new' || INC?.active(id)) continue;
+      if (!turned && kept(c.draft) === kept(d.text) && ids(c.files) === ids(d.files)) { refreshReply(id); continue; }
+      loadDraft(w); if (turned) c.newModel = null; // a model picked there was for the draft that left
+      const el = elOf(id); if (el) delete el.dataset.draftFor;
+      renderChats(w);
+    }
+  }
   // Chats lists show new chats still in the outbox (Sending): repaint open lists when that set changes.
   let outSig = '';
   addEventListener('wizreachchange', () => {
@@ -840,7 +895,8 @@ window.WizCore.chats = function createChats(H) {
     for (const id of Object.keys(CH)) { const w = H.win(id), el = elOf(id); if (w && w.app === 'chats' && !w.thread && el && !holdList(id)) renderChatList(w, el); }
   });
   const tweakModel = (wid, choice, alive) => PW?.tweakModel(wid, choice, alive);
-  return { beforeNavigate: ids => INC?.beforeNavigate(ids) ?? true, beforeLeave: (id, checkOnly = false) => !INC?.active(id) || INC.close(id, false, checkOnly), incognitoActive: id => !!INC?.active(id), tweakModels: wid => PW?.tweakModels(wid), tweakModel, openHosted, prepThread, closeHosted, isHosted, CH, ch, click, bind, PW, listTitle, modelRoute: (wid, sid, box) => { const nm = sid !== '__new__' ? null : box ? boxModel(box) : chanDraftKey(W[wid]) ? chanModel(W[wid]) : PW?.newModel(ch(wid)); return window.WosModels.snapshot(sid === '__new__' ? '' : sid || '', nm, sid === '__new__' ? (winAgent(W[wid]) || nm?.agent || '') : ''); }, winAgent, agentRec, leaveAfterSend, takeComposer, composerBusy, joinWords, sendVoiceTo: (...a) => { if (INC?.active(a[0])) { toast('!', 'Incognito is text only', 2200); return null; } return PW?.sendVoiceTo(...a); }, insertText, appendText, lookupScope, forget, renderChats, renderChatList, renderThread, loadThread, openChat, chatsBack, threadBack, setFilter, clearFilter, readyBack, channelBack, chanOpen, channelOf, activityNeeds: actNeeds, activityUnread: actUnread, activityMark: actMark, activityDraft: s => rowDraft(s), inboxRows: () => inboxRowsFacts(), inboxPlace: () => window.WizCore?.inboxPlace?.() || null, inboxStay: () => window.WizCore?.chatStay || null, failWhy: s => window.WosModels?.smartFail?.(s)?.line || '', agentLabelOf, moveToChannel, chanSpaceOf, chanCompose, chanView: () => chanView, switcher, chanBox: wid => (W[wid] && chanDraftKey(W[wid])) || '', chanModel: wid => chanModel(W[wid]), boxModel, setChanModel, setFocus, focusOf, focusMatches, focusRows, focusAgentId, addFilter, hasFilter, clearAll, setQuery, matchFilters, subjects, closeFilterSheet, sendChat, uploadFile,
+  return { beforeNavigate: ids => INC?.beforeNavigate(ids) ?? true, beforeLeave: (id, checkOnly = false) => !INC?.active(id) || INC.close(id, false, checkOnly), incognitoActive: id => !!INC?.active(id), tweakModels: wid => PW?.tweakModels(wid), tweakModel, openHosted, draftOver, prepThread, closeHosted, isHosted, CH, ch, click, bind, PW, listTitle, modelRoute: (wid, sid, box) => { const nm = sid !== '__new__' ? null : box ? boxModel(box) : chanDraftKey(W[wid]) ? chanModel(W[wid]) : PW?.newModel(ch(wid)); return window.WosModels.snapshot(sid === '__new__' ? '' : sid || '', nm, sid === '__new__' ? (winAgent(W[wid]) || nm?.agent || '') : ''); }, winAgent, agentRec, leaveAfterSend, takeComposer, composerBusy, joinWords, sendVoiceTo: (...a) => { if (INC?.active(a[0])) { toast('!', 'Incognito is text only', 2200); return null; } return PW?.sendVoiceTo(...a); }, insertText, appendText, lookupScope, forget, renderChats, renderChatList, renderThread, loadThread, openChat, chatsBack, threadBack, setFilter, clearFilter, readyBack, channelBack, chanOpen, channelOf, activityNeeds: actNeeds, activityUnread: actUnread, activityMark: actMark, activityDraft: s => rowDraft(s), inboxRows: () => inboxRowsFacts(), inboxPlace: () => window.WizCore?.inboxPlace?.() || null, inboxStay: () => window.WizCore?.chatStay || null, failWhy: s => window.WosModels?.smartFail?.(s)?.line || '', agentLabelOf, moveToChannel, chanSpaceOf, chanCompose, chanView: () => chanView, switcher, chanBox: wid => (W[wid] && chanDraftKey(W[wid])) || '', chanModel: wid => chanModel(W[wid]), boxModel, setChanModel, setFocus, focusOf, focusMatches, focusRows, focusAgentId, addFilter, hasFilter, clearAll, setQuery, matchFilters, subjects, closeFilterSheet, sendChat, uploadFile,
     refreshCompose, toggleVoice, growTa, markVisibleThreadsSeen, addFiles, toTurns, md, MIC_SVG, CLIP_SVG, WORKING_ST, isWorking,
+    projectLive: w => projects.live(w), // a project page's live repaint (issues 3350, 3384)
     registerBack, KIT, threadAct, threadActions, stiKind, notifOpen: wid => notifOf(W[owner(wid)])?.id || '', openRowSheet, openRenameSheet, closeRowSheet, closeOverlay, holdList, justPressed, setDraft, saveDraft, openNewDraft, openContextDraft, openTextDraft, newDrafts, canMarkDone, markDone };
 };

@@ -6,15 +6,25 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
+export function closingPart({ aadVars, anim, api, closeApp, cX, doneLoading, DRAFT, FEED, feedBack, feedGone, flip, focusFrame, linkBack, mainChats, one, oneSplit, paintSide, paintSplit, panes, pClose, peekable, pTop, pX, reduced, retileSoon, root, wantAppFocus }) {
   let here, paintTop; // late-bound: desktop.js declares these after the call, see bindLate
-  function hidePanel({ home: goBack = true } = {}) {
+  /* An app of a split goes, by any key or button: the other side stays, alone, with its own Hide (desktop-apprail.js;
+   * wizard-ux issues 3307 and 3319: Esc and ⌥W left it in half a window). sp: the split as it was, when already closed. */
+  function splitOff(id, sp = globalThis.WosAppRail?.state) {
+    if (!sp?.split || (sp.left !== id && sp.right !== id)) return false;
+    globalThis.WosAppRail.alone(sp.left === id ? sp.right : sp.left); return true;
+  }
+  // look: AI Chats tapped in the narrow window's bar, a look and not a hide, as Home is: its split rests (wizard-ux issue 3332)
+  function hidePanel({ home: goBack = true, look = !goBack } = {}) {
     if (!aadVars.pane || aadVars.closing) return !!aadVars.pane;
     globalThis.WosSkinHost?.closed?.('window'); // the app panel hides: a Look that opened it comes back (issue 3095)
+    if (goBack && splitOff(aadVars.pane.id)) return true;
+    const away = globalThis.WosAppRail?.putAway?.(); // Home, or the narrow window: no side takes the panel's place (issues 3323, 3327)
     const was = aadVars.pane, el0 = was.el, w0 = el0.getBoundingClientRect?.().width || 480;
     const finish = () => {
       aadVars.closing = null; if (aadVars.pane !== was) { out?.cancel?.(); aadVars.exitMotion = null; return; }
-      aadVars.pane = null; setWide(false); doneLoading(); anim('close');
+      aadVars.pane = null; if (look) globalThis.WosAppRail?.rest?.(was.id, away);
+      setWide(false); doneLoading(); anim('close');
       // (Home / Focus: the route still names the app until the new chat lands; don't take it back as the panel meanwhile)
       if (!goBack) aadVars.dropped = { id: was.id, desk: Number(was.desk) };
       const m = mainChats();
@@ -53,9 +63,9 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
     else if (root.dataset.aadSide === 'open' && panes.get().mode !== 'full') return '';
     // (with the title ▾ switcher, wizard-ux#2097: a tag's feed and a chat both go back to the list named Inbox)
     const csw = !!globalThis.WizCore?.chatsSwitcher?.on?.();
-    if (aadVars.chatThread === FEED) return csw ? 'Inbox' : 'Channels';
+    if (aadVars.chatThread === FEED && !globalThis.WizCore?.projectsOn?.()) return csw ? 'Inbox' : 'Channels';
     const v = api.sessions.channelView?.() || '';
-    return v === 'channels' ? 'Channels' : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
+    return v === 'channels' ? (globalThis.WizCore?.projectsOn?.() ? 'Projects' : 'Channels') : v === 'activity' ? (csw ? 'Inbox' : 'Activity') : 'Chats';
   }
   // Back (the header's ‹ and Esc): the column one level up (closeChat: a post to its feed, the feed or a chat closed);
   // a chat that came from the list shows that list again, over the page, at its place (its own Back / a tap outside
@@ -79,9 +89,18 @@ export function closingPart({ aadVars, anim, api, cX, doneLoading, DRAFT, FEED, 
     retileSoon();
   }
   api.listen(pX, 'click', () => { globalThis.WosSkinHost?.closed?.('window:x'); hidePanel(); }); // the owner's hide: a Look comes back (issue 3095)
+  // the × beside it (wizard-ux issue 3307): the app closes; a recording can refuse, then everything stays
+  // (in a split the other side stays, alone, as after its Hide)
+  api.listen(pClose, 'click', () => {
+    if (!aadVars.pane || aadVars.closing) return;
+    const id = aadVars.pane.id, sp = globalThis.WosAppRail?.state;
+    if (!closeApp(id)) return;
+    splitOff(id, sp);
+    globalThis.WosSkinHost?.closed?.('window:x');
+  });
   // a click anywhere on the app panel's bar hands the keyboard back to the app (its buttons never keep it)
   api.listen(pTop, 'mousedown', e => e.preventDefault());
-  api.listen(pTop, 'click', e => { if (aadVars.pane && !e.target?.closest?.('.aad-px') && !aadVars.focusing) { wantAppFocus(aadVars.pane.id); aadVars.focusing = true; focusFrame(); } });
+  api.listen(pTop, 'click', e => { if (aadVars.pane && !e.target?.closest?.('.aad-px, .aad-pclose') && !aadVars.focusing) { wantAppFocus(aadVars.pane.id); aadVars.focusing = true; focusFrame(); } });
   api.listen(cX, 'click', closeChat);
   return { chatBack, closeChat, hidePanel, listBack, setWide, bindLate: v => { if ('here' in v) here = v.here; if ('paintTop' in v) paintTop = v.paintTop; } };
 }

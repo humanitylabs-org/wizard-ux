@@ -19,7 +19,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   // Never while the work is still underway and owes a result (wizard-ux issue 2719, on for everyone):
   // there the chat offers Archive for now instead (core/chats-threadacts.js WizCore.contextActions).
   const forNow = s => !!globalThis.WizCore?.contextActions?.underway?.(s);
-  const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s)) && !forNow(s);
+  const canMarkDone = s => !!s && !!LIVE.markHandled && !isWorking(s) && !s.archived && (!handledNow(s) || !!LIVE.isNew?.(s) || !!globalThis.WizCore?.backgroundLists?.waits?.(s)) && !forNow(s);
   // inThread: the thread's own Mark done beside its Needs you line, also while the agent works on a plain owner message.
   // archive (wizard-ux issue 2183): the actions row's Mark done that stands in for Archive; it always ends archived,
   // through Archive's own path, also when another ask still waits or the box has no done route.
@@ -55,20 +55,37 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const cut = v => v.endsWith('…') ? v.slice(0, -1).trimEnd() : ''; if ((!!cut(x) && y.startsWith(cut(x))) || (!!cut(y) && x.startsWith(cut(y)))) return true;
     // the 140-character list clip of a long ask (no …) is the start of the item's full ask
     const [lo, hi] = x.length <= y.length ? [x, y] : [y, x]; return lo.length >= 120 && hi.startsWith(lo); };
-  // The ask's own item and the ones that still wait after it, from the row's status line (Agent Service attention.items).
+  // The same request in other words: the same words (punctuation and small filler aside), or one only adds why ("Send the
+  // updated email" and "Send the updated email so Buddy can sign up"). An ask that names anything else ("Approve release 2"
+  // beside "Approve release 1", "Do not send the invoice" beside "Send the invoice") is another request.
+  const ASK_FILL = new Set(['the', 'an', 'to', 'that', 'then', 'also', 'please']);
+  // Only the punctuation around a word goes: "C#", "-5" and "1.2" stay themselves.
+  const askWords = v => askNorm(v).replace(/’/g, "'").split(' ').map(w => w.replace(/^["'“‘(]+|["'”)\].,;:!?…]+$/g, '')).filter(w => w && !ASK_FILL.has(w));
+  const ASK_WHY = new Set(['so', 'because']);
+  const sameRequest = (a, b) => { if (sameAsk(a, b)) return true;
+    const [lo, hi] = [askWords(a), askWords(b)].sort((x, y) => x.length - y.length);
+    return lo.length >= 2 && lo.every((w, k) => w === hi[k]) && (hi.length === lo.length || ASK_WHY.has(hi[lo.length])); };
+  /* The one answer to "which open items are this ask" (wizard-ux issue 3224), from the row's status line (Agent Service
+   * attention.items): the line, "+N more", the reply card and Mark done all read it. mine: the ask's own item; copies: the
+   * other items that ask the same (never listed, cleared by the same Mark done, as the Agent Service already takes every
+   * item with the marked ask's words off the row); next: what still waits after it, or null; full: the ask in full (the
+   * row's own ask is the list's 140-character clip, its item keeps more of it). */
   function askParts(a) {
-    const items = Array.isArray(a?.items) ? a.items.filter(i => i && typeof i.id === 'string' && (i.ask || i.title)) : [];
-    const mine = items.find(i => sameAsk(i.ask || i.title, a.ask)) || (items.length === 1 ? items[0] : null);
-    const rest = items.filter(i => i !== mine);
-    const next = rest.length ? { state: 'needs_you', ask: String(rest[0].ask || rest[0].title).slice(0, 140), items: rest, ...(a.subject ? { subject: a.subject } : {}) } : null;
-    return { mine, next };
+    const items = Array.isArray(a?.items) ? a.items.filter(i => i && typeof i.id === 'string' && (i.ask || i.title)) : [], text = i => i.ask || i.title;
+    const mine = items.find(i => sameAsk(text(i), a.ask)) || items.find(i => sameRequest(text(i), a.ask)) || (items.length === 1 ? items[0] : null);
+    const full = mine?.ask && mine.ask.length > a.ask.length && sameAsk(mine.ask, a.ask) ? mine.ask : String(a?.ask ?? '');
+    const copies = items.filter(i => i !== mine && sameRequest(text(i), full)), rest = items.filter(i => i !== mine && !copies.includes(i));
+    const next = rest.length ? { state: 'needs_you', ask: String(text(rest[0])).slice(0, 140), items: rest, ...(a.subject ? { subject: a.subject } : {}) } : null;
+    return { mine, copies, next, full };
   }
   function finishDone(wid, sid, s, archive = false) {
-    const a = needsAsk(s), { mine, next } = askParts(a), approval = isApproval(a), c = ch(wid);
+    const a = needsAsk(s), { mine, copies, next } = askParts(a), approval = isApproval(a), c = ch(wid);
     const message = c.needsFor === sid && isFinite(c.needsAt) ? String(c.needsAt) : String(Date.parse(s.lastAssistantAt ?? '') || 'reply');
     const id = `done-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     vib(8);
-    const posted = LIVE.markDoneEvent(s, { id, ask: a.ask, message, ...(mine ? { item: mine.id } : {}), ...(approval ? { approval: true } : {}) }, next);
+    // One event per item: each copy of the ask gets its own, so the box and the agent's tracker close them all.
+    const also = copies.map((i, k) => ({ id: `${id}-${k + 1}`, ask: i.ask || i.title, message, item: i.id }));
+    const posted = LIVE.markDoneEvent(s, { id, ask: a.ask, message, ...(mine ? { item: mine.id } : {}), ...(approval ? { approval: true } : {}) }, next, also);
     // An older box has no route, or the write failed: today's synced handled mark keeps the ask cleared (Undo then
     // restores the thread only) and a failure says the agent was not told.
     void Promise.resolve(posted).then(r => {
@@ -84,7 +101,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
       void sendChat(wid, text, 'marking an approval done', null, { sid, away: true, ...(agent ? { agent } : {}) });
     }
     if ((next && !archive) || typeof threadAct !== 'function') { toast('✓', next ? 'Cleared · one more waits' : 'Cleared', 1400); return true; }
-    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, id), source: 'mark-done' });
+    void threadAct(wid, sid, 'done', { undo: () => LIVE.doneRelease?.(s, [id, ...also.map(e => e.id)]), source: 'mark-done' });
     return true;
   }
   /* The one "waiting on the owner" rule with Channels on (wizard-ux issue 1360): Ready membership, the Activity row's
@@ -108,40 +125,37 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   const needsShown = s => { const a = needsAsk(s); return a && !(a.state === 'check' && smartOn()) ? a : null; };
   // Reply on any message (the quote above the composer) is standard for the main agent's threads with this switch.
   const replyStd = agent => (!agent || agent === 'hermes');
-  /* What the line names (wizard-ux issue 3058, James 17 Dec 2026: "no idea what this is talking about"): the ask's own
-   * item title beside the ask ("Accept Korean Tutor repo invite · Accept the GitHub invite to open the repo"), every
-   * other open item on its own row with its own title (two items can share one ask), and, when an earlier reply raised
-   * it, "From an earlier reply · <age>", a tap that goes to that reply (the quote's jump, chats-tracker.js). */
-  const titleFor = (i, ask) => { const t = String(i?.title || '').trim(); return t && askNorm(t) !== askNorm(ask) ? t : ''; };
-  const whatHtml = (title, ask, askCls) => title ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(title)}</span><span class="${askCls}">${esc(ask)}</span></span>` : `<span class="${askCls}">${esc(ask)}</span>`;
-  // The ask's own item title, and every other open item on its own row. Another item with the very same ask shows only
-  // its title (the ask is right above it).
-  // Compact (wizard-os issue 1688, Miguel 17 Dec 2026: eight rows filled the phone and pushed the reply off screen): at
-  // most NEEDS_ROWS other items show; the rest fold behind one "+N more open items" tap (data-needs-more, per window:
-  // c.needsMore holds the thread whose list is open, so a live repaint keeps it). A title the Agent Service cut at its
-  // 40 characters ("…") gives way to the item's own full ask, unless that title is the only thing telling two items apart.
-  const NEEDS_ROWS = 2, cutTitle = t => /…$/.test(t);
-  function needsItems(a, more = false) {
-    const { mine, next } = askParts(a), rest = next?.items || [];
-    const rows = rest.map(i => { let t = titleFor(i, i.ask || i.title); const same = !!t && sameAsk(i.ask || '', a.ask);
-      if (t && !same && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
-      return `<span class="ch-needs-also">${same ? `<span class="ch-needs-what"><span class="ch-needs-ti">${esc(t)}</span></span>` : whatHtml(t, i.ask || i.title, 'ch-needs-oask')}</span>`; });
-    const hid = rows.length - NEEDS_ROWS;
-    const also = hid > 0 ? rows.slice(0, NEEDS_ROWS).join('') + (more ? rows.slice(NEEDS_ROWS).join('') : '')
-      + `<button type="button" class="ch-needs-more" data-needs-more aria-expanded="${more}">${more ? 'Show fewer' : `+${hid} more open item${hid === 1 ? '' : 's'}`}</button>` : rows.join('');
-    const title = titleFor(mine, a.ask);
-    return { title: cutTitle(title) ? '' : title, also };
+  /* One compact row (wizard-ux issue 3224, Miguel 23 Dec 2026: "so many words on the screen"; replaces the per-item title
+   * and ask rows of issues 3058 and wizard-os 1688): the state chip, the ask on one line (its full text on hover, and a tap
+   * unfolds it), Mark done, and the other open items only as a small "+N more" chip. Items whose ask is the main ask
+   * reworded are not listed at all. Opened (data-needs-more, per window: c.needsMore holds the thread whose list is open,
+   * so a live repaint keeps it), each other item shows on one line by its title, and a tap on it (data-needs-row,
+   * c.needsRow) unfolds its whole ask, so touch and keyboard can read it too; a title the Agent Service cut at its 40
+   * characters ("…") gives way to the item's own ask, unless that title is the only thing telling two items apart.
+   * "From an earlier reply · <age>" (issue 3058) stays, a tap that goes to that reply (the quote's jump, chats-tracker.js). */
+  const cutTitle = t => /…$/.test(t);
+  function needsItems(a, more = false, row = '') {
+    const rest = askParts(a).next?.items || [];
+    const rows = !more ? '' : rest.map(i => { const ask = String(i.ask || i.title).trim(); let t = String(i.title || '').trim();
+      if (t && cutTitle(t) && i.ask && !rest.some(o => o !== i && sameAsk(o.ask || '', i.ask))) t = '';
+      const full = t && askNorm(t) !== askNorm(ask) ? `${t}: ${ask}` : ask;
+      const on = row === i.id;
+      return `<button type="button" class="ch-needs-also${on ? ' open' : ''}" data-needs-row="${esc(i.id)}" aria-expanded="${on}" title="${esc(full)}">${esc(on ? full : t || ask)}</button>`; }).join('');
+    const chip = rest.length ? `<button type="button" class="ch-needs-more" data-needs-more aria-expanded="${more}">${more ? 'Show fewer' : `+${rest.length} more`}</button>` : '';
+    return { chip, rows };
   }
-  function needsLineHtml(s, from = null, more = false) {
+  const markDoneBtn = s => LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '';
+  function needsLineHtml(s, from = null, more = false, row = '') {
     const a = needsShown(s); if (!a) return '';
     // A saved-result Needs you with its own reason panel (wizard-agent-service issue 469) is not drawn twice.
     if (s.backgroundResult) return '';
-    const { title, also } = needsItems(a, more);
+    const { chip, rows } = needsItems(a, more, row);
     const age = from && isFinite(from.at) ? window.WizCore?.ago?.(from.at) || '' : '';
     const src = !from ? '' : from.at != null && isFinite(from.at)
       ? `<button type="button" class="ch-needs-from" data-ttjump="${esc(from.id ?? '')}" data-ttjump-at="${from.at}" aria-label="Go to the reply that asked this">From an earlier reply${age ? ` · ${esc(/^\d+[mh]$/.test(age) ? `${age} ago` : age)}` : ''}</button>`
       : '<span class="ch-needs-from">From an earlier reply</span>';
-    return `<div class="ch-needs-line${src ? ' from-earlier' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${whatHtml(title, a.ask, 'ch-needs-ask')}${LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : ''}${also}${src}</div>`;
+    const { full } = askParts(a), ask = `<button type="button" class="ch-needs-ask" data-needs-more aria-expanded="${more}" title="${esc(full)}">${esc(full)}</button>`;
+    return `<div class="ch-needs-line${src ? ' from-earlier' : ''}${more ? ' open' : ''}" data-needs-line role="status"><span class="ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${a.state === 'check' ? 'Your call' : 'Needs you'}</span>${ask}${chip}${markDoneBtn(s)}${rows}${src}</div>`;
   }
   // The reply that raised the ask (issue 3058): the newest one whose own status is needs_you / check with this ask (or
   // one of its items' asks). -1 when it is not in the loaded history.
@@ -163,13 +177,16 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const pool = Array.isArray(c.binTurns) && turns.every(t => c.binTurns.includes(t)) ? c.binTurns : turns;
     const src = k >= 0 ? needsSource(a, pool) : -1, raised = src >= 0 ? pool[src] : null, own = turns[k]?.a?.state;
     const earlier = k >= 0 && (raised ? raised !== turns[k] : !!own && !['needs_you', 'check'].includes(own));
-    const more = c.needsMore === sid;
-    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more) : '';
+    const more = c.needsMore === sid, row = more ? c.needsRow : '';
+    const html = k >= 0 ? needsLineHtml(s, earlier ? (raised ? { id: raised.a.id, at: raised.a.at } : {}) : null, more, row) : '';
     if (k >= 0) { c.needsFor = sid; c.needsAt = turns[k].a.at; } else if (c.needsFor === sid) { c.needsFor = ''; c.needsAt = NaN; }
     // The one reply card (wizard-ux issue 2064) draws this line's state and Mark done itself (chats-attach.js turnHtml).
-    // The card shows the reply's own ask as its summary; the item titles and other open items go in it too (issue 3058).
-    const items = k >= 0 && !earlier ? needsItems(a, more) : null, what = items && (items.title || items.also) ? `<div class="ch-rcard-needs">${items.title ? `<span class="ch-needs-ti">${esc(items.title)}</span>` : ''}${items.also}</div>` : '';
-    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, what, done: LIVE.markHandled && !forNow(s) ? `<button type="button" class="ch-needs-done" data-chmarkdone>${MARK_DONE_SVG}Mark done</button>` : '' }) : null;
+    // The card shows the reply's own ask as its summary; the other open items only behind "+N more" beside its state
+    // chip (more), their rows under it once opened (what), never item titles by default (issue 3224).
+    // Once that ask is marked done, the card names the one that still waits instead (ask): its Mark done is for that one.
+    const items = k >= 0 && !earlier ? needsItems(a, more, row) : null, full = items ? askParts(a).full : '';
+    const other = items && turns[k].a.ask && !sameRequest(turns[k].a.ask, full) ? full : '';
+    c.needsCard = k >= 0 ? (earlier ? null : { state: a.state, ask: other, more: items.chip, what: items.rows ? `<div class="ch-rcard-needs">${items.rows}</div>` : '', done: markDoneBtn(s) }) : null;
     return { k, html };
   }
   // Reply on the needs-you message (3a): handled through the reply it shows, once the owner's message is saved.
@@ -187,12 +204,13 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
   }
   // Opening a thread with an open Needs you lands on that message (once per open), its amber line at the top, unless the
   // open returns to a kept reading place (issue 2092).
-  function needsLand(w, nav) {
+  // `pick`: the message an app opened the chat at (humanitylabs-org/tasks#9) instead; it wins over a kept place.
+  function needsLand(w, nav, pick = null) {
     const c = ch(w.id); if (c.needsLandNav === nav) return;
     c.needsLandNav = nav;
     // Summary or full reply (telegram issue 80): while its reply is open the card is hidden, so it lands on the reply.
     const cardOrMsg = n => n?.hidden && n.matches?.('.ch-rcard-swap') ? n.closest('.msg') || n : n;
-    const find = () => c.readNav === nav && c.needsFor === w.thread ? cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]')) : null;
+    const find = () => pick ? (c.readNav === nav ? pick() : null) : c.readNav === nav && c.needsFor === w.thread ? cardOrMsg(elOf(w.id)?.querySelector('.ch-msgs [data-needs-line]')) : null;
     // Lands just under the thread's header, not under it (AI review of 1331: on a phone the document scrolls and the
     // fixed header hid the line; on desktop it clipped the ask). A few frames re-check it while the layout settles.
     const place = line => {
@@ -207,7 +225,7 @@ window.WizCore.chatsParts.done = function ({ attOf, ch, CH, CHAN_PREFS_KEY, chan
     const settle = (line, n) => { if (n > 0 && line.isConnected && find() === line && Math.abs(place(line)) > 1) requestAnimationFrame(() => settle(line, n - 1)); };
     // A return to a kept reading place (Archive or Back from a linked thread, a reopen) stays on the message he was
     // reading (issue 2092); only an open with no kept place lands on the Needs you line.
-    const go = n => { if (typeof PW !== 'undefined' && PW?.keptPlace?.(w.id) === w.thread) return; const line = find();
+    const go = n => { if (!pick && typeof PW !== 'undefined' && PW?.keptPlace?.(w.id) === w.thread) return; const line = find();
       if (line) { place(line); requestAnimationFrame(() => settle(line, 6)); } else if (n > 0) requestAnimationFrame(() => go(n - 1)); };
     requestAnimationFrame(() => go(4));
   }

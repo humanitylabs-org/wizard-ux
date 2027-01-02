@@ -86,10 +86,11 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     let el = document.getElementById('orbApp');
     if (!el) { el = document.createElement('span'); el.id = 'orbApp'; el.className = 'orb-app'; el.hidden = true; el.setAttribute('aria-hidden', 'true'); wrap.appendChild(el); }
     // the same icon the lit bar tile shows (core/phone-bar.js, wizard-ux issue 2635): the app in front's, else (nothing
-    // in front, or a tile's menu open over it) the lit tile's own
+    // in front, a tile's menu open over it, or a page that is no app: winApp gives it only a title, no id, and its tile
+    // stays Apps) the lit tile's own
     const PB = window.WizCore.phoneBar, d = appVars.desks[appVars.idx], S = window.WizCore?.phoneSections;
-    const app = orbTarget(), menu = S?.on?.() ? S.menuFor?.() || '' : '', rest = app && !menu ? '' : menu || orbRest();
-    const h = rest ? PB.orbOf(S.tileIcon(rest)) : app ? PB.orbIcon(winApp(appVars.W[d.focus]) || { id: app }) : '';
+    const app = orbTarget(), front = app ? winApp(appVars.W[d.focus]) : null, menu = S?.on?.() ? S.menuFor?.() || '' : '';
+    const rest = front?.id && !menu ? '' : menu || orbRest(), h = rest ? PB.orbOf(S.tileIcon(rest)) : front?.id ? PB.orbIcon(front) : '';
     if (h !== orbAppHtml) { orbAppHtml = h; el.innerHTML = h; if (h) window.WizSigil.orb(el); }
     if (app) el.setAttribute('data-orb-app', app); else el.removeAttribute?.('data-orb-app');
     if (rest) el.setAttribute('data-orb-rest', rest); else el.removeAttribute?.('data-orb-rest');
@@ -114,7 +115,7 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
     $('#dotsL').innerHTML = (homeExtra ? mk(0) + (L[0] > 1 ? '<i class="dmore"></i>' : '') : '') + L.map(mk).join('');
     $('#dotsR').innerHTML = R.map(mk).join('') + (R.length && R[R.length - 1] < appVars.desks.length - 1 ? '<i class="dmore"></i>' : '')
       + (atPickerEnd() ? '' : '<button class="ddot sig dplus" data-plus aria-label="New desk: pick an app"><span class="dsg"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>');
-    if (typeof phoneNavFit === 'function') phoneNavFit();
+    if (typeof phoneNavFit === 'function') phoneNavFitSoon();
     if (typeof sectionsPaint === 'function') sectionsPaint(); // the four section tiles (app-sections.js)
   }
   /* Dots: tap = jump to that desk. Long-press any dot = peek every desk as a
@@ -143,7 +144,15 @@ window.WizCore.appParts.desks = function ({ $, appVars, CHATS, deskName, esc, HO
         && ['nebula', 'grove', 'tide', 'ember', 'signal'].includes(r.dataset.skin);
     } catch (_) { return false; }
   }
+  /* Measuring lays the whole page out, and a reload paints the dots some ten times before its first frame (issue 3459): so
+   * once per frame, right before it is drawn. The four-section bar hides the dots: nothing to fit. */
+  let fitDue = 0;
+  function phoneNavFitSoon() {
+    if (typeof requestAnimationFrame !== 'function') return phoneNavFit();
+    if (!fitDue) fitDue = requestAnimationFrame(() => { fitDue = 0; phoneNavFit(); });
+  }
   function phoneNavFit() {
+    if (window.WizCore.phoneSections?.on?.()) { document.documentElement.toggleAttribute('data-phone-nav-ios', phoneNavOn() && /iPhone|iPod/.test(navigator.userAgent || '')); return; }
     const on = phoneNavOn(), r = document.documentElement;
     r.toggleAttribute('data-phone-nav-ios', on && /iPhone|iPod/.test(navigator.userAgent || ''));
     for (const side of [$('#dotsL'), $('#dotsR')]) {

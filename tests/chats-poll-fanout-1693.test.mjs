@@ -19,8 +19,8 @@ function rows(agent, n) {
     updatedAt: new Date(at - i * 1000).toISOString(), activityAt: new Date(at - i * 1000).toISOString(), agent: agent || 'hermes' }));
 }
 
-function harness() {
-  const storage = new Map(), timers = [], reads = [];
+function harness({ storage = new Map(), picture = false } = {}) {
+  const timers = [], reads = [];
   let clock = Date.now();
   class FakeDate extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
   // 5 agents (2 in error) plus main. a3 has more than one page; 'gone' is running but its list answers 404.
@@ -29,7 +29,7 @@ function harness() {
     { id: 'a1', status: 'running' }, { id: 'a2', status: 'running' }, { id: 'a3', status: 'running' },
     { id: 'router', status: 'error' }, { id: 'hermes-lite', status: 'error' },
   ];
-  const box = { builds: { '': 'b-main', a1: 'b-a1', a2: 'b-a2', a3: 'b-a3' }, rows: { '': rows('', 40), a1: rows('a1', 20), a2: rows('a2', 5), a3: rows('a3', 230) }, noList: new Set(['router', 'hermes-lite', 'gone']) };
+  const box = { builds: { '': 'b-main', a1: 'b-a1', a2: 'b-a2', a3: 'b-a3' }, rows: { '': rows('', 40), a1: rows('a1', 20), a2: rows('a2', 5), a3: rows('a3', 230) }, noList: new Set(['router', 'hermes-lite', 'gone']), expired: 0, open: 0, together: 0 };
   const json = v => ({ ok: true, status: 200, json: async () => structuredClone(v) });
   const miss = () => ({ ok: false, status: 404, json: async () => ({ error: { message: 'not found' } }) });
   const WosAgents = { ready: true, list: agents, load: async () => agents, isOther: id => !!id && id !== 'hermes', get: id => agents.find(a => a.id === id) || null,
@@ -47,6 +47,8 @@ function harness() {
         const agent = q.get('agent') || '', slim = q.get('fields') === 'slim', list = q.get('view') === 'list';
         reads.push({ agent, slim, list, offset: Number(q.get('offset') || 0) });
         if (box.noList.has(agent)) return miss();
+        if (!agent && !slim) { box.together = Math.max(box.together, ++box.open); await new Promise(r => setImmediate(r)); box.open--; }
+        if (!agent && !slim && q.get('snapshot') && box.expired > 0) { box.expired--; return { ok: false, status: 409, json: async () => ({ error: { message: 'snapshot expired' } }) }; }
         const all = box.rows[agent], limit = slim ? 500 : 100, offset = Number(q.get('offset') || 0), data = all.slice(offset, offset + limit);
         return json({ object: 'list', data, limit, offset, build: box.builds[agent], ...(slim ? { fields: 'slim', account_scope: 'owner' } : {}),
           has_more: offset + data.length < all.length, snapshot: 'snap-' + agent, window: 'archive-50', window_projected: true, archive_total: 0, archive_returned: 0,
@@ -56,12 +58,13 @@ function harness() {
       if (u.pathname === '/wizard/thread-dispositions') return json({ state: {} });
       return json({});
     } };
+  if (picture) c.WizBootPicture = { shown: true, save() {}, moved: () => false };
   c.window = c; c.globalThis = c; modelContext(c); vm.runInContext(live, c);
   const L = c.WizLive;
   const flush = async () => { for (let i = 0; i < 5; i++) { const t = timers.splice(0); for (const fn of t) { try { await fn(); } catch {} } await new Promise(r => setImmediate(r)); } };
   // One 15 s poll, then the follow-up work it schedules (title index reads), counted from a clean slate.
   const poll = async (advance = 15e3) => { clock += advance; reads.length = 0; await L.refresh(); await flush(); return reads.slice(); };
-  return { L, box, agents, poll, reads };
+  return { L, box, agents, poll, reads, storage };
 }
 const by = (reads, f) => reads.filter(f).length;
 
@@ -120,4 +123,32 @@ test('issue 1693: never more than one list read per agent at a time', async () =
   // A read for one agent (a send just landed) waits for the poll in flight, then reads again.
   await Promise.all([h.L.refreshAgents(), h.L.refreshAgents(undefined, 'a1')]);
   assert.equal(by(h.reads, r => r.agent === 'a1'), 2);
+});
+
+/* wizard-ux issue 3459: a long main list is read in pages asked for together, once its length is known. */
+const mainReads = reads => reads.filter(r => r.agent === '' && !r.slim).map(r => r.offset);
+const ids = h => Array.from(h.L.sessions, s => s.id);
+test('issue 3459: a long list is the same whether its pages are read one by one or together, also after it got shorter', async () => {
+  const h = harness(); h.box.rows[''] = rows('', 430);
+  assert.deepEqual(mainReads(await h.poll(0)), [0, 100, 200, 300, 400]); assert.equal(h.box.together, 1, 'its length is not known yet');
+  const all = ids(h); assert.equal(all.length, 430);
+  const again = mainReads(await h.poll(3 * MIN + 1));
+  assert.deepEqual(again, [0, 100, 200, 300, 400], 'each page once'); assert.equal(h.box.together, 4); assert.deepEqual(ids(h), all);
+  h.box.rows[''] = h.box.rows[''].slice(0, 150); h.box.builds[''] = 'b-main-2';
+  await h.poll(3 * MIN + 1); assert.deepEqual(ids(h), all.slice(0, 150), 'no row of a page past the new end');
+  assert.deepEqual(mainReads(await h.poll(3 * MIN + 1)), [0, 100], 'and the new length is the one it goes by');
+});
+test('issue 3459: a snapshot that expires part-way is read again from the top, whole', async () => {
+  const h = harness(); h.box.rows[''] = rows('', 430); await h.poll(0); const all = ids(h);
+  h.box.expired = 1; const r = mainReads(await h.poll(3 * MIN + 1));
+  assert.equal(r.filter(o => o === 0).length, 2); assert.deepEqual(ids(h), all); assert.equal(new Set(ids(h)).size, 430);
+});
+test('issue 3459: a reload that shows the last list asks for the first page at once, and its first read uses that answer', async () => {
+  const first = harness(); await first.poll(0);
+  for (const picture of [true, false]) {
+    const h = harness({ storage: first.storage, picture });
+    assert.deepEqual(mainReads(h.reads), picture ? [0] : []);
+    assert.deepEqual(mainReads(await h.poll(0)), picture ? [] : [0]); assert.equal(h.L.sessions.length, 40);
+    assert.deepEqual(mainReads(await h.poll()), [0], 'used once: the next poll reads anew');
+  }
 });

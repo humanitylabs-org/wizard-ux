@@ -1,0 +1,17 @@
+{
+  "id": "wizard/external-drive",
+  "name": "Set up an external drive",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-os#1949"
+  ],
+  "filed_by": "Miguel",
+  "description": "Ask your Wizard to set up a USB drive plugged into it. It puts a card in the chat; you check the exact drive, type your owner PIN and it erases the drive or adds your photos, then reads every copy back. Your agent can't start it, and no photo is ever deleted."
+}

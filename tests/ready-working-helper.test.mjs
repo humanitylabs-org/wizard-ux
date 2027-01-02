@@ -102,7 +102,7 @@ test('real chat row keeps the amber ask (tracker off) with no helper badge, for 
   const c = harness([]);
   Object.assign(c, { LIVE: { isNew: () => true, cardAt: () => at }, esc: s => String(s), clip: s => s, workLabel: () => 'Working', ago: () => 'now',
     topicOn: () => false, privRow: () => false, PIN: { has: () => false, on: () => false }, BOOM: () => null,
-    STI: { needs: '!', working: '~' }, STI_TIP: {}, STI_LAB: { needs: 'Needs you' },
+    rowCur: '', STI: { needs: '!', working: '~' }, stiTip: () => '', STI_LAB: { needs: 'Needs you' },
     ATT: { needs_you: { cls: 'needs', label: 'Needs you' } }, stiKind: s => s.status === 'running' ? 'working' : 'needs' });
   vm.runInContext(block(chats, '  function chatRow(', '  /* Agent inbox:') + '\nthis.renderRow = chatRow;', c);
   for (const status of ['completed', 'running']) {
@@ -110,6 +110,12 @@ test('real chat row keeps the amber ask (tracker off) with no helper badge, for 
     assert.doesNotMatch(html, /Helper still working|ch-background/, 'the Working spinner says it (James, 7 Nov 2026)');
     assert.match(html, /<em class="att needs">Needs you:<\/em>/);
     assert.match(html, /Say what happens when you open Messenger/);
+  }
+  // A search result is this row too: only the one open beside the list is marked (wizard-ux#3424), for every agent kind.
+  for (const agent of ['', 'host-profile', 'container', 'restricted']) {
+    const wrap = id => /^<div class="([^"]*)"/.exec(c.renderRow(row({ id, agent })))[1].split(' ');
+    c.rowCur = 'open'; assert.ok(wrap('open').includes('cur')); assert.ok(!wrap('other').includes('cur'));
+    c.rowCur = ''; assert.ok(!wrap('open').includes('cur'), 'nothing open: nothing marked');
   }
 });
 

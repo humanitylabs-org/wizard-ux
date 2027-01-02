@@ -28,16 +28,16 @@ text). On a desktop a panel on the right with the session still visible on the l
   "tinfoil no limit"), and under it in yellow each warning Home flags as "! Disk 92% full". Kept live with
   `system.watch` and `ai.watch`.
 - Then the prompt `wizard@home:~$` (bold pale green `#c8ffd8`) and the command `chats --status`; below it one dimmer
-  output line: "7 chats: 2 waiting, 2 running, 3 done".
-- Three sections with yellow (`#f2c14e`) headings `# needs you (2)`, `# working (2)`, `# done (3)`; the count in
+  output line: "7 chats: 2 waiting, 2 running, 3 ready".
+- Three sections with yellow (`#f2c14e`) headings `# needs you (2)`, `# working (2)`, `# ready (3)`; the count in
   dim green. Under each, one text-line button per chat, indented 2 characters: a tag, the title (ellipsis when long)
   and the age on the right ("10m", "1h", "2d").
   - `needs-you`: `[WAIT]`, black on yellow, flashing to yellow on black every 1.2 s.
-  - `working`: `[RUN ]`; `ready`: `[DONE]`, both pale green.
-  - `snoozed`: sits under done with `[ZZZ ]`, the whole line in darker green `#34934f` (still AA).
+  - `working`: `[RUN ]`; `ready`: `[READ]`, both pale green.
+  - `snoozed`: sits under ready with `[ZZZ ]`, the whole line in darker green `#34934f` (still AA).
   - `unread`: a yellow `* ` before the title.
   - Hover or keyboard focus: a dark green bar behind the line. Tap: `chats.open(id, line)`.
-  - Empty groups: "nothing waiting on you.", "no jobs running.", "nothing finished yet."; no chats at all: "no chats
+  - Empty groups: "nothing waiting on you.", "no jobs running.", "nothing new to read yet."; no chats at all: "no chats
     yet. type new to start one."
 - Then the prompt and `apps --open`, one text button per open app (`apps.list` rows with `open: true`), lowercase in
   brackets: `[mail 3] [calendar]`, the badge in yellow, or `no apps open.`; then the prompt and `apps --all`, every other
@@ -63,3 +63,10 @@ above 4.5:1 on `#050a06`; dimming is done with colour, never opacity.
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()`; then `chats.watch` and `apps.watch`
 keeps the lines current (at most 48, newest first, each line node kept between paints).
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

@@ -33,7 +33,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     const tags = !!chanStore()?.tags; // Tags on (wizard-agent-service issue 608, on for everyone)
     const add = chanNewAgent(w) ? `<button type="button" class="ch-chan-add" data-chchannew aria-haspopup="dialog"><span class="ch-chan-hash" aria-hidden="true">+</span><b>${tags ? `New ${globalThis.WizCore?.projectsOn?.() ? 'project' : 'folder'}` : 'New channel'}</b></button>` : '';
     // Archived is a tag view: one line after General that opens every archived chat of this list's agent.
-    const aAg = focusedAgent(focusOf(w)), archN = tags ? rows.filter(s => s.archived && !s.hidden && (!aAg || rowAgent(s) === aAg)).length : 0;
+    const aAg = focusedAgent(focusOf(w)), archN = tags ? rows.filter(s => (s.archived || globalThis.WizCore?.autoArchived?.(s)) && !s.hidden && (!aAg || rowAgent(s) === aAg)).length : 0;
     const archLine = tags ? `<div class="ch-chan${cur === '__archived__' ? ' cur' : ''}" data-morph-key="chan:__archived__"><div class="ch-chan-r"><button type="button" class="ch-chan-open" data-chchan="__archived__" title="Open your archived chats"><span class="ch-chan-hash ch-chan-emo" aria-hidden="true">🗄️</span><b>Archived</b>${archN ? `<small class="ch-chan-n-all">${archN}</small>` : ''}</button></div></div>` : '';
     // Agents (issue 1336): a folded row just above Archive, so Archive stays last.
     const agents = typeof chanAgentsSec === 'function' ? chanAgentsSec(rows) : '';
@@ -46,22 +46,24 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
   /* A channel's feed; core/chats-feed.js. */
   const { channelFeed, bindLate: feedLate } = window.WizCore.chatsParts.feed({ agentName: (...a) => agentName(...a), agentRec, ago, AGS: (...a) => AGS(...a), CHAN_CLAMP, chanActs, chanArchived, chanAt, chanChanged, chanGenAgent, chanKey, chanMore, chanNeeds, chanNewN, chanPostOrder, chanPostText, chanReadKey, chanReplies, chanStart, chanUnread, esc, firstAgent, firstPost, firstWant, focusedAgent, focusOf, inChannel, isWorking, KIT, LIVE, pullFirst, replyWant, rowDraft });
   function chanHead(w, open) {
-    if (open) return `<div class="ch-chan-h"><button type="button" class="ch-chan-back" data-chchanback aria-label="Back to channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><b>${open.agentFeed ? `<span class="ch-chan-sig" aria-hidden="true">${AGS()?.sigil?.(agentRec(open.agent)) || ''}</span>` : `<span class="ch-chan-hash ch-chan-emo"${chanFace(open).label ? ' aria-hidden="true"' : ''}>${esc(chanFace(open).emoji)}</span>`}${esc(open.agentFeed ? open.name : chanFace(open).label)}</b></div>`;
+    if (open) return `<div class="ch-chan-h"><button type="button" class="ch-chan-back" data-chchanback aria-label="${pjWord() ? 'Back' : 'Back to channels'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><b>${open.agentFeed ? `<span class="ch-chan-sig" aria-hidden="true">${AGS()?.sigil?.(agentRec(open.agent)) || ''}</span>` : `<span class="ch-chan-hash ch-chan-emo"${chanFace(open).label ? ' aria-hidden="true"' : ''}>${esc(chanFace(open).emoji)}</span>`}${esc(open.agentFeed ? open.name : chanFace(open).label)}</b></div>`;
     const sort = chatVars.chanView === 'channels' ? orderBar('Sort channels', 'data-chchansort', ['az', 'za'], chanPrefs().sort, o => o === 'az' ? 'A–Z' : 'Z–A') : '';
     // The bottom tabs (wizard-ux issue 1778) pick Inbox or Tags; only the channels' sort stays up here.
     if (typeof sentTabsOn === 'function' && sentTabsOn(w)) return sort ? `<div class="ch-chan-tabs">${sort}</div>` : '';
     return `<div class="ch-chan-tabs">${orderBar('Chats view', 'data-chview', ['channels', 'activity'], chatVars.chanView, o => o === 'activity' ? 'Activity' : 'Channels')}${sort}</div>`;
   }
   // Long-press, right-click or Shift+F10 on a channel: the row action sheet's own markup, with channel actions.
+  // (Projects, switch wizard/projects: the same sheet says project)
+  const pjWord = () => (globalThis.WizCore?.projectsOn?.() ? 'project' : '');
   function openChannelSheet(wid, cid, trigger = null) {
     const el = track.querySelector(`[data-chats="${wid}"]`), sp = cid !== CHAN_GENERAL && spaces().find(s => s.id === cid);
     if (!el || (cid !== CHAN_GENERAL && !sp)) return false;
     closeRowSheet();
-    const p = chanPrefs(), pinned = p.pins.includes(cid), arch = !!p.archived[cid], name = sp ? sp.name : 'General';
-    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Channel actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(chanTitle(sp ? name : { name, general: true }))}</div>
-      ${sp ? `<button type="button" data-rschpin>${PIN_SVG}${pinned ? 'Unpin' : 'Pin'}</button><button type="button" data-rschrename>${RENAME_SVG}Rename</button>${chanStore()?.autoTags && !['alerts', 'daily'].includes(chanStore().channels.find(c => c.id === cid)?.kind) ? `<button type="button" data-rschcovers><span class="ch-sheet-emo" aria-hidden="true">🏷️</span>What goes here…</button>` : ''}<button type="button" data-rschemoji><span class="ch-sheet-emo" aria-hidden="true">${esc(chanFace(name).emoji)}</span>Emoji…</button><button type="button" data-rscharch>${ACT.done.icon}${arch ? 'Restore' : 'Archive channel'}</button>` : ''}
-      <button type="button" data-rschread>${MARK_DONE_SVG}Mark channel read</button>
-      ${arch ? '' : `<button type="button" data-rschnew><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New post</button>`}</div></div>`);
+    const p = chanPrefs(), pinned = p.pins.includes(cid), arch = !!p.archived[cid], name = sp ? sp.name : 'General', pj = pjWord();
+    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="${pj ? (sp ? 'Project' : 'List') : 'Channel'} actions"><div class="ch-sheet-b"><div class="ch-sheet-t">${esc(chanTitle(sp ? name : { name, general: true }))}</div>
+      ${sp ? `<button type="button" data-rschpin>${PIN_SVG}${pinned ? 'Unpin' : 'Pin'}</button><button type="button" data-rschrename>${RENAME_SVG}Rename</button>${chanStore()?.autoTags && !['alerts', 'daily'].includes(chanStore().channels.find(c => c.id === cid)?.kind) ? `<button type="button" data-rschcovers><span class="ch-sheet-emo" aria-hidden="true">🏷️</span>What goes here…</button>` : ''}<button type="button" data-rschemoji><span class="ch-sheet-emo" aria-hidden="true">${esc(chanFace(name).emoji)}</span>Emoji…</button><button type="button" data-rscharch>${ACT.done.icon}${arch ? 'Restore' : `Archive ${pj || 'channel'}`}</button>` : ''}
+      <button type="button" data-rschread>${MARK_DONE_SVG}${pj ? 'Mark all read' : 'Mark channel read'}</button>
+      ${arch || (pj && sp) ? '' : `<button type="button" data-rschnew><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${pj ? 'New chat' : 'New post'}</button>`}</div></div>`);
     chatVars.rowSheet = { wid, chan: cid, trigger };
     el.querySelector('.ch-sheet button')?.focus({ preventScroll: true });
     vib(10); return true;
@@ -71,9 +73,9 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
   function openChannelRename(wid, cid) {
     const el = track.querySelector(`[data-chats="${wid}"]`), sp = spaces().find(s => s.id === cid); if (!el || !sp) return;
     closeRowSheet();
-    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Rename channel"><form class="ch-sheet-b ch-rename" data-chrnform>
-      <div class="ch-sheet-t">Rename channel</div>
-      <input type="text" name="t" maxlength="60" value="${esc(sp.name)}" autocomplete="off" enterkeyhint="done" aria-label="Channel name">${chanEmojiPick(sp.name)}
+    el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="Rename ${pjWord() || 'channel'}"><form class="ch-sheet-b ch-rename" data-chrnform>
+      <div class="ch-sheet-t">Rename ${pjWord() || 'channel'}</div>
+      <input type="text" name="t" maxlength="60" value="${esc(sp.name)}" autocomplete="off" enterkeyhint="done" aria-label="${pjWord() ? 'Project' : 'Channel'} name">${chanEmojiPick(sp.name)}
       <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="submit" class="go wz-button">Save</button></div></form></div>`);
     chatVars.rowSheet = { wid, chan: cid, rename: true };
     const inp = el.querySelector('.ch-rename input'); if (inp) { inp.focus(); inp.select(); }
@@ -87,15 +89,15 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     closeRowSheet();
     el.insertAdjacentHTML('beforeend', `<div class="ch-sheet" role="dialog" aria-label="What goes in ${esc(chanTitle(sp.name))}"><div class="ch-sheet-b ch-rename ch-covers">
       <div class="ch-sheet-t">What goes in ${esc(chanTitle(sp.name))}</div>
-      <p class="ch-covers-help">Chats about any of these go into this folder by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
-      <textarea name="covers" rows="7" aria-label="What this channel covers" placeholder="Loading…" disabled></textarea>
+      <p class="ch-covers-help">Chats about any of these go into this ${pjWord() || 'folder'} by themselves. One per line; <code>kind: report</code> matches questions, lookups and reports.</p>
+      <textarea name="covers" rows="7" aria-label="What this ${pjWord() || 'channel'} covers" placeholder="Loading…" disabled></textarea>
       <div class="ch-rename-b"><button type="button" class="wz-button dismiss" data-rncancel>Cancel</button><button type="button" class="go wz-button" data-chcvsave disabled>Save</button></div></div></div>`);
     chatVars.rowSheet = { wid, chan: cid, covers: [] };
     LIVE.chanStore.covers(cid).then(d => {
       const ta = el.querySelector('.ch-covers textarea'), go = el.querySelector('[data-chcvsave]'); if (!ta || chatVars.rowSheet?.chan !== cid) return;
       if (!d) { ta.placeholder = 'Not available right now'; return; }
       chatVars.rowSheet.covers = d.covers; ta.value = d.covers.join('\n'); ta.placeholder = 'clips\npodcast\nkind: report'; ta.disabled = false; if (go) go.disabled = false;
-      const learned = d.learned.length ? `<p class="ch-covers-help">Learned from your folders: ${esc(d.learned.slice(-6).join(', '))}</p>` : '';
+      const learned = d.learned.length ? `<p class="ch-covers-help">Learned from your ${pjWord() || 'folder'}s: ${esc(d.learned.slice(-6).join(', '))}</p>` : '';
       if (learned) ta.insertAdjacentHTML('afterend', learned);
       ta.focus();
     });
@@ -127,13 +129,13 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     const cid = chatVars.rowSheet.chan, sp = spaces().find(s => s.id === cid), t = form.querySelector('input').value.replace(/\s+/g, ' ').trim();
     if (!sp) { closeRowSheet(); return; }
     if (!t || t.length > 60 || /[\u0000-\u001f\u007f]/u.test(t)) { form.querySelector('input').focus(); return; }
-    if (spaces().some(s => s.id !== cid && spaceAgent(s) === spaceAgent(sp) && norm(s.name) === norm(t))) { toast('!', 'Already a channel with that name', 2200); return; }
+    if (spaces().some(s => s.id !== cid && spaceAgent(s) === spaceAgent(sp) && norm(s.name) === norm(t))) { toast('!', `Already a ${pjWord() || 'channel'} with that name`, 2200); return; }
     closeRowSheet();
     chanRenameTo(cid, t);
   }
   function chanRenameTo(cid, t, quiet = false) { // quiet: the model's emoji (issue 1605) renames with no toast
     const sp = spaces().find(s => s.id === cid); if (!sp || !t || t.length > 60) return false;
-    if (spaces().some(s => s.id !== cid && spaceAgent(s) === spaceAgent(sp) && norm(s.name) === norm(t))) { toast('!', 'Already a channel with that name', 2200); return false; }
+    if (spaces().some(s => s.id !== cid && spaceAgent(s) === spaceAgent(sp) && norm(s.name) === norm(t))) { toast('!', `Already a ${pjWord() || 'channel'} with that name`, 2200); return false; }
     if (t === sp.name) return true;
     if (chanStore()) LIVE.chanStore.patch({ id: cid, name: t }); // the store's channel (issue 1261)
     else LIVE.prefOps([{ op: 'set', key: `spaces/${cid}/name`, item: t }]);
@@ -152,7 +154,7 @@ window.WizCore.chatsParts.chanui = function ({ agentName, agentRec, ago, AGS, ch
     if (e.target.closest('[data-rscharch]')) {
       const arch = !p.archived[cid], wasPinned = p.pins.includes(cid);
       if (arch) { p.archived[cid] = new Date().toISOString(); p.pins = p.pins.filter(x => x !== cid); } else delete p.archived[cid];
-      chanPrefEdit(p, { id: cid, archived: arch, ...(arch && wasPinned ? { pinned: false } : {}) }); closeRowSheet(); chanRepaintAll(); toast('✓', `${arch ? 'Archived' : 'Restored'} # ${name}`, 1800); return true;
+      chanPrefEdit(p, { id: cid, archived: arch, ...(arch && wasPinned ? { pinned: false } : {}) }); closeRowSheet(); chanRepaintAll(); toast('✓', `${arch ? 'Archived' : 'Restored'} ${pjWord() ? '' : '# '}${name}`, 1800); if (arch) globalThis.WizCore?.projectArchived?.(cid); return true;
     }
     if (e.target.closest('[data-rschread]')) { closeRowSheet(); chanMarkRead(w, cid); return true; }
     if (e.target.closest('[data-rschnew]')) { closeRowSheet(); const t = w && chanTarget(w); if (t && openChannel(t, cid)) chanToEnd(t.id, true); return true; }

@@ -23,6 +23,7 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
     // between) is caught too, including at Home.
     ensureGuard(true);
   });
+  window.WizEdgeBack?.install({ back: onBack }); // the iPhone's edge swipe (wizard-ux issue 3404)
   // Every touch is a user activation: refresh the watchers and the guard then.
   // (Touch only grants activation on pointerup/click, so listen to all three.)
   for (const ev of ['pointerdown', 'pointerup', 'click']) addEventListener(ev, () => { { armBack(); rearmFrames(); } }, true);
@@ -109,9 +110,23 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
     dictateCancel: () => { if (V.kind === 'dictation' && V.state !== 'idle' && V.state !== 'think') cancelVoice(); },
     // One main Chats window, and the new thread opens in it as soon as it is saved.
     send: async text => { closeSheets(true); const w = placeApp(mainChats, { app: 'chats', thread: null }); if (!w) throw new Error('Chats unavailable'); const it = await sendChat(w.id, text, 'the first message, from the Welcome screen', null, { sid: '__new__', away: true }); if (it?.sessionId) window.WosWelcome.whenThreadExists(it.sessionId, sid => openWizardThread(sid)); return it || null; } });
+  // An app that can't open yet: its window on the getting-ready page, which says why (core/app-ready.js, issue 3467).
+  const waitingWin = id => Object.values(appVars.W).find(w => w?.app === 'frame' && w.appId === id && !w.from && deskOf(w.id) >= 0) || null;
+  const WAITING = window.WosAppReady.create({ C: window.WizCore, app: id => APP[id] || null, win: waitingWin, wins: () => Object.values(appVars.W), save,
+    frame: w => winEl(w.id)?.querySelector('iframe') || null, openDevices: () => openSettings('phones'),
+    rebuild: w => { const el = winEl(w.id); if (!el) return false; el.querySelector('iframe')?._appDetach?.(); el.remove(); renderDesk(deskOf(w.id)); return true; } });
+  async function openWaiting(id, name) {
+    if (!WAITING.listed(id)) await Promise.resolve(window.WizCore.refreshApps?.()).catch(() => {});
+    closeSheets(true);
+    const w = placeApp(x => x === waitingWin(id), { app: 'frame', appId: id, title: name, url: WAITING.readyUrl(id, name, APP[id]?.url) });
+    if (w && WAITING.isReady(w.url)) WAITING.watch(id);
+    return !!w;
+  }
   // The chat onboarding after setup (core/chat-onboarding.js): on the phone each step's app opens full screen; Back
   // returns to the chat.
-  window.WosChatOnboarding?.boot({ app: id => APP[id] || null, openApp: id => { const a = APP[id]; return a ? openApp(a) !== false : false; }, narrow: () => true });
+  window.WosChatOnboarding?.boot({ app: id => APP[id] || null, openApp: id => { const a = APP[id]; return a ? openApp(a) !== false : false; }, narrow: () => true,
+    ready: id => WAITING.ready(id), beside: (id, name) => openWaiting(id, name) });
+  setTimeout(WAITING.resume, 3000);   // a reload while an app is still getting ready
   // Native shell (WizardOS Android app): the app hands every hardware/gesture Back to the shell. A step that
   // undoes something returns its name; at the true root the shell stays put and says so. The app never exits
   // on Back (James's rule), just like the browser guard above.
@@ -139,9 +154,12 @@ window.WizCore.appParts.boot = function ({ $, APP, APPS, appVars, armBack, backS
       // Android 0.9.15's share notification carries only thread_id. On a cold start or just-shared
       // thread its owning agent is not cached yet: resolve agent lists BEFORE opening Chats.
       // Never open a private notification in main while the refresh is still in flight.
-      Promise.resolve(LIVE?.refreshAgents?.()).then(() => {
+      // A listed row (also a stored one) or, out of reach, a kept copy already says where it opens: no wait on reads that
+      // may hang (wizard-ux issue 3360). Kept copies come back from IndexedDB first.
+      const known = () => LIVE?.agentOf?.(id) || LIVE?.sessions?.some(s => s.id === id) || (LIVE?.downKnown?.() && LIVE.savedMessages?.(id));
+      Promise.resolve(LIVE?.savedLoaded).then(() => known() ? null : LIVE?.refreshAgents?.()).then(() => {
         if (generation !== threadHandoffGeneration) return;
-        if (!LIVE?.agentOf?.(id) && Object.values(LIVE?.agentStatus || {}).some(s => !s.ok)) {
+        if (!known() && Object.values(LIVE?.agentStatus || {}).some(s => !s.ok || s.cached)) { // (cached: only its stored list, not read live yet)
           toast('◉', 'Could not locate that chat · reconnect and tap again'); return;
         }
         openWizardThread(id); LIVE?.refresh();

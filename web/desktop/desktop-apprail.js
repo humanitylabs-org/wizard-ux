@@ -9,8 +9,8 @@
  * replaces it. What this module adds is the split view and its menus, never a look:
  *   - the column's right-click menu (AI chats' too) gains Open in split view for anything not on screen, or, while
  *     split, Open on left / Open on right and Lock left / Lock right;
- *   - the open app's header: right-click › Open in split view with … / Lock left / Lock right, and a lock in each
- *     side's header (a ✕ on a side without a hide button of its own);
+ *   - the open app's header: right-click › Open in split view with … / Lock left / Lock right (that app moves to that
+ *     side and is locked there), and a lock in each side's header (a ✕ on a side without a hide button of its own);
  *   - while a split shows, a click in the column opens that app (or AI chats) on the right side, the left staying put
  *     (James, 9 Dec 2026, issue 2661: "default to just swapping the right app, not the left app"); with Lock right
  *     on, on the left. Open on left / Open on right in its right-click menu pick a side outright.
@@ -31,7 +31,7 @@
   const on = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && !(root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') && !looked() && !!X()?.arrange; } catch (_) { return false; } };
   const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; } };
   const write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
-  let state = read();   // { alock: 'left' | 'right' | null, aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown }
+  let state = read();   // { alock: 'left' | 'right' | null, aad2: a split was made here, chats: AI chats' side of a split, tip: true once shown, rest: a split put away for a look at AI Chats or Home }
   const keep = patch => { state = { ...state, ...patch }; write(state); };
   // (the side last used no longer picks where a new app goes, issue 2661: its old record goes)
   if ('alast' in state) { delete state.alast; write(state); }
@@ -104,10 +104,30 @@
     if (row) { selfClick = true; try { row.click(); } finally { selfClick = false; } return true; }
     (roleNode('app')?.querySelector('.aad-px') || doc.querySelector('.aad-ptop:not([hidden]) .aad-px'))?.click(); return true;
   }
+  /* An app of the split was closed for good, whichever way (its right-click menu's Close, the column's ✕, a middle click,
+   * ⌥W, a removed app): the side that is left shows alone, as after its Hide (wizard-ux issue 3311). seen: the split last
+   * on screen, { left, right, live }; not live while something else shows (a worn Look, the narrow window's one app): a
+   * close then only ends the split, and what shows stays. */
+  let seen = null;
+  function closedSide() {
+    if (state.rest && [state.rest.app, state.rest.was.app2].some(id => id && !winOf(id))) keep({ rest: null });
+    if (seen) {
+      const stays = [seen.left, seen.right].filter(id => id === CHATS || winOf(id));
+      if (stays.length < 2) {
+        const { live } = seen; seen = null; dropWidth();
+        if (live && stays.length) show(stays[0], ''); else { setSecond(null); setChats(null); if (state.alock) keep({ alock: null }); }
+        return;
+      }
+    }
+    const now = barNow() ? null : aSplit();
+    if (now) seen = { ...now, live: true }; else if (seen) seen.live = false;
+  }
   // show left and right (right '' = one thing on screen); either may be AI chats
   function show(left, right) {
     const now = aSides();
+    if (state.rest) keep({ rest: null });
     if (!right) {
+      seen = null;
       setSecond(null); setChats(null); if (state.alock) keep({ alock: null });   // (a new split starts unlocked)
       if (left === CHATS) return chatsAlone();
       return now.left === left && !now.right ? true : aShow(left);
@@ -128,6 +148,36 @@
     else X().arrange?.(() => {});
     return true;
   }
+  /* The app panel is hidden with nothing taking its place (Home, ⌥H; a hide in the narrow window, where the split rests):
+   * the split goes too, or its second app is left on screen alone (wizard-ux issues 3323 and 3327). What it was is
+   * handed back for bringBack (null: no split). */
+  function putAway() {
+    const m = P()?.get(), app2 = m?.slots.includes('app2') ? m.app2 : null, chats = chatsSide();
+    if (!app2 && !chats) return null;
+    const was = { app2, chats, first: mirrored(), alock: state.alock || null, width: state.width || null };
+    seen = null; setSecond(null); setChats(null); keep({ alock: null, width: null });
+    return was;
+  }
+  // that split again, around the app panel the view opens now; not when its second app was closed meanwhile
+  function bringBack(was) {
+    if (!was || (was.app2 && !winOf(was.app2))) return false;
+    setSecond(was.app2, was.first); setChats(was.chats); keep({ alock: was.alock, width: was.width });
+    return true;
+  }
+  /* A look at AI Chats or Home from the narrow window's bar does not end the split (wizard-ux issue 3332): what putAway
+   * handed back rests here (kept, so a reload keeps it) and comes back with the next app opened in the narrow window, as
+   * if he had never looked. Widened meanwhile, nothing sits in half a window (issue 3327) and only the app that was in
+   * front brings it back. One of its apps closed (closedSide) or a new split (show) ends it. */
+  function rest(app, was) { if (was && barNow()) keep({ rest: { app, was } }); }
+  function opened(id) {
+    const r = state.rest; if (!r) return false;
+    keep({ rest: null });
+    if (!(barNow() || id === r.app) || !bringBack(r.was)) return false;
+    // (known again before it is on screen: one of the two closed in the narrow window still ends it, closedSide)
+    const o = r.was.app2 || CHATS, first = r.was.app2 ? r.was.first : r.was.chats === 'left';
+    seen = { left: first ? o : id, right: first ? id : o, live: false };
+    return true;
+  }
   // id on a side (the other side keeps what it shows; id already on the other side swaps them)
   function place(id, side) {
     const { left, right } = aSides();
@@ -142,6 +192,17 @@
     const ok = place(id, 'right');
     if (ok && !state.tip) { keep({ tip: true }); toast('Tip: new apps open on the right. Lock right to keep it.', 6000); }
     return ok;
+  }
+  /* (wizard-ux issue 3341) An app picked in the column while AI chats is
+   * the one thing showing keeps AI chats, on the left. Only the split is made ready here; the column then opens the app
+   * by its own path (layouts/ai-apps/desktop.js keepChats), which lands on the right. false: nothing done, the app replaces AI chats. */
+  function beside(id) {
+    if (barNow() || !id || id === CHATS || !appFor(id) || roleNode('app')) return false;
+    // (AI chats' own split with this app, resting since the narrow window, comes back as it was: opened, issue 3332)
+    if (state.rest?.app === id && state.rest.was.chats) return false;
+    if (state.rest || state.alock) keep({ rest: null, alock: null });
+    dropWidth(); setSecond(null); setChats('left');
+    return true;
   }
   // a click on an app (or AI chats) in the Apps column while a split shows: on screen already, its side gets the
   // keyboard and nothing moves; otherwise it goes on the right (the left with Lock right on)
@@ -204,8 +265,9 @@
     const cs = chatsSide();
     if (cs && !barNow()) {
       const now = paneVar('app-width'), next = Math.round((innerWidth || 0) - paneVar('dock-width') - now), side = other(cs), w = state.width;
-      // (swapped back with nothing resized in between: the view's own width again)
-      if (width() != null && w.was != null && Math.abs(w.was - next) <= 1) dropWidth();
+      // (swapped back with nothing resized in between: the view's own width again; also when the app had given up room for
+      // the docked chats list, wizard-ux issue 3306)
+      if (width() != null && w.was != null && (Math.abs(w.was - next) <= 1 || now < w.app - 1)) dropWidth();
       else if (now > 0 && next > 0) keep({ width: { side, app: next, was: now } });
       const words = holdWords();
       setChats(side); X().arrange?.(() => {}); words();
@@ -214,6 +276,12 @@
     const p = P(), m = p.get();
     p.set({ slots: ordered(m.slots, !mirrored()) });
     return true;
+  }
+  // id, an app of the split, on a side and locked there (on the other side: the two trade places first, nothing reloads)
+  function lockAt(id, side) {
+    const sp = aSplit(); if (!sp || (sp.left !== id && sp.right !== id)) return false;
+    if (sp[side] !== id) swap();
+    keep({ alock: side }); return true;
   }
   const split = () => { const sp = aSplit(); return sp ? { ...sp, lock: aLock(), next: aNext() } : null; };
   // a side's header: AI chats' sidebar header, the app panel's (its hide button closes that side), the second app's
@@ -245,8 +313,9 @@
   // and comes back with Classic.)
   const resting = () => { try { return root.dataset.shell === 'desktop' && root.dataset.layout === 'ai-apps' && ((root.dataset.tweaks || '').split(' ').includes('wizard/two-sidebars') || looked()); } catch (_) { return false; } };
   function paint() {
-    if (!on() && resting()) { for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); if (looked() && 'appRailChats' in root.dataset) { delete root.dataset.appRailChats; relayout(); } return; }
+    if (!on() && resting()) { if (seen) seen.live = false; for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove(); if (looked() && 'appRailChats' in root.dataset) { delete root.dataset.appRailChats; relayout(); } return; }
     if (!on()) { unmount(); return; }
+    closedSide();
     const sp = split(), keepNodes = new Set();
     // (AI chats was a side, its app has gone: AI chats alone again, the view's one app at a time)
     if (chatsSide() && !barNow() && !roleId('app') && Date.now() > settling) { setChats(null); keep({ alock: null }); }
@@ -271,9 +340,11 @@
   }
   function unmount() {
     for (const b of doc.querySelectorAll('[data-rail-lock], [data-rail-close]')) b.remove();
+    seen = null;
     // a split made here goes when the AI apps view does (another view keeps one app panel)
     if (state.aad2) setSecond(null);
     if (state.alock) keep({ alock: null });
+    if (state.rest) keep({ rest: null });
     if ('appRailChats' in root.dataset) { delete root.dataset.appRailChats; keep({ chats: null }); relayout(); }
   }
 
@@ -292,7 +363,7 @@
       if (sp.right !== id) acts.push({ key: 'split-right', label: 'Open on right', icon: 'side', run: () => { if (sp.lock === 'right') setLock('right'); place(id, 'right'); } });
       // Lock left / right: id on that side (moved over from the other side, if there) and that side locked, in one step
       // (wizard-ux issue 3236, Robert: "it should open this on the left and lock it to the left"); Unlock only unlocks.
-      // (A side's own header lock keeps locking the app it belongs to: headerMenu, [data-rail-lock].)
+      // (A side's own header lock keeps locking the side as it is: [data-rail-lock]; the header's menu: headerMenu.)
       for (const side of ['left', 'right']) acts.push(sp.lock === side
         ? { key: 'lock-' + side, label: `Unlock ${side}`, icon: 'lock', run: () => setLock(side) }
         : { key: 'lock-' + side, label: `Lock ${side}`, icon: 'lock', run: () => { place(id, side); keep({ alock: side }); return true; } });
@@ -309,7 +380,11 @@
       for (const o of others.slice(0, 6)) acts.push({ label: `Open in split view with ${o === CHATS ? 'AI Chats' : appFor(o)?.name || o}`, action: after(() => openSplit(o)) });
       if (!others.length) acts.push({ label: 'Open in split view: right-click an app in the Apps column', action: () => { doc.querySelector('.aad-vt .aad-vtab')?.focus(); } });
     }
-    if (sp) for (const side of ['left', 'right']) acts.push({ label: lock === side ? `Unlock ${side}` : `Lock ${side}`, action: after(() => setLock(side)) });
+    // Lock left / right: the app this header belongs to on that side (the two trade places, as Swap sides does, when it is
+    // on the other one) and locked there, in one step (wizard-ux issue 3283); Unlock only for the app that is locked.
+    if (sp) for (const side of ['left', 'right']) acts.push(lock === side && sp[side] === id
+      ? { label: `Unlock ${side}`, action: after(() => setLock(side)) }
+      : { label: `Lock ${side}`, action: after(() => lockAt(id, side)) });
     window.WosContextMenu?.open({ anchor, x: x0, y: y0, label: name, items: acts });
   }
 
@@ -371,10 +446,19 @@
     get state() { if (!on()) return null; const sp = split(); return { view: 'ai-apps', lock: sp?.lock || null, next: sp?.next || null, split: !!sp, front: aSides().left, left: sp?.left || null, right: sp?.right || null, chats: chatsSide(), tip: !!state.tip }; },
     columnActs,
     pick: id => on() && after(pick)(id), openSplit: id => on() && after(openSplit)(id),
+    beside: id => on() && beside(id),
+    // a chat the app id opened (its Reply), beside it; false in the narrow window (humanitylabs-org/tasks#9)
+    withChats: id => on() && !barNow() && !!appFor(id) && after(show)(CHATS, id),
     openSide: (id, side) => on() && ['left', 'right'].includes(side) && !!aSplit() && after(place)(id, side),
     lock: side => on() && ['left', 'right'].includes(side) && after(setLock)(side),
     // the other side stays, alone (a side's ✕; the global title bar's one-app button, wizard-ux issue 3219)
     close: side => on() && ['left', 'right'].includes(side) && !!aSplit() && after(close)(side),
+    // a side's app was closed for good (the header's ×, wizard-ux issue 3307): the side that is left, id, alone
+    alone: id => on() && !!id && after(() => { dropWidth(); keep({ alock: null }); return show(id, ''); })(),
+    // Home and back again, and the app panel hidden (wizard-ux issue 3323)
+    putAway: () => on() ? after(putAway)() : null, bringBack: was => on() && after(bringBack)(was),
+    // the split put away for a look at AI Chats or Home in the narrow window, and an app in front again (issue 3332)
+    rest: (app, was) => { if (on()) rest(app, was); }, opened: id => on() && !!state.rest && after(opened)(id),
     // the title bar's Swap sides, and the app's width beside AI chats it leaves (null: the view's own; issue 3245)
     get swappable() { return on() && !!aSplit(); },
     swap: () => on() && after(swap)(),

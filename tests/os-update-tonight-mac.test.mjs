@@ -46,7 +46,8 @@ async function mac(reply) {
   await tick(); await tick();
   const banner = () => { ctx.WosUpdateFlow.render?.(); const b = nodes.get('dvOsu'); return b ? { text: /<span class="dv-um">([^<]*)</.exec(b.innerHTML)?.[1], buttons: [...b.innerHTML.matchAll(/data-osuf="([a-z]+)">([^<]+)</g)].map(m => [m[1], m[2]]), el: b } : null; };
   const tap = a => nodes.get('dvOsu').handlers.click({ target: { closest: () => ({ dataset: { osuf: a } }) } });
-  return { U: ctx.WosUpdates, F: ctx.WosUpdateFlow, banner, tap, posts, toasts };
+  const pill = () => { ctx.WosUpdateFlow.render(); return nodes.get('dvOsu')?.innerHTML || ''; };
+  return { web: w => { ctx.WizWebUpdate = w; }, minimize: () => { ctx.WosUpdateFlow.back(); }, pill, U: ctx.WosUpdates, F: ctx.WosUpdateFlow, banner, tap, posts, toasts };
 }
 
 test('Mac Ask me banner: Later · Tonight · Update now; Tonight is saved on the box and stops the asking', async () => {
@@ -111,4 +112,34 @@ test('Mac banner with an App Manager that keeps Skip and Off: Skip · Tonight ·
   const off = await mac(() => ({ ...MAC, mode: 'off', night: N2, prompt: { show: false, version: '0.3.843' } }));
   await off.U.load(true); await tick();
   assert.equal(off.banner(), null, 'Off never asks');
+});
+
+test('Mac: while it updates the Settings card names the pill\'s own step with its spinner, never "Wizard update ready" (wizard-ux#3391)', async () => {
+  const at = () => Math.floor(Date.now() / 1000), up = phase => ({ host_update: { id: 'u1', phase, target: '0.3.843', result: null, reason: null, at: at() } });
+  const DOWN = { error: 'down' };
+  let st = MAC; const h = await mac(() => st);
+  h.web({ pending: true, version: 'v:abc', reloadStatus: () => ({}), render() {} });
+  assert.equal(h.U.card().state, 'reload', 'nothing runs: the interface is offered');
+  // In the order a Mac goes through them; `away` = nothing answers while WizardOS restarts.
+  for (const [status, word, away] of [[{ host_pending: { target: '0.3.843' } }, 'Backing up'], [up('stopping'), 'Backing up'], [up('stopping'), 'Restarting', true], [up('updating'), 'Installing'], [{ installing: true }, 'Installing'], [up('verifying'), 'Verifying']]) {
+    st = away ? DOWN : { ...MAC, ...status }; await h.U.load(true);
+    const c = h.U.card(), html = h.U.cardHtml(), row = h.U.html({ aboutTab: 'system' });
+    assert.deepEqual([c.state, c.title, c.line, c.action], ['building', 'Updating WizardOS', `0.3.843 · ${word}…`, ''], word);
+    assert.match(html, /<i class="osu-ring"/); assert.match(row, new RegExp(`osu-ring[^]*0\\.3\\.843 · ${word}…`)); assert.doesNotMatch(html + row, /Wizard update ready|osu="reload"/);
+    h.minimize(); assert.match(h.pill(), new RegExp(`class="osu-ring"[^]*Updating WizardOS · ${word}…`), 'the same word in the pill');
+  }
+  st = { ...MAC, ...up('restoring') }; await h.U.load(true);
+  assert.deepEqual([h.U.card().state, h.U.card().title, h.U.card().line], ['building', 'Putting WizardOS back', 'The update didn’t finish']);
+  st = { ...MAC, host_update: { id: 'u1', phase: 'done', target: '0.3.843', result: 'failed', reason: 'installer', at: at() } }; await h.U.load(true);
+  assert.equal(h.U.card().state, 'reload', 'over: the interface is offered again');
+});
+
+test('Mac banner: an update that would start by itself but is stuck says on hold (wizard-app-manager#2034)', async () => {
+  const check_stuck = { since: 1, what: 'x', why: 'y' }, hold = /^WizardOS update on hold/;
+  const text = async s => (await mac(() => ({ ...MAC, check_stuck, ...s }))).banner().text;
+  assert.match(await text({ mode: 'auto' }), hold);
+  assert.match(await text({ night: { ...NIGHT, tonight: true } }), hold);
+  assert.match(await text({ when_idle: { target: '0.3.843', requested_at: 'x' } }), hold);
+  assert.match(await text({}), /is ready$/);
+  assert.match(await text({ mode: 'auto', check_stuck: null }), /installs tonight/);
 });

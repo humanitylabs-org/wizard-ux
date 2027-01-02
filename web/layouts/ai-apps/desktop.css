@@ -301,11 +301,12 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-fi
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose.has-text .ch-field textarea { padding: 4px 12px 2px !important; min-height: 32px !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-field textarea::placeholder { color: var(--aad-ink-2); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the model chip, among the controls on the right like theirs ("Medium ⌄"): a quiet pill */
+/* the model chip, among the controls on the right like theirs ("Medium ⌄"): a quiet pill. Never cut (issue 3386): a name
+ * too long for its place wraps. */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-field .ch-mlabel {
-  grid-area: chip; position: static !important; justify-self: end; align-self: center; height: 36px; min-width: 44px; max-width: min(200px, 100%); padding: 0 12px !important; margin: 0 2px 0 0 !important; border: 0 !important; border-radius: 18px;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  color: var(--aad-ink-2) !important; background: none !important; font: 500 0.875rem / 1 var(--wz-font-ui) !important;
+  grid-area: chip; position: static !important; justify-self: end; align-self: center; height: auto; min-height: 36px; min-width: 44px; max-width: min(340px, 100%); padding: 0 12px !important; margin: 0 2px 0 0 !important; border: 0 !important; border-radius: 18px;
+  white-space: normal; overflow-wrap: anywhere; text-align: end;
+  color: var(--aad-ink-2) !important; background: none !important; font: 500 0.875rem / 1.25 var(--wz-font-ui) !important;
 }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-field .ch-mlabel:hover { background: var(--aad-hover) !important; color: var(--aad-ink) !important; }
 /* + · stop · the round Send: 40 px (ChatGPT's composer toolbar); the composer's own mic gives way to the orb */
@@ -561,7 +562,7 @@ html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role]:n
 html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role] > .win:not(.gone) > .wbar { display: flex; position: absolute; top: 0; right: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-split] #stage > .wsp[data-aad-role="app"] > .win:not(.gone)::after { display: none !important; }
 /* the Home composer and a new chat's chips above it (issue 3249) move into the room left of the panel (never under it) */
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick) {
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick, .ch-pjpick) {
   width: min(768px, calc(100% - var(--aad-app-w) - 48px)); margin-left: max(24px, calc((100% - var(--aad-app-w) - min(768px, calc(100% - var(--aad-app-w) - 48px))) / 2)); margin-right: 0;
 }
 /* a chat docked beside the sidebar (round 7's column): about a third, on its own surface; Home stays in view beside it */
@@ -569,7 +570,7 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] #stage > .wsp[d
   z-index: 3; inset: 0 auto 0 var(--aad-side) !important; width: var(--aad-chat-w) !important; background: var(--aad-canvas); box-shadow: 1px 0 0 var(--aad-line), 12px 0 32px color-mix(in srgb, black 8%, transparent);
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-split], [data-aad-chat]) .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-msgs { padding-left: max(20px, calc((100% - 768px) / 2)); padding-right: max(20px, calc((100% - 768px) / 2)); }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-swrow) { width: min(768px, calc(100% - 40px)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-chat] .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-swrow, .ch-pjpick) { width: min(768px, calc(100% - 40px)); }
 /* motion: the panel slides in from the right, the column from the left; one short slide and fade */
 html[data-shell="desktop"][data-layout="ai-apps"] #stage > .wsp[data-aad-role="app"][data-aad-anim="app"] { animation: aad-in-right 220ms cubic-bezier(.2, .8, .2, 1) both; }
 /* app-pane-slides-as-one: the visible header lives on the app desk, not in
@@ -621,11 +622,32 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtab:focus-visible { outl
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vti { position: relative; flex: none; width: 24px; height: 24px; display: grid; place-items: center; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tile.is-vt { width: 24px; height: 24px; border-radius: 7px; box-shadow: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-tile.is-vt.is-logo { box-shadow: none; }
+/* Apps column marks of one visual weight (wizard-ux issue 3298, Robert's approved mockup). The house glyphs keep wide
+ * margins on their 512 grid, so on this tile they read smaller than AI Chats and Messages, whose shapes fill the box.
+ * --vt-fit is the glyph's mask size in its box (68% of the tile), one per app, so its longest painted side is the
+ * approved share of the tile: Mail, Calendar, Morning Report and Browser 30/48, Importer and VPS Terminal 28/48, Tasks
+ * 26/48 (either mark it can wear). Only these apps, only this column; the shared masks (core/sigils.css) stay. */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt .aad-tile.is-vt > .sgi { -webkit-mask-size: var(--vt-fit, contain); mask-size: var(--vt-fit, contain); }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="mail"], [data-app="wizard-mail"]) .aad-tile.is-vt > .sg-mail { --vt-fit: 126.5%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="importer"], [data-app="wizard-importer"]) .aad-tile.is-vt > .sg-apps { --vt-fit: 135.4%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt [data-app="tasks"] .aad-tile.is-vt > .sg-tasks { --vt-fit: 142.6%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt [data-app="tasks"] .aad-tile.is-vt > .sg-spark { --vt-fit: 128.3%; }
+/* (the cup's weight in the middle of the tile, not the cup and handle's outer edges: 3/48 of the tile to the right) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="morning-report"], [data-app="morning"]) .aad-tile.is-vt > .sg-coffee { --vt-fit: 124.2%; translate: 9.2% 0; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="console"], [data-app="vps-terminal"]) .aad-tile.is-vt > .sg-console { --vt-fit: 127.7%; }
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt [data-app="browser"] .aad-tile.is-vt > .sg-globe { --vt-fit: 148%; }
+/* (Calendar here: two loose tabs, a rounded page and a crescent open to the upper right, drawn on the whole 48-unit tile) */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt :is([data-app="calendar"], [data-app="wizard-calendar"]) .aad-tile.is-vt > .sg-calendar {
+  --vt-fit: 147.06%;
+  --sg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill-rule='evenodd' d='M21 13.2H27V14.8A3.5 3.5 0 0 0 34 14.8V13.21A3.6 3.6 0 0 1 37.5 16.8V35.4A3.6 3.6 0 0 1 33.9 39H14.1A3.6 3.6 0 0 1 10.5 35.4V16.8A3.6 3.6 0 0 1 14 13.21V14.8A3.5 3.5 0 0 0 21 14.8ZM22.5 21.7A5.7 5.7 0 1 0 28.7 29.5A5.3 5.3 0 0 1 22.5 21.7ZM15.5 11A2 2 0 0 1 19.5 11V14.8A2 2 0 0 1 15.5 14.8ZM28.5 11A2 2 0 0 1 32.5 11V14.8A2 2 0 0 1 28.5 14.8Z'/%3E%3C/svg%3E");
+}
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtn { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 0.875rem / 1.3 var(--wz-font-ui); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtb {
   flex: none; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; white-space: nowrap; pointer-events: none;
   color: color-mix(in srgb, black 88%, var(--amber, var(--aad-ink))); background: var(--amber, var(--aad-ink)); font: 800 0.625rem / 1 var(--wz-font-ui);
 }
+/* no count, no dot (wizard-ux issue 3358): display: grid here and the app bar's !important one both beat [hidden] */
+html[data-shell="desktop"][data-layout="ai-apps"] .aad-vt .aad-vtb[hidden] { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx { flex: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: none; place-items: center; color: var(--aad-ink-2); background: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx-i { width: 14px; height: 14px; stroke-width: 2.2; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-vtx:hover { color: var(--aad-ink); background: color-mix(in srgb, var(--aad-ink) 12%, transparent); }
@@ -820,9 +842,10 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~
 html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"]:not([data-aad-phone-bar]) { --aad-rs: 0px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"]:not([data-aad-phone-bar]) :is(.aad-vt, .aad-grip) { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-look-away][data-look-own~="apps"][data-aad-phone-bar] .aad-vt > .sec-side .sec-tile:not([data-sec="home"]) { visibility: hidden; pointer-events: none; }
-/* round 21: ⌥H Home hides both sides; one quiet ◫ where the sidebar was puts everything back (⌥H again) */
+/* round 21: ⌥H Home hides both sides; one quiet ◫ where the sidebar was puts everything back (⌥H again),
+ * below the title bar where one shows and clickable in this click-through layer (wizard-ux issue 3330) */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-hback { display: none; }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback { display: grid; position: fixed; left: 12px; top: 12px; z-index: 5; opacity: .7; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback { display: grid; position: fixed; left: 12px; top: calc(12px + var(--aad-gbar, 0px)); z-index: 5; opacity: .7; pointer-events: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-focus] .aad-hback:hover { opacity: 1; }
 html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-side, .aad-vt) { transition: opacity 180ms ease; }
 /* hold-⌥ hints: a keycap (skin tokens, the shell's type) on each target's top-left corner, unlike the round amber
@@ -1018,7 +1041,8 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan-compose .ch
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan-compose .ch-field { flex-direction: column; padding-bottom: 24px; border-radius: 20px; border: 1px solid var(--aad-line); background: color-mix(in srgb, var(--aad-ink) 5%, transparent); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan-compose .ch-field:focus-within { border-color: color-mix(in srgb, var(--aad-ink) 35%, transparent); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan-compose .ch-field > textarea { flex: none; border: 0; background: transparent; padding-bottom: 2px; }
-html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan-compose .ch-field > .ch-mlabel { bottom: 1px; height: 26px; max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.75rem; }
+/* the name is whole here too: one too long for the strip's first line wraps and the box grows (chat-power.css .lab-row, issue 3386) */
+html[data-shell="desktop"][data-layout="ai-apps"] :is(.aad-chan, .aad-feed) .ch-chan-compose .ch-field > .ch-mlabel { position: static; align-self: flex-end; margin: -3px 4px -23px 0; height: auto; min-height: 26px; padding: 4px 10px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; text-align: end; font-size: 0.75rem; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-row:has(.aad-chan-line) { height: auto; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--aad-ink-2); font-size: 0.75rem; font-weight: 400; }
 /* A channel's feed in the main chat column (wizard-ux issue 1256, James 11 Nov 2026: the channel list stays in the
@@ -1036,7 +1060,6 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-feed .ch-chan-compose .ch
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-feed .ch-chan-compose .ch-field { flex-direction: column; padding-bottom: 24px; border-radius: 22px; border: 1px solid var(--aad-line); background: color-mix(in srgb, var(--aad-ink) 5%, transparent); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-feed .ch-chan-compose .ch-field:focus-within { border-color: color-mix(in srgb, var(--aad-ink) 35%, transparent); }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-feed .ch-chan-compose .ch-field > textarea { flex: none; border: 0; background: transparent; padding-bottom: 2px; }
-html[data-shell="desktop"][data-layout="ai-apps"] .aad-feed .ch-chan-compose .ch-field > .ch-mlabel { bottom: 1px; height: 26px; max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.75rem; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-feed] .aad-orb { visibility: hidden; }
 /* the sidebar's channel whose feed is open in the column */
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-chan.cur > .ch-chan-r { border-radius: 8px; background: color-mix(in srgb, var(--aad-ink) 10%, transparent); }
@@ -1051,7 +1074,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] { --
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-sh { margin-top: var(--aad-mac-top); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-rail { padding-top: calc(8px + var(--aad-mac-top)); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] .aad-ctop { padding-left: max(20px, calc(var(--wz-chrome-left) - var(--aad-side) + 8px)); }
-html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-focus] .aad-hback { top: calc(12px + var(--aad-mac-top)); }
+/* (an app's own header at the window's left edge, in the narrower window: wizard-ux issue 3375) */
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"]:not([data-aad-gbar]) .aad-ptop { padding-left: max(14px, calc(var(--wz-chrome-left) - var(--aad-pane-app-x, 0px) + 8px)); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-focus] .aad-hback { top: calc(12px + max(var(--aad-mac-top), var(--aad-gbar, 0px))); }
 /* Wizard for Mac (wizard-os#548): empty click-through stand-ins in #bar for the chat's and app panel's header buttons, so
  * the Mac app's title-bar drag strip leaves those spots to the page (desktop.js macHoles). Never seen, never hit. */
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"] #bar > .aad-mac-holes { position: absolute; inset: 0; pointer-events: none !important; visibility: visible; }
@@ -1176,11 +1201,11 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data
 /* Home's composer (no chat docked) sits in the room right of the panel, never under it, and ends before the orb in that
  * room's corner (issue 3247): centred while there is room, else as wide as fits beside the orb. A new chat's
  * chips (issue 3249) start at the same edge; they are above the orb, so they may use the room's full width */
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick) {
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-quick, .ch-pjpick) {
   --aad-home-w: min(768px, calc(100% - var(--aad-app-w) - 24px - var(--aad-corner-room)));
   margin-left: calc(var(--aad-app-w) + min((100% - var(--aad-app-w) - var(--aad-home-w)) / 2, 100% - var(--aad-app-w) - var(--aad-home-w) - var(--aad-corner-room)));
 }
-html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main .ch-compose { width: var(--aad-home-w); }
+html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"][data-aad-split]:not([data-aad-chat]):not([data-aad-wide]) #stage > .wsp[data-aad-role="chat"] .win .dchats .pane-main :is(.ch-compose, .ch-pjpick) { width: var(--aad-home-w); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-aad-pane-side="end"][data-aad-app-side="start"] .aad-orb { left: calc(var(--aad-side) + var(--aad-app-w, 0px) + var(--aad-chat-w, 0px) + (100vw - var(--aad-side) - var(--aad-chat-w, 0px) - var(--aad-app-w, 0px) - var(--aad-rs)) / 2 - 30px); }
 /* motion, mirrored: the app panel slides in from the left, a docked chat and a thread from the chats sidebar's side, a
  * folded rail's list from the right */
@@ -1209,8 +1234,9 @@ html[data-shell="desktop"][data-layout="ai-apps"] .aad-rlist[hidden] { display: 
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-chan:has(> .ch-side-run) { flex: 1; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-panel:has(> .aad-chan:not([hidden]) > .ch-side-run) > .aad-scroll { display: none; }
 html[data-shell="desktop"][data-layout="ai-apps"] .aad-panel > .aad-chan .ch-list.ch-side.ch-side-run > .ch-scroll { display: block; flex: 1; min-height: 0; overflow-y: auto; }
-/* New chat quick links (wizard-ux issue 1965): the AI apps desktop centres the message box; the chips line up with it. */
-html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-quick { width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
+/* New chat quick links (wizard-ux issue 1965): the AI apps desktop centres the message box; the chips line up with it,
+ * and so does a new chat's Project line (core/chats-projects.js, switch wizard/projects; wizard-ux issue 3382). */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main :is(.ch-quick, .ch-pjpick) { box-sizing: border-box; width: min(768px, calc(100% - 48px)); margin: 0 auto; padding: 0 0 10px; }
 /* ---------- The Apps column on the left (wizard-ux issues 2237, 2257 and 2265; on for everyone, was the switch
  * wizard/app-rail) ----------
  * layouts/ai-apps/desktop-panes.js lays the AI apps view's own Apps column out at the left edge with the chats sidebar
@@ -1222,10 +1248,13 @@ html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-qu
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"] { --aad-side: var(--aad-pane-main-x); --aad-rs: var(--aad-pane-main-right); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"] .aad-vt { box-shadow: 1px 0 0 var(--aad-line); }
 /* Wizard for Mac: the window's traffic lights sit over the left edge, so the column's heading takes the room they need
- * there and the chats sidebar after it no longer does (as with Swap sides). */
-html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"] .aad-vth { margin-top: var(--aad-mac-top); }
+ * there and the chats sidebar after it no longer does (as with Swap sides). Only without the global title bar, which
+ * holds the buttons itself (wizard-ux issue 3375): the column is narrower than the buttons, so the header beside it
+ * starts after them too. */
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"]:not([data-aad-gbar]) .aad-vth { margin-top: var(--aad-mac-top); }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"] .aad-sh { margin-top: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"] .aad-rail { padding-top: 8px; }
+html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-aad-dock-edge="start"][data-aad-pane-side="start"][data-native-chrome="mac"]:not([data-aad-gbar]) .aad-sh { padding-left: max(16px, calc(var(--wz-chrome-left) - var(--aad-pane-side-x, 0px) + 8px)); }
 /* The lock in each split pane's header, and the ✕ on the second app's (visible in every skin). */
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > :is(.ar-lock, .ar-close):not([data-aad-fold]) { display: inline-grid !important; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout] :is(#stage :is(.aad-ptop, .aad-stop), .aad-side .aad-sh) > :is(.ar-lock, .ar-close):hover { background: var(--wz-surface-raised, var(--aad-hover)); }
@@ -1284,13 +1313,15 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-shell][data-layout][data-
  * over the same fade of the list. The foot's strip goes: the + floats at the pane's bottom right, the cog and the AI fuel
  * gauge sit in the header (layouts/ai-apps/desktop.js placeFoot), and the pane opens at a phone's width (384 px).
  * Bar and + sit 27 px up (wizard-ux issue 3213): the thread's message box is 54 px tall, 24 px up, so its centre is
- * 51 px up; 27 + 48 / 2 puts the tabs and the + on that same centreline. */
+ * 51 px up; 27 + 48 / 2 puts the tabs and the + on that same centreline. The place, height and width are named here once:
+ * the bar, the + and the sending / not sent pill over the bar all read them, so the pill moves with the bar (issue 3392). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root { --aad-pbar-b: 27px; --aad-pbar-h: 48px; --aad-pbar-w: 288px; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 96px; pointer-events: none;
   background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--aad-panel, var(--wz-panel, black)) 82%, transparent) 46%, var(--aad-panel, var(--wz-panel, black)) 78%);
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock > .ch-pbar {
-  position: absolute; left: 16px; bottom: 27px; display: flex; align-items: stretch; height: 48px; max-width: calc(100% - 92px);
+  position: absolute; left: 16px; bottom: var(--aad-pbar-b); display: flex; align-items: stretch; height: var(--aad-pbar-h); max-width: calc(100% - 92px);
   box-sizing: border-box; margin: 0; padding: 0; border-radius: 24px; overflow: hidden; pointer-events: auto;
   background-color: var(--wz-base, black);
   background-image: linear-gradient(var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))), var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
@@ -1311,8 +1342,8 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-
   background-color: color-mix(in srgb, var(--wz-text, white) 12%, var(--wz-surface-raised, var(--wz-panel, color-mix(in srgb, white 9%, black))));
 }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill:focus-visible { outline: 2px solid var(--wz-accent, color-mix(in srgb, white 60%, blueviolet)); outline-offset: -2px; }
-/* Inbox and Sent (wizard-ux issues 2483 and 2725): the phone's two equal tabs in its 224 px bar (core/inbox-sent-tabs.css),
- * at this bar's 48 px height. */
+/* Inbox and Sent (wizard-ux issues 2483 and 2725): the phone's equal tabs (core/inbox-sent-tabs.css), at this bar's
+ * 48 px height and its own width (section 4 below). */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist .ch-pbar > .ch-ppill { flex: 1 1 0; width: 0; padding: 0 8px; text-align: center; }
 /* A narrower pane (a window under 1200 px, or one the owner dragged narrower): tighter pills, so no word clips. */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pdock { container-type: inline-size; }
@@ -1320,9 +1351,16 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-scroll { padding-bottom: 88px; }
 /* The Inbox and Sent groups wear the phone's own background (core/chats.css: the surface over the canvas), with no
  * desktop layer on top (wizard-ux#3078, James: the desktop list on the phone's dark surface, not a gray card). */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill { bottom: 76px; left: 16px; transform: none; }
+/* The sending / not sent pill floats one --wz-space-3 over the bar, on the bar's left edge (the bar is centred in the room
+ * beside the + and at least 12 px in: section 4 below), and stops 12 px before the pane's right edge (wizard-ux issue 3392). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills > .ch-pill {
+  --aad-pill-l: max(12px, calc((100% - 64px - var(--aad-pbar-w)) / 2));
+  bottom: calc(var(--aad-pbar-b) + var(--aad-pbar-h) + var(--wz-space-3, 12px)); left: var(--aad-pill-l); max-width: calc(100% - var(--aad-pill-l) - 12px); transform: none;
+}
+/* (the two-sidebars switch's four tabs fill the row, 12 px in: no fixed width to centre) */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pills:not(.ch-ist) > .ch-pill { --aad-pill-l: 12px; }
 /* No strip at the foot: the + alone, at the pane's bottom right, centred on the bar's row; the rows clear it. */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: 27px; z-index: 6; padding: 0; gap: 0; pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot { position: absolute; right: 16px; bottom: var(--aad-pbar-b); z-index: 6; padding: 0; gap: 0; pointer-events: none; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-foot > * { pointer-events: auto; }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-panel > .aad-scroll { padding-bottom: 80px; }
 /* The cog and the fuel gauge in the header, before ◫: the header's own 32 px icon buttons' size. */
@@ -1465,6 +1503,9 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-tabs="bar"] .aad-mic 
  *    (desktop-voice.js). Words or files swap it for the Send arrow; while a take records it is that take's send (one
  *    round arrow, the Send hidden) and Stop stays its own button. */
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2 { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto !important; }
+/* the empty field keeps room for "Message Wizard": a long model name wraps before it takes that
+ * (in a very narrow chat the two share the row, so the name never breaks into letters; issue 3386) */
+html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 { grid-template-columns: auto minmax(min(9.5rem, 28%), 1fr) auto auto auto auto !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-row2::after { display: none !important; }
 html[data-shell="desktop"][data-layout="ai-apps"] .win .dchats .pane-main .ch-compose:not(.has-text) .ch-row2 > .ch-mic,
 html[data-shell="desktop"][data-layout="ai-apps"]:is([data-aad-voice="listen"], [data-aad-voice="paused"], [data-aad-voice="command"]) .win .dchats .pane-main .ch-compose .ch-row2 > .ch-mic {
@@ -1548,11 +1589,11 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .win .dchats
  * alike:
  * 1. Row pictures: the tag / subject / agent circle 48 -> 40 px (0.83x), its glyph scaling with it (66.667 %, core/
  *    slim-chat-rows.css), a finer 1.3 stroke, a lighter wash of the row's own tint (--ch-ti, --ch-ib-tint: the
- *    per-tag and alert colours of chats-cool-icons.css) and only the tight glow. Row height stays 60 px (its
+ *    per-tag and alert colours of chats-cool-icons.css, which also owns the glow). Row height stays 60 px (its
  *    min-height); the text and the hairline start 8 px further left together (12 + 40 + 12 = 64).
  * 2. The Inbox / Sent group on the phone's own background (no desktop layer, wizard-ux#3078); one quiet hairline
  *    from the text column, none around a selected or draft row.
- * 3. A selected row: a restrained violet wash with round corners. A saved new-chat draft (Drafts): the same row
+ * 3. The open row's bar and fill are in core/chats.css (wizard-ux#3424). A saved new-chat draft (Drafts): the same row
  *    shape on a visibly richer purple, its pencil in a 40 px circle on the text column; label and behaviour as before.
  * 4. The Inbox / Sent bar: centred in the room before the sidebar's + (right 16 px, 48 px wide), at least 12 px each
  *    side; the active tab a violet fill with the skin's text ink. Fills that carry words (the active tab, the Draft)
@@ -1563,7 +1604,6 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-orb-rec] .win .dchats
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan {
   --dcl-accent: var(--wz-accent, var(--violet-2));
   --dcl-line: color-mix(in srgb, var(--wz-text) 8%, transparent);
-  --dcl-sel: color-mix(in srgb, var(--dcl-accent) 11%, transparent);
   --dcl-draft: color-mix(in srgb, var(--dcl-accent) 38%, var(--wz-base, var(--bg)));
   --dcl-bar: color-mix(in srgb, var(--dcl-accent) 8%, var(--wz-surface-raised, var(--wz-panel)));
   --dcl-on: color-mix(in srgb, var(--dcl-accent) 32%, var(--wz-base, var(--bg)));
@@ -1583,17 +1623,10 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib
   background: color-mix(in srgb, var(--ch-ib-tint) 15%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ch-ib-tint) 14%, transparent);
 }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti > svg.ch-ti-ic:not(#_) {
-  filter: drop-shadow(0 0 1px light-dark(transparent, color-mix(in srgb, var(--ch-ti) 40%, transparent)));
-}
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-av.ch-ib-subj > svg.ch-ti-ic:not(#_) {
-  filter: drop-shadow(0 0 1px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint) 40%, transparent)));
-}
 /* 2. the hairlines (from the text column, 12 + 40 + 12); the group keeps the phone's background (wizard-ux#3078) */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before { left: 64px; right: 12px; background: var(--dcl-line); }
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list :is(.ch-ib-wrap.cur, .ch-ib-wrap.cur + .ch-ib-wrap).ch-ib-slim:not(#_)::before { content: none; }
-/* 3. selected and draft */
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap.cur > .ch-row.ch-ib-row:not(#_) { background: var(--dcl-sel); border-radius: 12px; }
+/* 3. draft */
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-draft > .ch-row.draft:not(#_) {
   min-height: 60px; align-items: center; gap: 12px; padding: 6px 40px 6px 12px; border-radius: 12px; background: var(--dcl-draft);
 }
@@ -1609,7 +1642,15 @@ html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-pil
   background-image: linear-gradient(var(--dcl-bar), var(--dcl-bar));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dcl-accent) 16%, transparent), 0 6px 20px color-mix(in srgb, black 32%, transparent);
 }
-html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: 224px; }
+/* 288 px wide (wizard-ux issue 3293), its tabs sharing it equally; a pane under 376 px takes the room there is, still
+ * 12 px clear on each side (max-width above). Three tabs (the Chat view on) keep only 4 px beside their words, and in
+ * such a pane wear smaller words and a closer count, no larger at Large or Larger text, so Sent's count is never cut. */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:not(#_) { width: var(--aad-pbar-w); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill:not(#_) { padding: 0 4px; }
+@container (max-width: 375px) {
+  html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill:not(#_) { font-size: min(.875rem, calc(.875rem / var(--wz-text-scale))); }
+  html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list.ch-ist > .ch-pdock > .ch-pbar:has(> [data-chpill="chat"]) > .ch-ppill > .ch-pbadge:not(#_) { margin-left: 4px; font-size: min(.6875rem, calc(.6875rem / var(--wz-text-scale))); }
+}
 html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-pbar > .ch-ppill.on:not(#_) { background-color: var(--dcl-on); color: var(--wz-text, white); }
 
 /* One title bar across apps (wizard-ux issue 3219; on for everyone, no switch).
@@ -1663,3 +1704,39 @@ html[data-shell="desktop"][data-layout="ai-apps"][data-aad-gbar] .aad-wspop { to
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] :is(.aad-sh, .aad-vth) { margin-top: 0; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar][data-shell][data-layout] .aad-rail { padding-top: 8px; }
 html[data-shell="desktop"][data-layout="ai-apps"][data-native-chrome="mac"][data-aad-gbar] .aad-ctop { padding-left: 20px; }
+
+/* The AI usage meter at the foot of the Apps column (humanitylabs-org/wizard-ux#3326; markup: layouts/ai-apps/desktop-railmeter.js).
+ * --aad-vt-out (layouts/ai-apps/desktop.css) is 0 on the collapsed strip and 1 slid out; --f is how full one bar is. */
+/* the column starts at the top: its heading's row (only ever words, on hover) goes, as the strip over Inbox does */
+html[data-shell="desktop"][data-layout="ai-apps"]:root[data-aad-dock-edge="start"][data-aad-tabs="open"][data-aad-gbar] .aad-vth { height: 8px; overflow: hidden; visibility: hidden; }
+/* the line moves from above the foot to under the meter */
+html[data-shell="desktop"][data-layout="ai-apps"]:root[data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vtf:has(> .aad-vmeter) { box-shadow: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root[data-aad-dock-edge="start"][data-aad-tabs="open"] .aad-vmline { flex: none; height: 1px; margin: 5px 12px 7px -8px; background: var(--aad-line); }
+/* (issue 3370) both sets of bars sit on one line, --vm-low above the button's bottom edge, with the words over it: that
+ * is half the words' one line (1.0125rem) and gap (5px) more than the 8px at the sides. The top gives the same amount back,
+ * reaching into the foot's own 8px, so the app list keeps its room (1px less at Larger text). */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter {
+  --vm-low: calc(10.5px + .50625rem);
+  --vm-on: color-mix(in srgb, var(--green, var(--aad-ink)) 78%, var(--aad-ink)); --vm-off: color-mix(in srgb, var(--aad-ink) 22%, transparent);
+  position: relative; flex: none; display: grid; grid-template-columns: fit-content(100%); justify-content: start; width: 100%; margin: max(-8px, 1.5px - .50625rem) 0 0; padding: 4px 8px var(--vm-low); border: 0; border-radius: 10px; box-sizing: border-box;
+  color: var(--aad-ink); background: none; text-align: left; cursor: pointer;
+}
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="tight"] { --vm-on: var(--amber, var(--aad-ink)); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="no"] { --vm-on: var(--red, var(--aad-ink)); --vm-off: color-mix(in srgb, var(--red, var(--aad-ink)) 34%, transparent); }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter:focus-visible { outline: 2px solid var(--wz-accent, var(--aad-ink)); outline-offset: -2px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter > :not(.is-mini) { min-width: 105px; opacity: var(--aad-vt-out, 0); }
+/* (always one line: when the longest words need the room at Larger text, only the space between them gives) */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words { display: flex; justify-content: space-between; margin-bottom: 5px; font: 400 0.75rem / 1.35 var(--wz-font-ui); white-space: nowrap; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words::before { content: ""; order: 1; flex: 0 1 auto; width: 12px; min-width: 4px; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-words > b { flex: none; font-weight: 600; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-say { order: 2; flex: none; color: var(--aad-ink-2); }
+/* (issue 3381) both sets have one height, one line and one gap, so sliding out only makes the bars wider */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells { display: flex; align-items: center; gap: 3px; height: 0.75rem; margin: .0625rem 0; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells > i { flex: 1; height: 100%; border-radius: 2px; background: linear-gradient(to right, var(--vm-on) var(--f, 0%), var(--vm-off) 0); }
+/* the strip's four bars, on the icons' centre line (28 px) */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini { position: absolute; bottom: var(--vm-low); left: -8px; width: 56px; justify-content: center; opacity: calc(1 - var(--aad-vt-out, 0)); pointer-events: none; }
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vm-cells.is-mini > i { flex: none; width: 4px; border-radius: 1.5px; }
+/* no reading: dashes, never empty bars */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-s="none"] .aad-vm-cells > i { height: 2px; border-radius: 1px; background: var(--aad-ink-2); }
+/* an old reading: paler bars in the same colour */
+html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-vmeter[data-old] .aad-vm-cells > i { opacity: .5; }

@@ -110,7 +110,7 @@ test('a running chat in a tag list shows the working arc; finished, its normal m
   const run = row('run', 1, { status: 'running' }), runNew = row('run-new', 1, { status: 'running' });
   assert.equal(markOf(api.ibThreadRow(run, 0, null, null, trip)), 'working');
   assert.match(api.ibThreadRow(run, 0, null, null, trip), /<svg class="ch-sm-arc"/);
-  assert.equal(markOf(api.ibThreadRow(runNew, 0, null, null, trip)), 'working-new');
+  assert.equal(markOf(api.ibThreadRow(runNew, 0, null, null, trip)), 'working', 'never a second dot inside the arc (wizard-ux#3278)');
   assert.match(api.ibThreadRow(runNew, 0, null, null, trip), /ch-ib-u/, 'a result to read keeps the bold title');
   // The tag list itself (tagRowsBody), as the folder paints it.
   const body = api.tagRowsBody({ id: 'w' }, { id: 'trip', name: '✈️ Trip', agent: 'hermes' }, [{ ...run, id: 'inb' }, row('sent', 2)]);
@@ -120,9 +120,9 @@ test('a running chat in a tag list shows the working arc; finished, its normal m
   assert.equal(markOf(api.ibThreadRow({ ...run, status: 'completed' }, 0, null, null, trip)), '');
   assert.equal(markOf(api.ibThreadRow({ ...runNew, status: 'completed' }, 0, null, null, trip)), '', 'actUnread decides once it has finished');
   assert.doesNotMatch(api.ibThreadRow({ ...run, status: 'completed' }, 0, null, null, trip), /ch-sm-arc/);
-  // Inbox and Inbox › Working rows (no tag): no arc, as before.
+  // Inbox and Inbox › Working rows (no tag): no mark but amber, as everywhere else (wizard-ux#3278).
   assert.equal(markOf(api.ibThreadRow(run, 0)), '');
-  assert.equal(markOf(api.ibThreadRow(runNew, 0)), 'new');
+  assert.equal(markOf(api.ibThreadRow(runNew, 0)), '', 'unread is the row itself, never a dot (wizard-ux#3278)');
   assert.doesNotMatch(api.ibThreadRow(runNew, 0), /ch-sm-arc/);
   // Sent › Working keeps its arc.
   assert.equal(markOf(api.ibThreadRow(run, 0, { key: 'k', working: true })), 'working');

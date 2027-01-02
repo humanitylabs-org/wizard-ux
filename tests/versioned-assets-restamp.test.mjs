@@ -24,7 +24,7 @@ function stamped(t, edit = () => {}) { // (edit: a change to the copy before the
 const inTree = (dir, f) => readFileSync(join(dir, f), 'utf8');
 
 const RE = /^[0-9a-f]{12}$/;
-const tokenOf = h => h.match(/<meta name="wos-release" content="([0-9a-f]+)">/)?.[1];
+const tokenOf = h => h.match(/<meta content="([0-9a-f]+)" name="wos-release">/)?.[1];
 
 test('any change anywhere in web/ moves the token; rerunning the stamp is a no-op', t => {
   const a = stamped(t);
@@ -47,7 +47,8 @@ test('a layered hotfix restamps an already-stamped tree with one new release tok
   for (const page of ['index.html', 'desktop.html']) {
     const html = inTree(d, page);
     assert.equal(tokenOf(html), after, `${page} carries the new release meta`);
-    assert.doesNotMatch(html, new RegExp(`\\?v=${before}(?:["'])`), `${page} has no previous release URL`);
+    assert.equal(html.match(/[" ]core\/agents\.js(?=[?" ])/g)?.length, 1, `${page} names the changed file once`);
   }
-  assert.match(inTree(d, 'core/thread-swipe-back.js'), new RegExp(`from './swipe-intent\\.js\\?v=${after}'`));
+  const fresh = stamped(t, d => writeFileSync(join(d, 'core/agents.js'), inTree(d, 'core/agents.js') + '\n// layered hotfix\n'));
+  assert.equal(execFileSync('diff', ['-r', d, fresh], { encoding: 'utf8' }), '', 'the same tree as stamping the changed files afresh');
 });

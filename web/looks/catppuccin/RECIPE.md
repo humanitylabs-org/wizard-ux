@@ -27,7 +27,7 @@ Rounded and soft: rounded type, 22 px corners, a 1 px blue-grey edge, a soft sha
   eight names in deeper tones so dots pass 3:1 and coloured text 4.5:1 on cream: rose `#b8645a`, flamingo `#bd5370`,
   mauve `#8150c2`, peach `#a3540f`, green `#34772d`, teal `#23806f`, sky `#2b77a3`, lavender `#5865cf`; text on a fill
   white.
-- Needs you = peach, Working = sky, Done = green. Two faint glows (mauve top left, sky top right) over the base.
+- Needs you = peach, Working = sky, Ready = green. Two faint glows (mauve top left, sky top right) over the base.
 
 ## Scene
 - Rounded system type. A centred page up to 1120 px wide.
@@ -37,19 +37,19 @@ Rounded and soft: rounded type, 22 px corners, a 1 px blue-grey edge, a soft sha
   the whole box is one button with `data-compose`: `compose.open()`.
 - App pills, wrapping: a card-coloured pill with a 2 px border in a pastel picked by the app id's hash, the round
   icon, the name in bold, and a pastel badge when `badge` is set. Tap: `apps.open(id, tapped element)`.
-- Three groups, "Needs you", "Working", "Done", each heading with its state dot and a count chip; a group with no
+- Three groups, "Needs you", "Working", "Ready", each heading with its state dot and a count chip; a group with no
   chats hides. Phone: stacked, cards fill the width; 760 px and up: three columns side by side.
 - No chats at all: "No chats yet. Tap Write to start a cosy one."
 - `prefers-reduced-motion`: no animation or hover lift.
 
 ## Cards (one `<button data-id>` per chat, at most 48, newest first)
 - 22 px corners, a soft shadow and a 1 px inner line; a 14 px dot in one of the eight pastels (hash of the chat id),
-  the title in bold (wraps), then "Waiting for you / Working on it / New reply / Done / Snoozed · 10 min ago".
-  aria-label "<title>: needs you | working | done | snoozed".
+  the title in bold (wraps), then "Waiting for you / Working on it / New reply / Ready / Snoozed · 10 min ago".
+  aria-label "<title>: needs you | working | ready | snoozed".
 - `needs-you`: a 2 px peach ring round the card, the status line peach and bold.
 - `working`: the dot breathes slowly (2.4 s).
 - `ready` unread: the status line green and bold.
-- `snoozed`: in Done, a flat card2 background, no shadow, the title in the sub colour (never opacity).
+- `snoozed`: in Ready, a flat card2 background, no shadow, the title in the sub colour (never opacity).
 - Hover/focus: the card lifts 2 px and its ring takes the dot's colour. Tap: `chats.open(id, tapped element)`.
 
 ## Phone menu
@@ -66,3 +66,10 @@ passes 4.5:1 on its card or base; dots and rings are 3:1 or more.
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; `ready()` after the first draw; then
 `chats.watch` keeps the cards current; a one-minute repaint keeps the times right.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

@@ -3,7 +3,7 @@
  "id": "office",
  "name": "Office",
  "author": "Wizard",
- "description": "A pixel-art office where each chat is a worker at a desk: typing while working, hand up when it needs you, feet up when done. Your apps are the doors along the back wall.",
+ "description": "A pixel-art office where each chat is a worker at a desk: typing while working, hand up when it needs you, feet up when ready. Your apps are the doors along the back wall.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

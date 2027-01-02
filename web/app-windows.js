@@ -15,7 +15,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     if (!w) return '';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (agentWin(w) && !w.thread) return `${agentApp(w).name} · Chats`;
-    if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';
+    if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (window.WizCore.projectTitle?.(w.thread) || LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';
     return winApp(w).name;
   }
   function deskTitle(i) {
@@ -87,9 +87,9 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
   // never re-parents a section (which would reload every app in it).
   function secOf(i) { const d = appVars.desks[i]; return d ? track.querySelector(`.desk[data-did="${d.id}"]`) : null; }
   function isReviewDesk(i) { const d = appVars.desks[i]; return !!(d && d.wins.some(id => appVars.W[id]?.from?.sid)); }
-  function deskShell(i) {
+  function deskShell(i, filled = false) { // filled: renderDesk draws the desk's page right after
     const d = appVars.desks[i];
-    return `<section class="desk${d.home ? ' home-desk' : ''}" data-did="${d.id}" data-desk="${i}" style="order:${i}" aria-label="${esc(deskTitle(i))}"><div class="glance">${d.home ? renderHome() : renderEmpty(i)}</div><div class="tiles" data-n="0"></div></section>`;
+    return `<section class="desk${d.home ? ' home-desk' : ''}" data-did="${d.id}" data-desk="${i}" style="order:${i}" aria-label="${esc(deskTitle(i))}"><div class="glance">${filled && !d.wins.length ? '' : d.home ? renderHome() : renderEmpty(i)}</div><div class="tiles" data-n="0"></div></section>`;
   }
   function syncDesks() {
     const ids = new Set(appVars.desks.map(d => d.id));
@@ -103,9 +103,9 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     placeTrack(0, false); renderDots(); parkDesks(false);
   }
   function buildDesks() {
-    track.innerHTML = appVars.desks.map((_, i) => deskShell(i)).join('');
-    appVars.desks.forEach((_, i) => renderDesk(i));
-    placeTrack(0, false); renderDots(); renderMoons(); parkDesks(true);
+    track.innerHTML = appVars.desks.map((_, i) => deskShell(i, true)).join('');
+    const draw = () => { appVars.desks.forEach((_, i) => renderDesk(i)); placeTrack(0, false); renderDots(); renderMoons(); parkDesks(true); };
+    if (LIVE?.oneLook) LIVE.oneLook(draw); else draw();
   }
   /* Sync one desk's DOM with its window list without reloading live windows. */
   function renderDesk(i) {
@@ -133,6 +133,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
       el.classList.toggle('focus', id === d.focus && n > 1);
       el.classList.toggle('solo', n === 1);
       el.classList.toggle('full', !!d.full && id === d.focus);
+      el.classList.toggle('at-bottom', (!!d.full && id === d.focus) || k >= [0, 0, 1, 1, 2][n]); // its last row is the screen's (phone-sections.css, issue 3348)
       const t = $('.wt', el), wt = t && appVars.W[id].app !== 'chats' ? winTitle(appVars.W[id]) : null; if (wt !== null && t.textContent !== wt) t.textContent = wt;
     });
     const label = deskTitle(i); if (sec.getAttribute?.('aria-label') !== label) sec.setAttribute('aria-label', label);

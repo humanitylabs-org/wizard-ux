@@ -1,9 +1,10 @@
 /* Office (built-in Look, wizard-ux issue 3044): a pixel office. Each chat is a worker at a desk: typing while it
- * works, hand up with a "!" when it needs you, feet up when it's done, asleep when snoozed. Apps are doors on the back
+ * works, hand up with a "!" when it needs you, feet up when it's ready, asleep when snoozed. Apps are doors on the back
  * wall. Tap a worker: Wizard opens that chat; a door: that app; Talk: Wizard's own voice. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, floor = document.getElementById('floor'), doors = document.getElementById('doors');
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const SHIRTS = ['#3f7cc8', '#c8553f', '#4fa06b', '#9a5fc8', '#d39a2b', '#2fa3a3', '#c84f8a', '#6b7a8f'];
   const SKIN = ['#f1c7a0', '#d9a37b', '#a8714f', '#7a4e33'], HAIR = ['#2a1d14', '#6b3f1d', '#c99a4b', '#1b1b1b', '#8a8a8a'];
   const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -52,7 +53,7 @@
       el.setAttribute('aria-label', `${r.title}: ${r.status === 'needs-you' ? 'needs you' : r.status}`);
       draw(el.querySelector('canvas'), r, frame);
     });
-    document.getElementById('empty').hidden = rows.length > 0;
+    sent.empty(document.getElementById('empty'), rows);
   }
   setInterval(() => { frame++; for (const el of floor.children) if (el.row && el.row.status !== 'ready') draw(el.querySelector('canvas'), el.row, frame); }, 420);
   function paintDoors(apps) {
@@ -69,9 +70,9 @@
   document.getElementById('talk').addEventListener('click', () => L.voice.start().catch(() => {}));
   const opts = o => { document.body.dataset.lights = o.lights || 'day'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }), L.apps.list().then(paintDoors).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }), L.apps.list().then(paintDoors).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

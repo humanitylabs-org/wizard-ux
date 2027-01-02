@@ -23,7 +23,7 @@ Settings) are a parchment card: serif type, 10 px corners, a 3 px double gold ed
   "Guild Hall" in gold with a dark drop shadow and one count line ("6 adventurers · 2 on a quest · 1 at the board").
   It scrolls away with the page: nothing the owner needs sits at the top (LOOKS.md, the phone menu at the bottom).
 - The hall holds three framed zones (dark wood panels with a light inner edge): "Quest board" (hint "Waiting for
-  you"), "Out on quests" ("Working", a faint blue inner glow) and "By the fire" ("Done", a small stone fireplace top
+  you"), "Out on quests" ("Working", a faint blue inner glow) and "By the fire" ("Ready", a small stone fireplace top
   right with three flickering flames). Phone (below 760 px): the zones stack and the hall scrolls vertically. 760 px and
   wider: the three zones side by side. Empty zone lines: "No quests waiting on you.", "Nobody is out right now.",
   "The fire is free."
@@ -51,3 +51,10 @@ Settings) are a parchment card: serif type, 10 px corners, a 3 px double gold ed
 ## Start
 Load `options.get` (and `options.watch`), `chats.list`, `apps.list`; paint; call `ready()` within 5 s; then
 `chats.watch` keeps the hall current.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

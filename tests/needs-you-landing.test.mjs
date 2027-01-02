@@ -90,7 +90,7 @@ test('needsLand hands the placed line to PW.landAt', () => {
     threadViewportTop: (nb, base) => base, requestAnimationFrame: f => frames.push(f), PW: { landAt: (id, l) => landed.push([id, l === line]) } };
   sc.getBoundingClientRect = () => ({ top: 100 });
   vm.createContext(ctx);
-  vm.runInContext(`${done.slice(done.indexOf('  function needsLand(w, nav) {'), done.indexOf('  /* Jump to Needs you'))}\nthis.needsLand = needsLand;`, ctx);
+  vm.runInContext(`${done.slice(done.indexOf('  function needsLand('), done.indexOf('  /* Jump to Needs you'))}\nthis.needsLand = needsLand;`, ctx);
   ctx.needsLand(w, 'n1');
   while (frames.length) frames.shift()();
   assert.deepEqual(scrolled, [392], 'the line lands 8px under the thread top');
@@ -129,7 +129,7 @@ test('needsLand leaves a kept reading place alone (issue 2092) and lands when th
       threadViewportTop: (nb, base) => base, requestAnimationFrame: f => frames.push(f),
       PW: { landAt: (id, l) => landed.push([id, l === line]), keptPlace: () => kept } };
     vm.createContext(ctx);
-    vm.runInContext(`${done.slice(done.indexOf('  function needsLand(w, nav) {'), done.indexOf('  /* Jump to Needs you'))}\nthis.needsLand = needsLand;`, ctx);
+    vm.runInContext(`${done.slice(done.indexOf('  function needsLand('), done.indexOf('  /* Jump to Needs you'))}\nthis.needsLand = needsLand;`, ctx);
     ctx.needsLand(w, 'n1');
     while (frames.length) frames.shift()();
     return { scrolled, landed };

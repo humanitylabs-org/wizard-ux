@@ -18,6 +18,7 @@
  *    the field did not change in between, release() lets it go.
  *  - field.focus: the app says (a boolean, nothing else) whether a text field has focus, so the shell's dictation
  *    (core/focused-field.js) can offer the orb for a sandboxed app; fieldState(frame) and onField(fn) expose it.
+ *    `typing`, a second boolean: a field that opens the on-screen keyboard, also one dictation can't fill (issue 3454).
  *  - orb.spot / orb.lift (wizard-ux issue 2372): orbSpot(frame, box) tells the app where the shell's orb rests over its
  *    window (a box in the window's own coordinates); the app answers how far up (px) the orb must move to leave its own
  *    controls there tappable and whether it steps aside at the end of a list (a number and a yes/no, nothing else),
@@ -108,7 +109,7 @@
     'identity.info', 'identity.sign', 'identity.nip44_encrypt', 'identity.nip44_decrypt',
     'capture.sync', 'capture.prepare', 'capture.release', 'capture.start', 'capture.call', 'capture.settle', 'capture.pending', 'capture.ack', 'capture.confirm', 'voice.call',
     'storage.load', 'storage.save', 'idb.load', 'idb.commit', 'idb.drop', 'idb.list', 'net.fetch', 'net.abort', 'net.ack', 'ws.open', 'ws.send', 'ws.close', 'link.open',
-    'media.view', 'nav.back', 'nav.openThread', 'nav.openContextDraft', 'agents.read', 'agents.set'];
+    'media.view', 'nav.back', 'nav.openThread', 'nav.hasThread', 'nav.openContextDraft', 'agents.read', 'agents.set'];
   // Sharing out and Share to Wizard open a shell sheet: only right after a real tap or key in that app window, never
   // from a page alone.
   // Preparing a recording (capture.prepare) needs the same tap; a new recording (capture.start) is checked by the server
@@ -269,6 +270,7 @@
     const v = ['x', 'y', 'w', 'h'].map(k => Math.round(Number(b[k])));
     return v.every(n => Number.isFinite(n) && Math.abs(n) <= 20000) && v[2] > 0 && v[3] > 0 ? Object.freeze({ x: v[0], y: v[1], w: v[2], h: v[3] }) : null;
   };
+  const STILL_MS = 5000; // how long a busy page may take to say it is still the same document
   const newChannel = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
   const opaqueFrame = f => !!f && f.tagName === 'IFRAME' && f.hasAttribute('sandbox') && !String(f.getAttribute('sandbox')).split(/\s+/).includes('allow-same-origin') && !f.hasAttribute('srcdoc');
   const connected = st => !!st && st.frame.isConnected && sessions.get(st.frame) === st;
@@ -282,9 +284,9 @@
   }
   function revoke(st) {
     for (const [id, wait] of pending) if (wait.st === st) { clearTimeout(wait.timer); pending.delete(id); wait.resolve({ status: 'stale' }); }
-    st.channel = newChannel(); st.ready = false; st.href = ''; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
+    st.channel = newChannel(); st.ready = false; clearTimeout(st.still); st.still = 0; st.moving = false; st.href = ''; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
     // A new document: whatever field it had focused is gone, and old dictation seals no longer match (gen).
-    st.gen = (st.gen || 0) + 1; if (st.field) { st.field = false; fieldChanged(); }
+    st.gen = (st.gen || 0) + 1; if (st.field || st.typing) { st.field = st.typing = false; fieldChanged(); }
     if (st.orbLift || st.orbAside) { st.orbLift = 0; st.orbAside = false; orbChanged(st.frame); } // a new document says it again
     themedWin(st.frame)?.classList.remove('wz-themed');
     // Whatever the old document put in its window (title-bar tools) goes with it; the client sends it again.
@@ -363,18 +365,30 @@
     if (frame?.tagName === 'IFRAME' && !frame.hasAttribute('sandbox') && !frame.hasAttribute('srcdoc')) return guard(frame);
     if (!opaqueFrame(frame)) return () => {};
     const had = sessions.get(frame); if (had) { if (homeOk(home)) had.home = home; return had.detach; }
-    const st = { frame, channel: newChannel(), ready: false, appearance: null, backPending: false, field: false, gen: 0,
+    const st = { frame, channel: newChannel(), ready: false, appearance: null, backPending: false, field: false, typing: false, gen: 0,
       home: homeOk(home) ? home : '' };
     // `took`: the backend calls (net.fetch) the old channel accepted and has not answered. One the page sent that is
     // not listed never reached the app's server (it came on a channel this load had already ended), so the page sends it
     // again. Kept per frame, not per session, so a frame attached again still lists what its old session took.
     const hello = () => { const took = [...tookOf(frame)]; revoke(st); tooks.set(frame, new Set()); st.appSent = appOn(st); send(st, 'hello', { ...helloMsg(st), took }); };
-    st.detach = () => { if (sessions.get(frame) !== st) return; frame.removeEventListener('load', hello); revoke(st); sessions.delete(frame); };
+    // A link to one item gives an open app a new `#place` (moving(), set by the shell just before): the frame fires load
+    // though its document is the same, and a new channel would cut off what the app is reading (wizard-os issue 2017).
+    // So the document is asked first. The question names no channel: only the document that has it can answer with it,
+    // and then everything stays as it was. A new document answers `boot`, one that says nothing in time gets its hello.
+    const load = () => {
+      if (!st.moving || !st.ready) return hello();
+      st.moving = false; clearTimeout(st.still); st.ask = (st.ask || 0) + 1;
+      st.still = setTimeout(hello, STILL_MS);
+      try { frame.contentWindow.postMessage({ type: TYPE, version: VERSION, op: 'still', ask: st.ask }, '*'); } catch (_) { hello(); }
+    };
+    st.detach = () => { if (sessions.get(frame) !== st) return; frame.removeEventListener('load', load); revoke(st); sessions.delete(frame); };
     sessions.set(frame, st);
-    frame.addEventListener('load', hello); hello();
+    frame.addEventListener('load', load); hello(); st.hello = hello;
     return st.detach;
   }
-  const visible = f => f.isConnected && !f.closest('[hidden], [inert]') && f.getClientRects().length > 0;
+  // A layout that shows an app beside the chat (AI apps) keeps its workspace `hidden` and draws it all the same
+  // (`data-aad-role`); one it leaves out has no box. Without this no link in such an app opened (humanitylabs-org/tasks#10).
+  const visible = f => f.isConnected && !f.closest('[hidden]:not(.wsp[data-aad-role]), [inert]') && f.getClientRects().length > 0;
   // The browser's transient user activation: a real click or key in the app's frame also activates the shell (its
   // ancestor) for a few seconds; a page that only posts messages never gets it. No API: refuse.
   const activated = () => globalThis.navigator?.userActivation?.isActive === true;
@@ -415,7 +429,7 @@
     const st = [...sessions.values()].find(s => s.frame.contentWindow === e.source);
     if (!connected(st)) return;
     // A client that loaded after our hello asks for one; it gets a fresh hello on the current channel.
-    if (d.op === 'boot') { if (!st.ready) { st.appSent = appOn(st); send(st, 'hello', helloMsg(st)); } return; }
+    if (d.op === 'boot') { if (st.still) st.hello(); else if (!st.ready) { st.appSent = appOn(st); send(st, 'hello', helloMsg(st)); } return; }
     if (d.channel !== st.channel) return;
     if (d.op === 'ready') {
       st.ready = true;
@@ -430,10 +444,14 @@
       try { window.WizAppearance?.sync?.(); } catch (_) {}
       return;
     }
+    if (d.op === 'still') {
+      if (st.still && d.ask === st.ask) { clearTimeout(st.still); st.still = 0; st.href = typeof d.href === 'string' && d.href.length <= 2048 ? d.href : ''; }
+      return;
+    }
     if (d.op === 'field.focus') {
       // Every report repaints: focus coming back into the frame from the shell changes nothing here but the shell's
       // own focus, which the shell cannot observe inside the frame.
-      st.field = d.editable === true; fieldChanged();
+      st.field = d.editable === true; st.typing = d.typing === true; fieldChanged();
       return;
     }
     if (d.op === 'orb.lift') {
@@ -839,6 +857,8 @@
     ready: frame => { const st = sessions.get(frame); return !!(connected(st) && st.ready); },
     // The address the ready document says it has ('' when none): a claim, not a proof (see app-services.js reloadOwn).
     said: frame => { const st = sessions.get(frame); return connected(st) && st.ready && typeof st.href === 'string' ? st.href : ''; },
+    // The shell is about to take this window to `url` itself. One with a `#place` may stay in the same document: see attach.
+    moving(frame, url) { const st = sessions.get(frame); if (st) st.moving = /#/.test(String(url || '')); },
     // Which document is in the frame now (it changes on every load): a long request checks it is still the same one.
     gen: frame => { const st = sessions.get(frame); return connected(st) ? st.gen : null; },
     attach,
@@ -873,7 +893,7 @@
     },
     // Dictation: whether the app reported a focused text field (never which one, never its text), and the document
     // generation a seal belongs to. null = not attached or not ready.
-    fieldState(frame) { const st = sessions.get(frame); return connected(st) && st.ready ? Object.freeze({ focused: st.field, gen: st.gen }) : null; },
+    fieldState(frame) { const st = sessions.get(frame); return connected(st) && st.ready ? Object.freeze({ focused: st.field, typing: st.typing, gen: st.gen }) : null; },
     onField(fn) { if (typeof fn !== 'function') return () => {}; fieldListeners.add(fn); return () => fieldListeners.delete(fn); },
     // The orb over an app window (wizard-ux issue 2372): where it rests (null: no orb there), and how far up the app
     // asked it to move so none of its own controls sit under it. onOrbLift(fn) gets the frame when that changes.
@@ -948,6 +968,8 @@
         if (!NOTICE_REASONS.includes(data?.reason)) return false;
         send(st, 'notice', { kind, reason: data.reason }); return true;
       }
+      // How much of the iPhone's left-edge strip lies over this window, in its own px (core/edge-back.js).
+      if (kind === 'edge') { if (!Number.isFinite(data?.px)) return false; send(st, 'notice', { kind, px: data.px }); return true; }
       if (kind === 'share') { send(st, 'notice', { kind }); return true; } // a share is waiting: pull it (share.pending)
       if (kind === 'capture') {
         // Recording: an event of a session this document started or attached (level, pcm, chunk, state, warn, info), or

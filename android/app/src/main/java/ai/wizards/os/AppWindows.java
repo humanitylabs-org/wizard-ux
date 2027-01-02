@@ -57,4 +57,10 @@ public final class AppWindows {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(EXTRA_IN_WIZARD, true);
     }
+
+    /** What an icon tap starts: the main Wizard at this app. Null for a link to a page inside the app, which the main
+     *  Wizard can't open at that page yet (web/core/home-screen-policy.js has the same rule). */
+    static Intent iconLaunch(Context c, String appId, String path) {
+        return AppWindowsPolicy.opensInWizard(appId, path) ? inWizard(c, appId) : null;
+    }
 }

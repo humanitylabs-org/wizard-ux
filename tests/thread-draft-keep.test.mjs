@@ -104,7 +104,7 @@ test('a device that refuses to store a draft says so (once a minute), never sile
 
 // The thread paint's composer pick-up lines and the list paint's draftFor reset, cut from chats.js and run.
 function paintDraft({ inChannelForm, draftFor, kept = 'kept words' }) {
-  const i = chatsSrc.indexOf('    const dkey = draftKey(w);\n'), j = chatsSrc.indexOf('\n', chatsSrc.indexOf('    const draft = ', i));
+  const i = chatsSrc.indexOf('    const dkey = globalThis.WizCore?.taskLinks?.boxKey(w) || draftKey(w);'), j = chatsSrc.indexOf('\n', chatsSrc.indexOf('    const draft = ', i));
   const ta = { value: 'channel post words', closest: sel => (sel === '[data-chchanform]' && inChannelForm ? {} : null) };
   const el = { dataset: { draftFor }, querySelector: sel => (sel === 'textarea' ? ta : null) };
   const ctx = { w: { id: 'w1', thread: 'p1' }, el, c: { draftFor: 'direct:p1', draft: kept }, draftKey: w => 'direct:' + w.thread, loadDraft: () => 'saved draft' };

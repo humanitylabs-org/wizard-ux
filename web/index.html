@@ -5,6 +5,8 @@
   <!-- Browser owner boundary (wizard-os#133): empty unless the box switched it on; nginx fills it on a real page load. -->
   <meta name="wizard-shell-token" content="off">
   <script src="core/shell-token.js"></script>
+  <!-- Each shell file's own version (wizard-ux issue 3459), for what the shell loads by name. -->
+  <script src="core/file-versions.js"></script>
   <!-- Slim pin page (issue 1584): a pinned app session stops here. -->
   <script src="core/pin-doc.js"></script>
   <!-- One clock for background reads (wizard-ux issue 2332): before any module starts a timer. -->
@@ -69,6 +71,7 @@
   <link rel="stylesheet" href="core/skins.css">
   <link rel="stylesheet" href="core/orb-switcher.css">
   <script src="core/escape-back.js"></script>
+  <script src="core/edge-back.js"></script>
   <script src="core/skin-host-api.js"></script>
   <script src="core/skin-host-boot.js"></script>
   <script src="core/skin-host-host.js"></script>
@@ -87,6 +90,7 @@
   <link rel="stylesheet" href="kit/shell-tokens.css">
   <link rel="stylesheet" href="kit/controls.css">
   <link rel="stylesheet" href="core/desktop-chats.css">
+  <link rel="stylesheet" href="core/task-links.css">
   <link rel="stylesheet" href="core/model-guidance.css">
   <link rel="stylesheet" href="core/alert-cards.css">
   <link rel="stylesheet" href="core/inbox-sent-tabs.css">
@@ -101,11 +105,21 @@
   <link rel="stylesheet" href="core/action-cards.css">
   <link rel="stylesheet" href="core/attention-votes.css">
   <link rel="stylesheet" href="core/privacy.css">
+  <link rel="stylesheet" href="core/access-levels.css">
   <link rel="stylesheet" href="core/private-route.css">
   <link rel="stylesheet" href="core/text-size.css">
   <link rel="stylesheet" href="core/paused-reply-capsule.css">
   <link rel="stylesheet" href="core/looks.css">
+  <!-- Every stylesheet sits up here, so the chat list kept from last time is drawn finished (wizard-ux issue 3459). -->
+  <link rel="stylesheet" href="core/pages.css">
+  <link rel="stylesheet" href="core/share-wizard.css">
+  <link rel="stylesheet" href="core/app-setup.css">
+  <link rel="stylesheet" href="core/workspaces.css">
+  <link rel="stylesheet" href="core/notify.css">
+  <link rel="stylesheet" href="core/swipe-away.css">
   <script src="core/my-skin.js"></script>
+  <!-- The last chat list and the orb in the first paint of a reload (wizard-ux issue 3459): waits for #device. -->
+  <script src="core/boot-picture.js"></script>
   <script defer src="core/experience.js"></script>
   <script defer src="core/look-sync.js"></script>
   <script defer src="core/looks.js"></script>
@@ -208,14 +222,12 @@
   <script src="core/launcher-defaults.js"></script>
   <script src="core/launcher.js"></script>
   <script src="core/pages.js"></script>
-  <link rel="stylesheet" href="core/pages.css">
   <script src="core/apps.js"></script>
   <script src="core/app-kinds.js"></script>
   <script src="core/appearance-host.js"></script>
   <script src="core/app-capture.js"></script>
   <script src="core/voice-call.js"></script>
   <script src="core/app-reading-position.js"></script>
-  <link rel="stylesheet" href="core/share-wizard.css">
   <script src="core/sheetback.js"></script><script src="core/share-wizard.js"></script>
   <script src="core/app-services-windows.js"></script>
   <script src="core/app-services-boundary.js"></script>
@@ -224,7 +236,6 @@
   <script src="core/agents.js"></script>
   <script src="core/app-route.js"></script>
   <script src="core/app-setup.js"></script>
-  <link rel="stylesheet" href="core/app-setup.css">
   <script src="core/chats-list-model.js"></script>
   <script src="live-channels.js"></script>
   <script src="live-seen.js"></script>
@@ -236,6 +247,8 @@
   <script src="core/share-sheet.js"></script>
   <script src="core/chat-kit.js"></script>
   <script src="core/action-cards.js"></script>
+  <script src="core/external-drive.js"></script>
+  <script src="core/secret-request.js"></script>
   <script src="core/composer-input.js"></script>
   <script src="core/attach-chip.js"></script>
   <script src="core/chat-pins.js"></script>
@@ -279,6 +292,7 @@
   <script src="core/chats-outbox.js"></script>
   <script src="core/chats-places.js"></script>
   <script src="core/chats-posts.js"></script>
+  <script src="core/chats-projects.js"></script>
   <script src="core/chats-pull.js"></script>
   <script src="core/chats-ready.js"></script>
   <script src="core/chats-readylist.js"></script>
@@ -295,6 +309,7 @@
   <script src="core/chats-status.js"></script>
   <script src="core/chats-stream.js"></script>
   <script src="core/chats-swipe.js"></script>
+  <script src="core/chats-tasklinks.js"></script>
   <script src="core/chats-threadacts.js"></script>
   <script src="core/chats-threadpaint.js"></script>
   <script src="core/chats-tracker.js"></script>
@@ -306,10 +321,12 @@
   <script src="core/voice-status.js"></script>
   <script src="core/phone-connect.js"></script>
   <script src="core/phone-banner.js"></script>
+  <script src="core/app-ready.js"></script>
   <script src="core/chat-onboarding.js"></script>
   <script src="core/settings-view.js"></script>
   <script src="core/settings.js"></script>
   <script src="core/privacy.js"></script>
+  <script src="core/access-levels.js"></script>
   <script src="core/private-route.js"></script>
   <script src="core/incognito-chat.js"></script>
   <script src="core/first-run-touches.js"></script>
@@ -323,6 +340,7 @@
   <script src="core/box-source.js"></script>
   <script src="core/disk-status.js"></script>
   <script src="core/schedules.js"></script>
+  <script src="core/app-checks.js"></script>
   <script src="core/own-views.js"></script>
   <script src="core/screen-text.js"></script>
   <script src="core/screen-capture.js"></script>
@@ -331,10 +349,7 @@
   <script src="core/links.js"></script>
   <script src="core/downloads.js"></script>
   <script src="core/bridge.js"></script>
-  <link rel="stylesheet" href="core/workspaces.css">
-  <link rel="stylesheet" href="core/notify.css">
-  <link rel="stylesheet" href="core/swipe-away.css">
-  <!-- Notifications in the style of the device (wizard-ux#2528): WosNotify; docking behind wizard/mac-style-notifications. -->
+  <!-- Notifications in the style of the device (wizard-ux#2528): WosNotify; the update banners dock in its stack. -->
   <script src="core/notify.js"></script>
   <script src="core/workspaces.js"></script>
   <script src="core/focused-field.js"></script>

@@ -1,5 +1,5 @@
 const QA_ROOT = require('node:path').resolve(__dirname, '../..'); // repo root (this script lives in qa/scripts/)
-// QA: Mark unread is Ready-only, durable, race-safe and rollback-safe.
+// QA: Mark unread is offered on a read chat of any age (wizard-ux#3376), never a working or archived one; durable, race-safe and rollback-safe.
 // Usage: QA_WEB_DIR=<tree> node qa-mark-unread.cjs
 const { chromium } = require('../../tools/qa-playwright.cjs');
 const fs = require('fs'), path = require('path');
@@ -189,7 +189,8 @@ const ok = (condition, name, extra = '') => {
 
   for (const [id, label] of [[IDS.working, 'Working'], [IDS.yesterday, 'Yesterday'], [IDS.past, 'Past week'], [IDS.archive, 'Archive']]) {
     actions = await openSheet(id);
-    ok(!actions.includes('unread'), `${label} item does not offer Mark unread`, actions);
+    const offers = [IDS.yesterday, IDS.past].includes(id);
+    ok(actions.includes('unread') === offers, `${label} item ${offers ? 'offers' : 'does not offer'} Mark unread`, actions);
     await closeSheet();
   }
 

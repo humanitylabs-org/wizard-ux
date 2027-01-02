@@ -468,8 +468,10 @@
       return openPhone();
     }
     closeDock();
+    // A narrow window opens the app alone, unless it can't open yet: then its getting-ready page, which says why.
+    const alone = narrow() && await H?.ready?.(id);
     if (gone()) { log('open:cancelled:' + id); return false; }
-    if (!narrow() && H?.beside) { if (await H.beside(id, PANE_NAME[step])) return true; }
+    if (!alone && H?.beside) { if (await H.beside(id, PANE_NAME[step])) return true; }
     if (H?.openApp) return H.openApp(id) !== false;
     return false;
   }

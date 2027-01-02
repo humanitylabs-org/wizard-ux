@@ -3,7 +3,7 @@
  "id": "simple",
  "name": "Simple",
  "author": "Wizard",
- "description": "Calm and easy for anyone: your chats as big, readable cards in three groups (Needs you, Working, Done), your apps in one plain row and one box to write in. No characters and almost no motion.",
+ "description": "Calm and easy for anyone: your chats as big, readable cards in three groups (Needs you, Working, Ready), your apps in one plain row and one box to write in. No characters and almost no motion.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

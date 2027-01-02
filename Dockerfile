@@ -5,9 +5,9 @@ FROM nginx:1.28-alpine
 RUN apk add --no-cache python3
 COPY packaging/app-install.py packaging/shell-processes.py /etc/wizard-shell/
 COPY web /usr/share/nginx/wizard-ux
-# Stamp each script/stylesheet link with its file's hash so a phone never mixes cached files from two releases.
-COPY tools/stamp-assets.sh /tmp/stamp-assets.sh
-RUN sh /tmp/stamp-assets.sh /usr/share/nginx/wizard-ux && rm /tmp/stamp-assets.sh
+# Stamp each script/stylesheet link with its own file hash: no mixed releases, and a release costs only what changed.
+COPY tools/stamp-assets.sh tools/stamp_assets.py /tmp/
+RUN sh /tmp/stamp-assets.sh /usr/share/nginx/wizard-ux && rm /tmp/stamp-assets.sh /tmp/stamp_assets.py
 # data.js / summaries.js are owner-generated (git- and docker-ignored) but index.html and desktop.html load them.
 # Ship empty placeholders so a fresh box answers JavaScript instead of an HTML 404; never overwrite a real one.
 RUN for f in /usr/share/nginx/wizard-ux/data.js /usr/share/nginx/wizard-ux/summaries.js; do [ -e "$f" ] || printf '// owner-generated at runtime; empty on a fresh box\n' > "$f"; done

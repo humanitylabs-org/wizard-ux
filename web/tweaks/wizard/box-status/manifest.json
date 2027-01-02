@@ -1,0 +1,21 @@
+{
+  "id": "wizard/box-status",
+  "name": "Box status",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "personal-data",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-agent-service#1063"
+  ],
+  "filed_by": "Miguel",
+  "cloud": {
+    "sends": "your WizardOS version, update state, disk and memory use, the names, versions and health of your apps, and lines from app and update logs with secrets removed",
+    "to": "the AI model of the agent that asks (Claude or ChatGPT; a Tinfoil agent keeps it on its private model)"
+  },
+  "description": "Your agents can check your box themselves: the installed WizardOS version, whether an update finished or why it failed, disk and memory, each app's health, and the last lines of a log. They can only look, never change anything. What they read goes to that agent's AI model."
+}

@@ -180,7 +180,7 @@ test('the thread header no longer carries the model; a draft keeps the label out
   assert.equal(drawn({ modelChip: () => 'CHIP' }).chip, 'CHIP', 'only a power part without the box label keeps the header chip');
   const field = between(chats, '<div class="ch-field"><textarea', '${mlabel}</div>', chats.indexOf('data-chform>')) + '${mlabel}</div>'; // the thread composer
   const doc = createDocument();
-  doc.body.innerHTML = vm.runInNewContext('`' + field + '`', { isNew: true, s: null, AC: null, window: {}, working: false, held: false, TAG: '', esc: String, agentName: () => 'Wizard', draft: 'half a thought', mlabel: label });
+  doc.body.innerHTML = vm.runInNewContext('`' + field + '`', { isNew: true, s: null, AC: null, PJ: null, window: {}, working: false, held: false, TAG: '', esc: String, agentName: () => 'Wizard', draft: 'half a thought', mlabel: label });
   const box = doc.body.querySelector('.ch-field');
   assert.deepEqual(box.children.map(e => e.localName + (e.className ? '.' + e.className.split(' ')[0] : '')), ['textarea', 'button.ch-mlabel'], 'the label sits beside the textarea, never inside it');
   assert.equal(box.querySelector('textarea').textContent, 'half a thought');
@@ -205,7 +205,13 @@ test('the thread header no longer carries the model; a draft keeps the label out
   sk.body.innerHTML = '<form class="ch-compose"><div class="ch-field lab-row"><textarea></textarea><button class="ch-mlabel ch-model">Opus</button></div></form>';
   const row = styles(sk.body.querySelector('.ch-field'), [css]), lab = styles(sk.body.querySelector('.ch-mlabel'), [css]);
   assert.equal(row['flex-direction'], 'column'); assert.equal(row['padding-bottom'], '24px');
-  assert.equal(lab.position, 'absolute'); assert.equal(lab.right, '4px'); assert.equal(lab.bottom, '1px');
+  // wizard-ux issue 3386: on the strip the name takes part in the box's height, so one too long for a line wraps there.
+  assert.equal(lab.position, 'static'); assert.equal(lab['align-self'], 'flex-end'); assert.equal(lab.height, 'auto'); assert.equal(lab['white-space'], 'normal');
+  sk.body.querySelector('.ch-field').className = 'ch-field';
+  const corner = styles(sk.body.querySelector('.ch-mlabel'), [css]);
+  assert.equal(corner.position, 'absolute'); assert.equal(corner.right, '4px'); assert.equal(corner.bottom, '1px');
+  // No share-of-the-box cap in either place: it cut "GPT 6.3 Astra" while Stop made the box narrow (issue 3386).
+  for (const l of [lab, corner]) assert.equal(l['max-width'], 'calc(100% - 8px)');
 });
 
 test('agent chats show the short family name, never the raw model id', () => {

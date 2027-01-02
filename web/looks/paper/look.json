@@ -3,7 +3,7 @@
  "id": "paper",
  "name": "Paper",
  "author": "Wizard",
- "description": "Your chats printed on one calm white sheet, like the Morning Report: what needs your answer leads the page, then what is in progress and what is done, in plain black ink.",
+ "description": "Your chats printed on one calm white sheet, like the Morning Report: what needs your answer leads the page, then what is in progress and what is ready to read, in plain black ink.",
  "api": "wizard.look/1",
  "entry": "index.html",
  "preview": "preview.png",

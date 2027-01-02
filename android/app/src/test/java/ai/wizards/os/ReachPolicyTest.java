@@ -337,4 +337,17 @@ public class ReachPolicyTest {
         assertEquals("https://w.example/wizard-os-home/?safe=1", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/?safe=1", true));
         assertEquals("https://w.example/wizard-os-home/", ReachPolicy.recoveryUrl("https://w.example/wizard-os-home/", false));
     }
+
+    /** Wizard-ux issue 3463: safe mode is one load; a retry or a recreated window opens the normal shell. */
+    @Test
+    public void safeModeLastsForOneLoad() {
+        assertEquals("https://w.example/wizard-os-home/", ReachPolicy.withoutSafe("https://w.example/wizard-os-home/?safe=1"));
+        assertEquals("https://w.example/wizard-os-home/?open=wizard-music", ReachPolicy.withoutSafe("https://w.example/wizard-os-home/?open=wizard-music&safe=1"));
+        assertEquals("https://w.example/wizard-os-home/?open=wizard-music#x", ReachPolicy.withoutSafe("https://w.example/wizard-os-home/?safe=1&open=wizard-music#x"));
+        assertEquals("https://w.example/wizard-os-home/#settings", ReachPolicy.withoutSafe("https://w.example/wizard-os-home/?safe=1#settings"));
+        for (String normal : new String[] { null, "https://w.example/wizard-os-home/", "https://w.example/wizard-os-home/?safe=10", "https://w.example/wizard-os-home/?unsafe=1", "https://w.example/wizard-os-home/#?safe=1" }) {
+            assertFalse(String.valueOf(normal), ReachPolicy.isSafeUrl(normal));
+            assertEquals(normal, ReachPolicy.withoutSafe(normal));
+        }
+    }
 }

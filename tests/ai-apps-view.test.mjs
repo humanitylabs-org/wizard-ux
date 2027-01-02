@@ -1033,23 +1033,34 @@ test('round 6: the composer\'s orb slot is read from the grid\'s real tracks (on
 
 test('round 6: a tidy composer: the model chip is a control on the right (never a centred label), the orb in the mic\'s slot, Snooze / Archive never clipped', () => {
   // each shell's real stylesheet on a Chats composer shaped like the one Chats draws (tests/fixtures/mini-css.mjs)
-  for (const [file, shell, slot] of [['web/layouts/ai-apps/layout.css', 'phone', '44px'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto']]) {
+  for (const [file, shell, slot, words] of [['web/layouts/ai-apps/layout.css', 'phone', '44px', '0'], ['web/layouts/ai-apps/desktop.css', 'desktop', 'auto', 'min(9.5rem, 28%)']]) { // words: the room the empty field keeps beside a long model name (issue 3386)
     const css = read(file), doc = createDocument();
     doc.documentElement.setAttribute('data-shell', shell); doc.documentElement.setAttribute('data-layout', 'ai-apps');
     doc.body.innerHTML = '<div class="win app-chats"><div class="dchats"><div class="pane-main"><div class="ch-thread"><div class="ch-msgs"><div class="ch-tacts"></div></div><div class="ch-latest"></div>'
       + '<form class="ch-compose"><div class="ch-row2"><div class="ch-field"><span class="ch-mlabel"></span></div><button class="ch-mic"></button><button class="ch-send"></button></div></form></div></div></div></div>';
     const st = (sel, opts) => { const el = doc.querySelector(sel); assert.ok(el, sel); const c = cascade(el, css, opts); return k => c[k]?.value ?? ''; };
     let r = st('.ch-row2');
-    assert.deepEqual([r('display'), r('grid-template-columns'), r('grid-template-areas')], ['grid', `auto minmax(0, 1fr) auto ${slot} auto auto`, '"att field chip orb stop send"'], `${file}: one line: + · words · chip · orb`);
+    assert.deepEqual([r('display'), r('grid-template-columns'), r('grid-template-areas')], ['grid', `auto minmax(${words}, 1fr) auto ${slot} auto auto`, '"att field chip orb stop send"'], `${file}: one line: + · words · chip · orb`);
     doc.querySelector('.ch-compose').classList.add('has-text');
     assert.equal(st('.ch-row2')('grid-template-areas'), '"field field field field field field" "att . chip orb stop send"', `${file}: with words: the words on top, the controls under them, chip · orb · Send on the right`);
     assert.equal(st('.ch-field')('display'), 'contents', `${file}: the field's box steps aside, so the chip is a control of the row`);
     r = st('.ch-mlabel'); assert.deepEqual([r('grid-area'), r('position'), r('justify-self')], ['chip', 'static', 'end'], `${file}: the chip in its column on the right`);
+    if (shell === 'desktop') { assert.equal(r('white-space'), 'normal', 'a long model name wraps, never cut (issue 3386)'); assert.equal(r('height'), 'auto'); }
     assert.equal(st('.ch-row2', { pseudo: '::after' })('grid-area'), 'orb', `${file}: the orb's slot`);
     assert.equal(st('.ch-mic')('display'), 'none', `${file}: the orb replaces the mic`);
     r = st('.ch-tacts'); assert.deepEqual([r('position'), r('bottom')], ['sticky', '0'], `${file}: Snooze / Archive: a row right above the composer, never half under it`);
     r = st('.ch-latest'); assert.equal(r('position'), 'relative'); assert.equal(r('inset'), 'auto');
     assert.match(r('margin'), /^(?:calc\()?-46px/, `${file}: ↓ Latest just above the composer, never on it`);
+  }
+});
+
+test('the desktop channel boxes show the whole model name: it wraps on its strip, never cut (issue 3386)', () => {
+  for (const box of ['aad-chan', 'aad-feed']) {
+    const doc = createDocument();
+    doc.documentElement.setAttribute('data-shell', 'desktop'); doc.documentElement.setAttribute('data-layout', 'ai-apps');
+    doc.body.innerHTML = `<div class="${box}"><form class="ch-compose ch-chan-compose"><div class="ch-field"><textarea></textarea><button class="ch-mlabel ch-model"></button></div></form></div>`;
+    const c = cascade(doc.querySelector('.ch-mlabel'), read('web/layouts/ai-apps/desktop.css'));
+    assert.deepEqual(['white-space', 'height', 'position'].map(k => c[k]?.value), ['normal', 'auto', 'static'], box);
   }
 });
 
@@ -1291,9 +1302,10 @@ test('round 7 phone: the drawer header is the switcher, cog · gauge · +, talli
     pv.q('.aa-menu').dispatchEvent(new FakePointerEvent('click'));
     assert.equal(lives.length, 2, 'phone: opening the drawer re-arms it'); assert.equal(lives[1], lives[0], 'for the drawer\'s foot');
     const { w: dv } = deskWorld(); dv.api.aiUsage = usage; (await layout()).default(dv.api);
-    assert.equal(lives.length, 3, 'desktop: armed at setup');
+    assert.equal(lives.length, 4, 'desktop: armed at setup, the sidebar\'s foot and the Apps column\'s meter');
+    assert.equal(lives[3].className, 'aad-vmeter');
     dv.q('.aad-tog').dispatchEvent(new FakePointerEvent('click')); dv.q('.aad-rtog').dispatchEvent(new FakePointerEvent('click'));
-    assert.equal(lives.length, 5, 'desktop: each fold / unfold of the sidebar re-arms it'); assert.equal(lives[4], lives[2], 'for the sidebar\'s foot');
+    assert.equal(lives.length, 6, 'desktop: each fold / unfold of the sidebar re-arms it'); assert.equal(lives[5], lives[2], 'for the sidebar\'s foot');
   }
   // core: Chats hands the adapters its own threadAct / threadActions / stiKind (chats.js's public object, run)
   const own = { threadAct() {}, threadActions() {}, stiKind() {} };
@@ -1363,7 +1375,7 @@ test('desktop app panel: an app\'s title-bar tools (Morning Report\'s ‹ date �
   w.st.renderTools = (frame, slot) => { asked.push(frame); slot.replaceChildren(...tools.map(t => { const b = node('button', 'tool'); b.textContent = t; return b; })); return tools.length > 0; };
   p.go({ view: 'desk', desk: 4 });
   const top = w.q('.aad-ptop'), slot = w.q('.aad-ptop .aad-ptools');
-  assert.deepEqual(top.children.map(c => c.className).filter(c => !/aad-modes/.test(c)), ['aad-pti', 'aad-ptn', 'aad-ptools', 'aad-ib aad-px'], 'round 15: icon, name, the tools, then Hide in the app panel\'s header (issue 1964: no Wider)');
+  assert.deepEqual(top.children.map(c => c.className).filter(c => !/aad-modes/.test(c)), ['aad-pti', 'aad-ptn', 'aad-ptools', 'aad-ib aad-px', 'aad-ib aad-pclose'], 'round 15: icon, name, the tools, then Hide and Close in the app panel\'s header (issue 1964: no Wider; 3307: ×)');
   assert.equal(slot.hidden, true, 'no tools yet: the slot is hidden'); assert.ok(asked.includes(p.appWins[0].querySelector('iframe')), 'the shared host renderer is asked for the panel window\'s frame');
   tools = ['‹', 'Today', '›', 'PDF']; w.st.hostChanged(); w.run(); await settle();
   assert.equal(slot.hidden, false, 'a late registration shows up (the host lifecycle)'); assert.deepEqual(slot.children.map(b => b.textContent), ['‹', 'Today', '›', 'PDF']);
@@ -2417,6 +2429,8 @@ test('round 21: hold-⌥ chips per state: a keycap on each visible target, 1–9
   w.html.setAttribute('data-shell', 'desktop'); w.html.setAttribute('data-layout', 'ai-apps');
   const on = (n, k) => { assert.ok(n, 'drawn'); return cascade(n, DESK_CSS)[k]?.value ?? ''; };
   assert.ok(w.html.dataset.aadFocus !== undefined, 'Home (focus)'); assert.equal(on(w.q('.aad-hback'), 'display'), 'grid', 'Home shows one quiet ◫ to come back');
+  assert.equal(on(w.q('.aad'), 'pointer-events'), 'none'); assert.equal(on(w.q('.aad-hback'), 'pointer-events'), 'auto', '◫ takes the click in the click-through layer (wizard-ux issue 3330)');
+  assert.equal(on(w.q('.aad-hback'), 'top'), 'calc(12px + var(--aad-gbar, 0px))', '◫ starts below the title bar where one shows');
   keys[1].down({ altKey: true, code: 'KeyH' }); w.run(); assert.equal(w.html.dataset.aadFocus, undefined); assert.notEqual(on(w.q('.aad-hback'), 'display'), 'grid', 'and only at Home');
   const badge = w.q('.aad-vtb'), chip = node('b', 'kh-chip', w.html.children[0]);
   // (the Apps column on the left shows its counts slid out, on hover: wizard-ux issue 2237)

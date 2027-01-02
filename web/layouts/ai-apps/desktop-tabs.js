@@ -10,7 +10,7 @@ import { CHATS } from '../apps/chrome.js';
 import { relMoves, vtMove } from './parts.js';
 import { twoSides } from './desktop-panes.js';
 import { navMask, ownMessages } from './parts.js';
-export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs }) {
+export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText, behindThread, closeAll, closeMenu, desks, el, FEED, flip, focusLeave, goApp, goHome, host, icon, keepChats = () => {}, metaOf, one, oneBar = one, oneBack, oneSplit, openAppMenu, orbBox, paneFrame, panelWindow, pTools, retileSoon, railWide = () => !oneBar(), root, setPins, shownDesks, top, vChats, vChatsN, vOne, vtAll, vtList, vtTabs }) {
   let closeChat, here, hidePanel, markMedia, paintPhoneBar, paintTop, setWide; // late-bound: desktop.js declares these after the call, see bindLate
   // the tab in front: the panel's desk (or the app desk in front before its panel is placed)
   const frontDesk = () => aadVars.pane ? Number(aadVars.pane.desk) : here().app ? api.route().desk : null;
@@ -24,7 +24,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function vtTab(d, pinned) {
     const open = d.desk != null, on = open && frontDesk() === d.desk;
     const name = navName(d.id, d.name || appName(d.id) || d.id), n = d.id === CHATS ? '' : badgeText(d.id);
-    const b = el('div', 'aad-vtab' + (on ? ' is-on' : '') + (pinned ? ' is-pinned' : '') + (pinned && open ? ' is-run' : '') + (open ? '' : ' is-closed'), { role: 'tab', tabindex: on ? '0' : '-1', 'aria-selected': String(on), ...(open ? { 'data-desk': String(d.desk) } : {}), 'data-app': d.id, title: name + (n ? ` · ${n} new` : '') + (open ? '' : ' · not open'), 'aria-label': name + (n ? `, ${n} new` : '') + (pinned ? ', pinned' : '') + (open ? '' : ', not open') });
+    const b = el('div', 'aad-vtab' + (on ? ' is-on' : '') + (pinned ? ' is-pinned' : '') + (pinned && open ? ' is-run' : '') + (open ? '' : ' is-closed'), { role: 'tab', tabindex: on ? '0' : '-1', 'aria-selected': String(on), ...(open ? { 'data-desk': String(d.desk) } : {}), 'data-app': d.id, title: name + (n ? ` · ${n} new` : '') + (open ? ' · open' : ' · not open'), 'aria-label': name + (n ? `, ${n} new` : '') + (pinned ? ', pinned' : '') + (open ? ', open' : ', not open') });
     const ic = el('span', 'aad-vti');
     // (a second Chats desk: the chats glyph on the accent, as on the Desks view)
     let t0; if (d.id === CHATS) { t0 = el('span', 'aad-tile is-vt', { 'aria-hidden': 'true' }); t0.style.setProperty('--c', 'var(--wz-accent)'); t0.append(chatsGlyph(el('i', 'sgi sg-chats', { 'aria-hidden': 'true' }))); } else t0 = appTile(d.id, 'aad-tile is-vt');
@@ -41,7 +41,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
       b.append(x);
     }
     // a pin not open: a click opens it (as the panel)
-    const pick = () => (open ? pickVt(d) : goApp(d.id));
+    const pick = () => { keepChats(d.id); if (open) pickVt(d); else goApp(d.id); };
     api.listen(b, 'click', () => { if (Date.now() < dragSwallow) return; pick(); });
     api.listen(b, 'auxclick', e => { if (e.button === 1 && !pinned) { e.preventDefault?.(); closeDesk(d); } });
     api.listen(b, 'keydown', e => {
@@ -239,7 +239,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
       api.listen(x, 'click', e => { e.stopPropagation?.(); installsOf()?.dismiss?.(r.id); });
       b.append(x);
     }
-    const pick = () => { if (busy || failed) { goApp('app-store'); return; } installsOf()?.dismiss?.(r.id); goApp(r.id); };
+    const pick = () => { if (busy || failed) { keepChats('app-store'); goApp('app-store'); return; } installsOf()?.dismiss?.(r.id); keepChats(r.id); goApp(r.id); };
     api.listen(b, 'click', pick);
     api.listen(b, 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault?.(); pick(); } });
     return b;
@@ -265,7 +265,7 @@ export function tabsPart({ aadVars, api, applySizes, appName, appTile, badgeText
   function oneChats() {
     if (!one()) return;
     closeAll(); closeMenu();
-    if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel(); return; }
+    if (aadVars.pane) { aadVars.oneList = !behindThread(); hidePanel({ look: true }); return; }
     if (oneSplit()) { if (aadVars.docked) closeChat(); } else { aadVars.oneList = true; paintTop(); }
   }
   // The box's app list changed (an app installed, reinstalling or back): the column follows at once, so a pin never

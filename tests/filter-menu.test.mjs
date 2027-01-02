@@ -88,7 +88,7 @@ test('the list painter: no Archived button while the switch is on, an Archived c
   const src = read('web/core/chats-listpaint.js');
   assert.match(src, /fmOn = \(document\.documentElement\.dataset\.tweaks \|\| ''\)\.split\(' '\)\.includes\('wizard\/filter-menu'\)/);
   assert.match(src, /archive: tgh && tgArch && !fmOn[,}]/);
-  assert.match(src, /filterSheet\(w, c, \(tbTab === 'inbox' \? tbSort\(\) : ''\) \+ fmArchive\(\)\)/);
+  assert.match(src, /filterSheet\(w, c, \(tbTab === 'inbox' \? tbSort\(\) : ''\) \+ fmArchive\(\), smartArch\(\)\)/);
   assert.match(src, /fmArchive = \(\) => fmArch \? '<h5>Archived<\/h5>[^']*data-chtgarch[^']*Archived chats/);
 });
 

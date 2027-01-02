@@ -37,16 +37,17 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     // Unread chats count (humanitylabs-org/wizard-ux#2895, on for everyone): the one number is the distinct Inbox
     // chats that are unread (Chats' own unread rule: never a snoozed, working or read one, pinned or Needs you or
     // not); waiting tasks and read rows don't count. Chats alerts are added by the badge as before.
-    return unreadInbox(live);
-  }
-  function unreadInbox(live) {
-    const L = live || LIVE; let n = 0;
-    for (const id of inboxIds(L)) { const s = L?.session?.(id); if (s && !s.hidden && !s.archived && actUnread(s)) n++; }
-    return n;
+    // Only the chats Inbox draws (humanitylabs-org/wizard-ux#3366), as its title counts them: never inboxIds, which
+    // also holds the chat behind a waiting task's row and a chat still Working in Sent.
+    const drawn = window.WizCore.inboxRowsFacts?.()?.drawn;
+    return window.WizChatsListModel.unreadThreads(drawn ? drawn(g.ready) : g.ready, actUnread);
   }
   function activityReadyRows(live) { return activityReadyGroups(live)?.ready || null; }
-  function activityReadyGroups(live) {
-    const L = live || LIVE, M = window.WizChatsListModel;
+  // Once per repaint (live.js oneLook, issue 3459): every badge, Home and the Sent tab ask for these same groups.
+  const once = (L, key, make) => { const seen = L?.look; if (!seen) return make(); if (!seen.has(key)) seen.set(key, make()); return seen.get(key); };
+  function activityReadyGroups(live) { const L = live || LIVE; return once(L, 'ready', () => readyGroupsNow(L)); }
+  function readyGroupsNow(L) {
+    const M = window.WizChatsListModel;
     if (!L?.ok || !M?.activityGroups) return null;
     // (the Chat view, humanitylabs-org/wizard-ux#3113: with its switch on the chat threads live in Chat, not Inbox)
     const chat = window.WizCore.chatTab?.on?.() ? window.WizCore.chatTab : null;
@@ -98,12 +99,26 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const st = L?.sentLog?.state?.();
     // Smart inbox (wizard-ux issue 1883, switch wizard/smart-inbox): placeOf's smart rule (only what blocks him is Inbox).
     let smart = false; try { smart = !!M.smartInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) {}
-    return { sent: M.sentIndex(st?.ok ? st.rows : []), quiet: s => !!L?.quietReply?.(s), held: s => !!globalThis.WizReach?.restartHeld?.(s), ...(smart ? { smart, answers: (() => { try { return !!M.answersInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })(), pinned: s => s?.hermesPinned === true || s?.pinned === true || !!window.WosChatPins?.has?.(s?.id), vote: s => window.WizCore.attentionVotes?.placeVote?.(s) || '', learned: (s, last) => window.WizCore.attentionVotes?.learned?.(s, last) || '', kept: s => window.WizCore.attentionVotes?.keptVote?.(s) || '' } : {}) }; // pinned: issue 1927; vote: issue 2182; learned: issue 2340; kept: issue 2377
+    return { sent: M.sentIndex(st?.ok ? st.rows : []), quiet: s => !!L?.quietReply?.(s), held: s => !!globalThis.WizReach?.restartHeld?.(s), ...(window.WizCore.backgroundLists?.facts?.() || {}), ...(smart ? { smart, answers: (() => { try { return !!M.answersInboxOn?.(document.documentElement.dataset.tweaks); } catch (_) { return false; } })(), pinned: s => s?.hermesPinned === true || s?.pinned === true || !!window.WosChatPins?.has?.(s?.id), vote: s => window.WizCore.attentionVotes?.placeVote?.(s) || '', learned: (s, last) => window.WizCore.attentionVotes?.learned?.(s, last) || '', kept: s => window.WizCore.attentionVotes?.keptVote?.(s) || '', started: s => !!window.WizCore.projectStarted?.(s), recap: s => !!window.WizCore.projectRecap?.(s), aged: s => autoArchived(s, L) } : {}) }; // pinned: issue 1927; vote: issue 2182; learned: issue 2340; kept: issue 2377; started, recap: issue 3349
   }
+  /* Auto-archive after, with Smart inbox on (humanitylabs-org/wizard-ux#3395): whether a finished chat is in Archived for
+   * its age alone (the rule: WizChatsListModel.autoArchived). Inbox, Sent, the Archived lists, the place words and the
+   * row actions all ask this one. False for every chat while Smart inbox is off. The place facts are read once per task. */
+  let agedFacts = null;
+  function autoArchived(s, live) {
+    const L = live || LIVE, M = window.WizChatsListModel;
+    if (!s || s.archived || !smartOn() || !M?.autoArchived || !L?.inArchive?.(s)) return false;
+    if (!agedFacts) { agedFacts = { place: inboxPlace(L), pin: window.WizCore.inboxRowsFacts?.()?.pin, ranked: new Set(window.WizCore.attentionTriage?.active?.() ? window.WizCore.attentionTriage.listedIds() : []) }; queueMicrotask(() => { agedFacts = null; }); }
+    const { place, pin, ranked } = agedFacts;
+    if (!place) return false;
+    return M.autoArchived(s, place.sent.get(s.id), { ...place, old: x => L.inArchive(x), needs: actNeeds, state: x => (L.handled?.(x) ? '' : x.attention?.state),
+      keeps: x => !!L.markedUnread?.(x) || Number(pin?.(x)) > 0 || ranked.has(x.id) || !!chatStay(x) });
+  }
+  window.WizCore.autoArchived = s => autoArchived(s);
   /* What the Inbox shows right now: its thread ids plus, with Inbox rows, the waiting background tasks (thread and record
    * ids). The Sent tab leaves those out (WizChatsListModel.sentShown), so the two lists can't disagree. */
-  function inboxIds(live) {
-    const L = live || LIVE;
+  function inboxIds(live) { const L = live || LIVE; return new Set(once(L, 'inboxIds', () => inboxIdsNow(L))); }
+  function inboxIdsNow(L) {
     const g = activityReadyGroups(L);
     // Its Working rows too (issue 1810: a running thread no Sent row names is in Inbox › Working), never a held send.
     const out = new Set([...(g?.ready || []), ...(g?.working || []).filter(s => !globalThis.WizReach?.restartHeld?.(s))].map(s => s.id));
@@ -115,7 +130,7 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
     const T = window.WizCore.attentionTriage;
     if (T?.active?.()) {
       const ranked = new Set(T.listedIds());
-      for (const id of T.feedIds()) if (!ranked.has(id)) out.delete(id);
+      for (const id of T.feedIds()) if (!ranked.has(id) && !window.WizCore.backgroundLists?.holds?.(L?.session?.(id))) out.delete(id);
       for (const id of ranked) { const s = L?.session?.(id); if (s && !s.archived && !s.hidden) out.add(id); }
     }
     return out;
@@ -131,6 +146,16 @@ window.WizCore.chatsParts.ready = function ({ actNeeds, actUnread, CH, chanAt, e
    * both on for everyone): Ready, its count and the badges are the Inbox, and a thread is in Inbox or in Sent, never both
    * (issue 1829). */
   window.WizCore.inboxPlace = inboxPlace;
+  /* Whether Smart inbox's own rule keeps this finished chat in Inbox (humanitylabs-org/wizard-ux#3286): the rule
+   * activityGroups places it by, asked for one chat. live.js quietReply reads it, so a chat Inbox shows for a new reply
+   * can't be drawn read (never by his own Send to inbox, issue 3383: that changes no read state). Never through inboxIds, which asks for unread itself. The place facts are read once per task. */
+  let placeNow = null;
+  window.WizCore.inboxHolds = s => {
+    const T = window.WizCore.attentionTriage;
+    if (T?.active?.()) { if (T.listedIds().includes(s.id)) return true; if (T.feedIds().includes(s.id)) return false; }
+    if (!placeNow) { placeNow = inboxPlace(); queueMicrotask(() => { placeNow = null; }); }
+    return !!placeNow?.smart && window.WizChatsListModel.placeOf(s, placeNow.sent.get(s.id), { ...placeNow, needs: actNeeds, placed: undefined }) === 'inbox';
+  };
   window.WizCore.inboxIds = inboxIds;
   // A thread can move between Inbox and Sent with no session change (the Sent log landing, a send's outcome): layouts
   // that draw their own Inbox (the AI apps sidebar re-reads on a Chats paint) are told once whenever Inbox's ids change.

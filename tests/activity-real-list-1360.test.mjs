@@ -88,17 +88,17 @@ test('issue 1360, real list payload: a Your call reply stays in Inbox with amber
   assert.equal(s.listVersion, 1, 'the row came through the Service list projection');
   assert.deepEqual({ state: s.attention?.state, status: s.status }, { state: 'check', status: 'completed' }, 'the payload keeps the status line to the rule');
   assert.equal(h.rule.trackerOn(), false, 'the Thread tracker is retired: it draws no dots of its own');
-  assert.deepEqual(activity(h), { ready: ['check:needs', 'needs:needs', 'green:new', 'fyi:new'], snoozed: [], archived: [] }, 'all unread to start: amber over green');
+  assert.deepEqual(activity(h), { ready: ['check:needs', 'needs:needs', 'green', 'fyi'], snoozed: [], archived: [] }, 'amber is the only mark; unread rows carry no dot (wizard-ux#3278)');
   for (const id of [CHECK, NEEDS, GREEN]) h.L.markSeen(id); // open these threads, then Back (FYI stays unread)
   await new Promise(r => setImmediate(r));
   assert.equal(h.L.isNew(h.L.session(CHECK)), false, 'opening read it');
-  assert.deepEqual(activity(h), { ready: ['check:needs', 'needs:needs', 'green', 'fyi:new'], snoozed: [], archived: [] }, 'Your call and Needs you keep amber; opened green keeps its row, without a dot');
+  assert.deepEqual(activity(h), { ready: ['check:needs', 'needs:needs', 'green', 'fyi'], snoozed: [], archived: [] }, 'Your call and Needs you keep amber; opened green keeps its row, without a dot');
   // The next list poll (same payload) and a fresh device reading the box's synced read state agree.
   await h.L.refresh();
-  assert.deepEqual(activity(h).ready, ['check:needs', 'needs:needs', 'green', 'fyi:new']);
+  assert.deepEqual(activity(h).ready, ['check:needs', 'needs:needs', 'green', 'fyi']);
   const other = harness(PAYLOAD, h.box); await other.L.refresh(); // reads the box's synced read state
   // (an unread FYI still waits there: a device that failed to read the box would count everything read on its first run)
-  assert.deepEqual(activity(other), { ready: ['check:needs', 'needs:needs', 'green', 'fyi:new'], snoozed: [], archived: [] }, 'another device reads the same');
+  assert.deepEqual(activity(other), { ready: ['check:needs', 'needs:needs', 'green', 'fyi'], snoozed: [], archived: [] }, 'another device reads the same');
   assert.ok(h.writes.every(w => w === 'PUT /wizard/thread-seen'), 'opening writes only the read state: ' + h.writes);
 });
 

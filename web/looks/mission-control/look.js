@@ -1,16 +1,17 @@
 /* Mission Control (built-in Look, wizard-os issue 1743): a green control-room screen. Each chat is a status feed on
  * the console wall with a lamp and a ticking feed line: working feeds are LIVE (blinking lamp, the line keeps
- * ticking), ones that need you raise an amber ALERT, finished ones sit at steady green NOMINAL (STANDBY and dimmed when
+ * ticking), ones that need you raise an amber ALERT, ready ones sit at steady green NOMINAL (STANDBY and dimmed when
  * snoozed). Apps are console buttons along the deck. Tap a feed: Wizard opens that chat; a button: that app;
  * Transmit: Wizard's own composer. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const bankOf = r => r.status === 'needs-you' ? 'alert' : r.status === 'working' ? 'live' : 'nominal';
   const WORD = { 'needs-you': 'ALERT', working: 'LIVE', ready: 'NOMINAL', snoozed: 'STANDBY' };
-  const SAY = { 'needs-you': 'needs you', working: 'working', ready: 'done', snoozed: 'snoozed' };
+  const SAY = { 'needs-you': 'needs you', working: 'working', ready: 'ready', snoozed: 'snoozed' };
   const LINES = { 'needs-you': ['AWAITING GO / NO-GO', 'HOLDING FOR CREW INPUT'], working: ['DOWNLINK ACTIVE', 'TELEMETRY STREAMING', 'PROCESSING'],
-    ready: ['ALL SYSTEMS NOMINAL', 'NEW REPORT ON FILE', 'SIGNAL ARCHIVED'], snoozed: ['CHANNEL ON STANDBY'] };
+    ready: ['ALL SYSTEMS NOMINAL', 'NEW REPORT ON FILE', 'READY FOR REVIEW'], snoozed: ['CHANNEL ON STANDBY'] };
   const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   const ago = t => { const m = Math.max(0, Math.round((Date.now() - (+t || 0)) / 6e4)); return !t ? '' : m < 60 ? `T+${m}M` : m < 1440 ? `T+${Math.round(m / 60)}H` : `T+${Math.round(m / 1440)}D`; };
   let rows = [], tick = 0;
@@ -34,7 +35,7 @@
     b.querySelector('.w').textContent = WORD[r.status] || 'NOMINAL';
     b.querySelector('.ln').textContent = line(r);
     b.querySelector('.tm').textContent = ago(r.time);
-    b.setAttribute('aria-label', `${r.title}: ${SAY[r.status] || 'done'}`);
+    b.setAttribute('aria-label', `${r.title}: ${SAY[r.status] || 'ready'}`);
     return b;
   }
   function paint() {
@@ -50,7 +51,7 @@
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true });
     $('count').textContent = list.length ? `${list.length} FEEDS · ${banks.live.length} LIVE · ${banks.alert.length} ALERT` : 'NO SIGNAL';
-    $('empty').hidden = rows.length > 0;
+    sent.empty($('empty'), rows);
   }
   function paintConsoles(apps) {
     $('consoles').replaceChildren(...apps.map(a => {
@@ -70,9 +71,9 @@
   $('transmit').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.scanlines = o.scanlines === false ? 'off' : 'on'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintConsoles).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => {}), L.apps.list().then(paintConsoles).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

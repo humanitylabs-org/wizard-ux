@@ -15,6 +15,7 @@ window.WizCore.chatsParts.fitlabel = function ({ addFiles, chatVars, picker, W }
   // Empty composers keep the model name in the free bottom-right corner. As soon as there is a draft, the name gets
   // its own strip below the textarea so its 40px tap target can never intercept text selection or editing. The mirror
   // still catches placeholder collisions and scrolling states where the editable area cannot safely share the corner.
+  // The name's own full width is what is measured (chat-power.css puts no share-of-the-box cap on it, issue 3386).
   let mirror = null, fontsLoaded = 0;
   // A webfont that finishes loading changes the text's size without changing its font declaration: measure again then.
   try { document.fonts?.addEventListener?.('loadingdone', () => { fontsLoaded++; }); } catch (_) {}

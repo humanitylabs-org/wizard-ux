@@ -306,6 +306,19 @@ html:root:not([data-shell="desktop"]) .device.zen:not(.orb-corner) .win > .ch-pd
 html:root:not([data-shell="desktop"]) .device.zen:not(.orb-corner) .ch-list.ch-pills > .ch-fab { bottom: calc(16px + var(--zen-strip)); }
 html:root:not([data-shell="desktop"]) .device.zen:not(.orb-corner) .ch-list.ch-pills > .ch-pill { bottom: calc(80px + var(--zen-strip)); }
 html:root:not([data-shell="desktop"]) .device.zen:not(.orb-corner) .ch-list.ch-pills > .ch-scroll { padding-bottom: calc(96px + var(--zen-strip)); }
+/* A chat's message box at the bottom of the screen sits above that strip too (wizard-ux issue 3348: the strip took the
+ * touches on a draft's last line, + and Send). While typing the strip steps aside instead (styles.css, .imm-typing) and
+ * the box rests on the keyboard. A window above another one keeps its box where it was; a document-scrolled thread's box
+ * is already lifted by the safe area (chats.css). */
+html:root:not([data-shell="desktop"]) .device.zen:not(.imm-typing) .win.at-bottom .ch-compose { padding-bottom: calc(var(--safe-b, 0px) + 28px); }
+html:root:not([data-shell="desktop"]).wos-doc-scroll .device.zen:not(.imm-typing) .win.at-bottom .wos-doc-thread .ch-compose { padding-bottom: 28px; }
+/* The keyboard is up for a field in an app (wizard-ux issue 3454; app-pinch.js sets .app-typing, never during a
+ * recording): the app's view switcher with its fade and the phone bar step aside and the app reaches the keyboard, at
+ * once, so the field doesn't slide. In full screen only the switcher goes: the corner orb there dictates into the field. */
+html:root:root:not([data-shell="desktop"]) #device.app-typing .win > .ch-pdock.wapp-tabs,
+html:root:not([data-shell="desktop"]) #device.app-typing > :is(.zen-edge, .imm-edge),
+html:root:not([data-shell="desktop"]) #device.app-typing:not(.immersive) > :is(#dock, #scrub, .desk-label) { display: none; }
+html:root:not([data-shell="desktop"]) #device.app-typing:not(.immersive) .tiles { bottom: 0; transition: none; }
 /* Lit phone bar (wizard-ux#2233, James and Robert, 1 Dec 2026; on for everyone since the switch wizard/phone-bar-lit went). The phone only (the desktop shell has its own bar).
  * 1. Every tile of the bar (app-sections.js: Home · Chats/AI · orb · Messenger/Humans or a pinned app · Apps) keeps its
  *    name under its icon, so a swapped-in app is still named.

@@ -4,6 +4,8 @@
 
 One owner per capability: [gate](app-reuse-gate.md).
 
+Back: `WizAppServices.back` keeps root apps; unowned frames yield. Group by day: Pins and compact are independent of it. Subgroups count unread with `WizChatsListModel.unreadCount`.
+
 `WosSkinHost` boots AI apps (`wos.desktop-view.v1`, `html[data-layout]`, `data-chats-owner`, `chatsClaimed()`).
 
 Chats list model (`WizChatsListModel`): stalled waits Ready; `sentThreads` `live(thread)`: a Sent row with no row of its own is Working while its open chat is (wizard-ux#2904).
@@ -25,10 +27,10 @@ App chat actions (wizard-ux#2629, on for everyone): `WizardApp.chat.setActions([
 | Need | Use | Never hand-roll | Test the shared path by |
 |---|---|---|---|
 | Owner signatures | `WizardApp.identity.*` → `wizardDevicePort` | app keys | `wizard-id-bridge.test.mjs` |
-| Agent chat | `WizardApp.nav.openThread(sessionId, {reply})`, `nav.openContextDraft` | own chat UI/retries | shell `[data-chats]`; 503: one outbox item/message |
+| Agent chat | `WizardApp.nav.openThread(sessionId, {reply, message, replace})` (`message: {id}` or `{at: ms}` opens at that reply; `replace`: the item just tapped takes the place of a waiting one), `nav.hasThread(sessionId, {agent})` (true / false gone / null unknown), `nav.openContextDraft({id, title, message, draft: {text}})` (a new unsent chat per item; `draft` fills the composer) | own chat UI/retries | shell `[data-chats]`; 503: one outbox item/message |
 | App identity/root | `WizardAppIdentity` (`web/core/app-identity.js`), loaded by SDK | per-app manifest injectors | manifest wins; frames untouched |
 | Composer input | `WizardApp.composer.bind` (Chats' `web/core/composer-input.js`) | own paste/drop/Enter | `qa/scripts/qa-composer-input.cjs` |
-| File chip before send | `WizardApp.attachChip.node` (Chats' tray, `core/attach-chip.js`) | own chip | `qa/scripts/qa-attach-chip.cjs` |
+| File chip before send | `WizardApp.attachChip.node` (Chats' tray, where photos open in the viewer; `core/attach-chip.js`) | own chip | `qa/scripts/qa-attach-chip.cjs` |
 | Photo/video viewer | `WizardApp.media.view(items, i)` = Chats' `WosChat.viewer` | own lightbox | Messenger `photo_viewer_browser.cjs` |
 | Same-app companion | `WizardApp.shell.openCompanion` → `WizCompanionPane` (`web/core/companion-pane.js`); [API](shared-app-services-host.md) | app-specific desks/relays | `qa/scripts/qa-companion-pane.cjs`: nested Back |
 | Back in app; leave on dismiss | `WizardApp.back.register/push`, `nav.back()`; `WizOpenApp(id,path)` validates repair app URL + origin | guards, 2nd tap | Back stays; repair → source |
@@ -70,7 +72,7 @@ App chat actions (wizard-ux#2629, on for everyone): `WizardApp.chat.setActions([
 | Snooze thread/message: relative dates, Someday, Other date… last; success via threadBack | `WosBoomerang` (`scheduled-reminders.js`) on the one scheduler; Settings → Schedules `WosSchedules` (`schedules.js`) | own timers or reminder stores |
 | Thread topic emoji | `WosTopicEmoji` (`chat-topic-emojis.js`, data `WosTopicEmojiData`) | — |
 | Thread tracker answered rule | `WosThreadTracker` (`thread-tracker.js`): amber/red answered once the owner's latest message (session `lastUserAt`, or a newer shown user bubble or steer via `shown()` from Chats) is newer than the anchor reply (any device; local send tokens paint instantly) | own answered state |
-| Durable send, saved Retry, failed Dismiss; >6h hold; a steer refused (409 `run_not_accepting_steer`) while the run works waits/re-steers (queued run) or sends the idempotent same-thread follow-up (started run); each attempt claims its item across every open page (Web Lock `wos-outbox:<id>`, localStorage lease fallback) and adopts the stored copy first, so pages never send one item in parallel; due items start in parallel, one admission per lane (agent + thread, oldest first), and a recording still uploading or transcribing never holds its lane or another thread (at most 2 recordings at once) | `WosOutbox`, `WosCarry` (`web/outbox.js`) | own queue |
+| Durable send, saved Retry, failed Dismiss; >6h hold; a steer refused (409 `run_not_accepting_steer`) while the run works waits/re-steers (queued run) or sends the idempotent same-thread follow-up (started run); each attempt claims its item across every open page (Web Lock `wos-outbox:<id>`, localStorage lease fallback) and adopts the stored copy first, so pages never send one item in parallel; due items start in parallel, one admission per lane (agent + thread, oldest first), and a recording still uploading or transcribing never holds its lane or another thread (at most 2 recordings at once); `updateHold(item)` is the line of a send held while WizardOS updates ('' otherwise), asked by the pill, the thread, the list row (`pendUpdate`, `WizChatsListModel.updateHeld`) and Settings (wizard-ux#3393) | `WosOutbox`, `WosCarry` (`web/outbox.js`) | own queue |
 | Cancelled-recording keep | `WosCancelled` (`cancelled.js`) | — |
 | Send to agent | `WizShareWizard` (`share-wizard.js`); `WizSheetBack` (`sheetback.js`) | shared/native import; separate comment, agent + chat; durable |
 | Uploads of any size | `WizUploads` (`uploads.js`) | single-fetch uploads |
@@ -131,6 +133,8 @@ AI usage: EXTEND `WosResources`/`WosUsage` for extra usage; an unknown cap or sp
 AI usage (from COMPONENTS.md): Claude extra is the OAuth prepaid balance, never inferred (`tests/claude-extra-usage.test.mjs`).
 AI usage (from COMPONENTS.md): EXTEND `WosResources`/`WosUsage`: extra, `signedIn`.
 
+An app that can't open yet (ux#3467): `core/app-getting-ready.html` shows the words `WosAppReady` (`core/app-ready.js`, both shells) sends it, one reason at a time; it only reads Tailscale (`WizPhoneConnect.create()` unattached: `boxApi`, `HOST_OFF`), connecting is Settings › Devices.
+
 Devices: `WizPhoneConnect`, #677 + #648, shared kit. Setup/Mac reuse; +16px tinted Setup action, step-2 green check/Show again, final Done.
 
 ServerSwitchGuard (Android Wizard switch): names the unfinished work; finished kept meetings never block.
@@ -155,7 +159,7 @@ Plumbing (moved from COMPONENTS.md): `WizBrowserBoundary` (keys/layout/wz-keys/s
 
 Downloads (moved from COMPONENTS.md): Android; inert without `wizardDownloadsPort`; Settings → Phone → Downloads; native `downloads/*.java` (docs/android-downloads-port.md).
 
-Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number).
+Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number; `changes.onQuiet` = once more after a part's last change, for a read the box may answer with its previous copy).
 
 App menu on the bar tile (wizard-ux#2854, on for everyone since #2860): `WizardApp.menu.set([{ id, label, group?, icon?, img?, tint?, toggle?, on?, count? }], onPick)` hands the shell an app's choices (a run of `img` items in one group = icon rows that wrap, #2874; `tint` #rrggbb = the mark's own colour, drawn in the skin's text colour where it would vanish; `toggle` = multi-select, the card stays open); `WizAppServices.menu.of(appId)` gives them to the bar's app menu card (app-appspanel.js) for the slot app in front; html[data-wz-bar-menu] tells the app its bar tile carries the menu; a pick goes back as the tool `--menu` (same channel as tabs' `--tab`).
 
@@ -172,3 +176,11 @@ Home screen policy (moved from COMPONENTS.md): `WizHomeScreenPolicy` and `WizPin
 Bound view peek (moved from COMPONENTS.md): `WosBoundView` also draws the peek (#2946).
 
 Chat onboarding (moved from COMPONENTS.md): `WosChatOnboarding` (`chat-onboarding.js`,`phone/`,`openPhonePane`,goto; Importer `walk-done`/`continue` messages → `walked`, `.cob-glow`; `listsChat` pins the Meet chat in Inbox while unfinished, `spokeIn` keeps it there after as an answered chat: `inboxWants` `replied`, wizard-ux#3165).
+
+## A chat's linked tasks (wizard-ux#3378)
+
+`core/chats-tasklinks.js`, called by `createChats`. The Tasks app keeps which AI chat and reply a task's work came from; `GET /tasks/api/tasks/links?chat=<id>&agent=<id>` answers `{tasks:[{id,title,completed,folder,status,replies:[{reply,at}],work:{now,earlier}}]}` for one chat, for every agent kind alike. A link is that record, never a title. There is one message box: `draftKey` is always the chat's own draft (`direct:<chat>`); a task's is `task:<task>:<chat>`, which only `boxKey` answers, for what paints, fills or saves the box. A reply to a task leaves with the item `task:<task>` and is a turn of its own (`web/outbox.js` never steers the running one with it). Tasks' own "Reply to task" (`WizardApp.nav.openThread` with the item `tasks:<task>`) lands on the same box. A task that is no longer in the answer shows nothing and takes no message: `web/outbox.js` (`taskStillThere`) asks the same read right before any message for a task leaves, whoever sent it, and keeps the message unsent if the task is not there. `WizCore.taskLinks.back(chat, reply)` points the box where an unsent message was written for, before Edit puts its words back.
+
+## Try new features (Settings in both shells)
+
+Try new features (search, always on).

@@ -69,3 +69,7 @@ body[data-keys] #new[data-key]::after { content: " ⌥" attr(data-key); color: v
 .wl-inbox[hidden] { display: none; }
 .ln[data-alert] .tag { color: var(--bg); background: var(--warn); }
 .ln[data-draft] .tag { color: var(--hi); }
+
+/* Sent (wizard-ux issue 3271): the one button behind which finished chats wait, and its list (WizardLook.sent.mount). */
+body { --wl-bg: var(--bg); --wl-ink: var(--ink); --wl-accent: var(--low); }
+#wl-sent, .wl-sent-row, .wl-sent-back { border-radius: 0; }

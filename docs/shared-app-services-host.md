@@ -70,7 +70,7 @@ Regression entrypoints: `tools/qa-tap-outside-closes.cjs` (390×844 touch, produ
 
 ## Context drafts (Reply)
 
-`WizardApp.nav.openContextDraft({id, title, message})` lets any installed, registered Wizard app (`kind:'wizard'`) attach bounded reference data (id ≤128 `[A-Za-z0-9_-]`, title ≤1000, message ≤32000 chars) to a fresh, unsent main Chats draft. It never sends or runs. The draft key is `<appId>:<id>`, where `appId` comes from the attached, visible, live frame — never from the payload — so an app cannot write another app's namespace. Hidden, detached, reloaded, foreign-origin, sibling-path and `srcdoc` frames are refused. Tests: `tests/app-context-draft.test.mjs`; browser QA: `qa/scripts/qa-app-context-draft.cjs`.
+`WizardApp.nav.openContextDraft({id, title, message, draft})` lets any installed, registered Wizard app (`kind:'wizard'`) attach bounded reference data (id ≤128 `[A-Za-z0-9_-]`, title ≤1000, message ≤32000 chars) to a fresh, unsent main Chats draft. The optional `draft: {text}` (≤2000 chars) is the request the owner just picked in the app: it is written into the composer, unsent. On the phone and in an app's own window that chat opens over the app, so Back returns to it. Each item keeps its own new chat, and the same item tapped again reopens it with his edits. It never sends or runs. The draft key is `<appId>:<id>`, where `appId` comes from the attached, visible, live frame — never from the payload — so an app cannot write another app's namespace. Hidden, detached, reloaded, foreign-origin, sibling-path and `srcdoc` frames are refused. Tests: `tests/app-context-draft.test.mjs`; browser QA: `qa/scripts/qa-app-context-draft.cjs`.
 
 ## Modal backdrop = Back
 
@@ -164,3 +164,13 @@ The A/B command used `QA_BASELINE=$WIZARD_WORK_ROOT/WizardApps/shared-services/h
 Results: **180 host/client checks, 89 device checks, 31 selection/share checks passed; zero failures.** Both A/B controls passed: daily's void native file invocation falsely reported Shared, while the candidate reported unconfirmed without a second chooser. All command exits were 0. Parsed actor coverage verifies 17 approved IDs on phone and 17 on desktop. Final readback confirmed all 92 staged web files match source, with no differences or extra files.
 
 Added coverage includes repeated native-Mac root Back, standalone owner generation, native transport timeout, retry Stop, actual-state automatic hold release, frame removal while recording, sibling source impersonation, relative app URL sharing, and native app-take isolation from the legacy voice importer. The native ownership tests supply an explicit **mock** ready/ID snapshot; they do not prove the separate capture module has implemented the required deployment seam. Resolve that gate and the physical chooser-readback limitation before claiming integrated native acceptance.
+
+## An app and the AI chat its work came from (humanitylabs-org/tasks#9)
+
+The wizard-ux part of tasks#9. The status control, the card, the phone expansion and the work records are in the Tasks app (humanitylabs-org/tasks); the shell gives any installed app:
+
+- `WizardApp.nav.hasThread(chat, { agent })`: resolves true, false (deleted, or not the owner's to read) or null (Wizard can't tell now). Asking never opens, marks read or re-routes a chat.
+- `WizardApp.nav.openThread(chat, { message, reply, replace, agent })`: `message: { id }` opens the chat at that reply, `{ at: ms }` at the first reply from then on (none yet: the chat's end). `replace: true` puts this `reply` in place of one waiting beside the draft; the words he typed stay, and nothing is sent.
+- Phone: the chat opens over the app and Back returns to it. Desktop, AI apps view: beside the app in a wide window, in its place in a narrow one; the app keeps running.
+
+Try it without the Tasks app: `node tests/qa-app-thread-at-reply.cjs` drives a made-up app in the real phone and desktop shells (`QA_OUT=<dir>` saves screenshots).

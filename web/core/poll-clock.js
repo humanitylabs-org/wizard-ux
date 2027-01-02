@@ -13,6 +13,8 @@
  *    answers as soon as a part (sessions, seen, inbox, schedules, preferences, workspaces, agents, channels, restart)
  *    changed;
  *    on(part, fn) runs fn then. A box without the route (404) is `absent`: readers keep their own cadence.
+ *    onQuiet(part, fn) runs fn once the part has stopped moving: the box may answer the read a change asks for with its
+ *    previous list while it builds the new one, and nothing moves after the last change (wizard-ux issue 3462).
  * 4. Device offline (wizard-ux issue 3140: airplane mode spun "Can't reach your server · retrying" and kept asking).
  *    offline() is the phone's own network: the Android app's signal (WizardOSNative.deviceOnline(), pushed back
  *    through WosPoll.net(on)) wins, because a VPN such as Tailscale keeps navigator.onLine true in airplane mode;
@@ -93,7 +95,22 @@
   /* ---- 3: the change number ---- */
   const PARTS = ['sessions', 'seen', 'inbox', 'schedules', 'preferences', 'workspaces', 'agents', 'channels', 'restart'];
   const feed = { state: 'unknown', rev: '', parts: null, at: 0, fails: 0 };
-  const subs = new Map(), stateSubs = new Set();
+  const subs = new Map(), stateSubs = new Set(), quietSubs = new Map();
+  // After a part's last change. The box builds a new list only when one is asked for and its last is 3 s old, so the
+  // first of these can still get the old one (and starts the new one), the second gets the new one, and the third is for
+  // a box that was slow to build it. A working run moves every 2-4 s, which puts them off.
+  const QUIET = [3200, 5000, 12000];
+  let quietTs = [], quietParts = new Set();
+  function settleLater(changed) {
+    const mine = changed.filter(p => quietSubs.get(p)?.size); if (!mine.length) return;
+    for (const p of mine) quietParts.add(p);
+    for (const t of quietTs) realClearTimeout.call(W, t);
+    quietTs = QUIET.map((ms, i) => realSetTimeout.call(W, () => {
+      const parts = [...quietParts]; if (i === QUIET.length - 1) quietParts = new Set();
+      if (hidden() || offline()) return; // showing the page and coming back online read everything again
+      for (const fn of new Set(parts.flatMap(p => [...(quietSubs.get(p) || [])]))) { try { fn(parts); } catch (e) { (W.reportError || console.error)(e); } }
+    }, ms));
+  }
   let running = false, ctrl = null, wakeSleep = null, started = false;
   const sleep = ms => new Promise(res => { const t = realSetTimeout.call(W, () => { wakeSleep = null; res(); }, ms); wakeSleep = () => { realClearTimeout.call(W, t); wakeSleep = null; res(); }; });
   function tellState() { for (const fn of [...stateSubs]) { try { fn(feed.state); } catch (e) { (W.reportError || console.error)(e); } } }
@@ -104,6 +121,7 @@
       if (seen.has(fn)) continue; seen.add(fn); // one call per reader, even when two of its parts moved
       try { fn(changed); } catch (e) { (W.reportError || console.error)(e); }
     }
+    settleLater(changed);
   }
   async function loop() {
     if (running || !started || feed.state === 'absent' || hidden() || offline()) return;
@@ -214,6 +232,11 @@
         for (const p of [].concat(parts)) { if (!subs.has(p)) subs.set(p, new Set()); subs.get(p).add(fn); }
         if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start, { once: true }); else realSetTimeout.call(W, start, 0);
         return () => { for (const p of [].concat(parts)) subs.get(p)?.delete(fn); };
+      },
+      onQuiet(parts, fn) {
+        if (typeof fn !== 'function') return () => {};
+        for (const p of [].concat(parts)) { if (!quietSubs.has(p)) quietSubs.set(p, new Set()); quietSubs.get(p).add(fn); }
+        return () => { for (const p of [].concat(parts)) quietSubs.get(p)?.delete(fn); };
       },
       onState(fn) { if (typeof fn === 'function') stateSubs.add(fn); return () => stateSubs.delete(fn); },
       // live: the box answers the change number, so readers may poll slowly. unknown/absent: keep their own cadence.

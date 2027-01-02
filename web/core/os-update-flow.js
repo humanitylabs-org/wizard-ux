@@ -276,18 +276,19 @@
     }
     const s = st();
     const w = s?.when_idle;
+    const hold = U()?.held === true && `${OS} update on hold · it couldn’t check what your agent is doing`;   // wizard-app-manager#2034
     if (w && s?.update_available && !s.installing)
-      return { key: 'wi' + w.requested_at, text: `${OS} updates when Wizard finishes`, go: 'Options', act: 'waitopts' };
+      return { key: 'wi' + w.requested_at, text: hold || `${OS} updates when Wizard finishes`, go: 'Options', act: 'waitopts' };
     if (!s?.update_available || s.unpinned || !s.latest || s.installing || ls.get(LATER) === s.latest) return null;
     const n = night();
     if (s.mode === 'off') return null;   // Off never asks (wizard-os#1672): Settings shows what Check for updates found
     if (n && s.mode !== 'auto') {   // Ask me: Update now · Tonight · Skip; at most once a day, the newest release
-      if (n.tonight) return { key: 'tn' + s.latest, text: `${OS} ${s.latest} installs tonight`, go: 'Update now', act: 'confirm' };
+      if (n.tonight) return { key: 'tn' + s.latest, text: hold || `${OS} ${s.latest} installs tonight`, go: 'Update now', act: 'confirm' };
       if (s.prompt && typeof s.prompt === 'object' ? s.prompt.show !== true : n.later) return null;
       const skip = Number.isFinite(n.quiet_minutes);   // an App Manager with Skip; older ones keep Later
       return { key: 'rd' + s.latest, text: `${OS} ${s.latest} is ready`, later: skip ? 'Skip' : 'Later', laterAct: skip ? 'skip' : 'later', mid: 'Tonight', midAct: 'tonight', go: 'Update now', act: 'confirm' };
     }
-    return { key: 'rd' + s.latest, text: s.mode === 'auto' ? `${OS} ${s.latest} ${autoWhen()}` : `${OS} ${s.latest} is ready`,
+    return { key: 'rd' + s.latest, text: s.mode === 'auto' ? hold || `${OS} ${s.latest} ${autoWhen()}` : `${OS} ${s.latest} is ready`,
       later: 'Later', laterAct: 'later', go: 'Update now', act: 'confirm' };
   }
   function renderBanner() {
@@ -299,9 +300,9 @@
       el?.remove();
       el = document.createElement('div'); el.id = 'dvOsu'; el.className = 'dv-update'; el.setAttribute('role', 'status');
       el.dataset.shell = shell;
-      // WosNotify.place: in the notification stack with wizard/mac-style-notifications on, else here (wizard-ux#2528)
+      // In the notification stack (core/notify.js); appended here only on a page without it.
       const at = shell === 'desktop' ? document.querySelector('#bar .bar-r') : document.body;
-      if (!window.WosNotify?.place?.(el, at, { first: shell === 'desktop' })) { if (shell === 'desktop') at.prepend(el); else at.appendChild(el); }
+      if (!window.WosNotify?.place?.(el)) { if (shell === 'desktop') at.prepend(el); else at.appendChild(el); }
       el.addEventListener('click', onBanner);
     }
     const bar = b.bar == null ? '' : `<span class="wdl-bar osu-bar${b.bar < 0 ? ' indet' : ''}" role="progressbar" aria-label="Update progress" aria-valuemin="0" aria-valuemax="100"${b.bar >= 0 ? ` aria-valuenow="${b.bar}"` : ''}><i style="width:${b.bar < 0 ? 40 : b.bar}%"></i></span>`;
@@ -457,7 +458,10 @@
       const s = st(); if (!s) return null;
       // Nothing to tap while it runs: no button, so the words get the card's width.
       // Settings is narrow: a short title, the version on its own line, no duration (the confirm sheet says it).
-      if (updating()) { const u = updating(); return { state: 'building', title: `Updating ${OS}`, line: u.target, action: '' }; }
+      // The step is the panel's and the pill's own (wizard-ux#3391).
+      const u = updating();
+      if (u?.phase === 'restoring') return { state: 'building', title: `Putting ${OS} back`, line: 'The update didn’t finish', action: '' };
+      if (u) return { state: 'building', title: `Updating ${OS}`, line: [u.target, `${STEPS[step(u)]}…`].filter(Boolean).join(' · '), action: '' };
       if (!s.update_available || s.unpinned || !s.latest) return null;
       const n = night(), ask = n && s.mode === 'ask', skip = Number.isFinite(n?.quiet_minutes);
       return { state: 'behind', title: `${OS} update ready`, line: s.mode === 'auto' || ask && n.tonight ? `${s.latest} · ${autoWhen()}` : ask && skip && n.skip === s.latest ? `${s.latest} · skipped` : s.latest, action: 'apply', label: 'Update now', disabled: false,

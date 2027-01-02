@@ -146,5 +146,22 @@ check(media(origin + "/wizard-music/api/feedback?t=tq9mo0.abc", "feedback") == n
 check(media(origin + "/wizard-podcasts/api/episodes/1/audio?t=tq9mo0.abc", "stream", pc) == nil, "podcasts keeps refusing any query")
 check(media(nil, "stream") == nil, "no url")
 
+// wizard-ux issue 3453: the sleep timer. Real minutes, a fade over the last 10 s, and the end of a track at any speed.
+check(WizardAudioPolicy.methods.contains("sleep"), "sleep is a method")
+var nap = WizardSleepTimer()
+check(!nap.on && !nap.over(now: 1e9), "no timer")
+nap.after(900, now: 50)
+check(nap.on && !nap.atTrackEnd && nap.left(now: 50, trackLeft: 3) == 900 && nap.left(now: 890, trackLeft: nil) == 60, "counts real time")
+check(!nap.over(now: 949.9) && nap.over(now: 950) && nap.left(now: 2000, trackLeft: 3) == 0, "over on time")
+check(nap.nextCheck(900) == 15 && nap.nextCheck(12) == 2 && nap.nextCheck(10) == 0.2, "looks again when the fade starts")
+check(WizardSleepTimer.gain(nil) == 1 && WizardSleepTimer.gain(60) == 1 && WizardSleepTimer.gain(5) == 0.5 && WizardSleepTimer.gain(0) == 0, "fades to silence")
+nap.atEnd()
+check(nap.atTrackEnd && !nap.over(now: 1e9) && nap.left(now: 0, trackLeft: 12) == 12 && nap.nextCheck(500) == 1 && nap.nextCheck(nil) == 1, "end of the track")
+check(WizardSleepTimer.trackLeft(duration: 100, position: 80, speed: 2) == 10 && WizardSleepTimer.trackLeft(duration: 0, position: 0, speed: 1) == nil, "track left at 2x")
+nap.after(.nan, now: 0); check(nap.left(now: 0, trackLeft: nil) == 1, "nonsense is the shortest")
+nap.after(1e12, now: 0); check(nap.left(now: 0, trackLeft: nil) == 43200, "12 hours at most")
+nap.off(); check(!nap.on && !nap.atTrackEnd, "off")
+check(WizardSleepTimer.clock() > 0, "a clock")
+
 if failures > 0 { print("\(failures) failed"); exit(1) }
 print("audio policy checks passed")

@@ -89,3 +89,23 @@ test('a second pop-up lets the first app\'s services go before the next attaches
   w.WizLinks.popup('/wizard-music/');
   assert.deepEqual(calls.filter(c => c[0] !== 'load' && c[0] !== 'src'), [['attach', 'messenger', '/messenger/'], ['detach', 'messenger'], ['attach', 'wizard-music', '/wizard-music/index.html']]);
 });
+
+test('Back to another app\'s pop-up gives it a frame and services of its own again (issue 3410)', () => {
+  const { w, L, calls } = world();
+  w.WizLinks.popup('/messenger/chat/3'); w.WizLinks.popup('/wizard-music/'); calls.length = 0;
+  assert.equal(L.back(), true);
+  assert.deepEqual(calls, [['detach', 'wizard-music'], ['src', origin + '/messenger/chat/3'], ['attach', 'messenger', '/messenger/']]);
+  assert.deepEqual([L.state().url, L.state().depth], [origin + '/messenger/chat/3', 1]);
+});
+
+test('a sandboxed app\'s link (follow) uses the one-app window\'s own sheet and route; an auxiliary sheet still takes none (issue 3410)', () => {
+  const one = world({ mountOpts: { mode: 'sheet', popups: true } });
+  one.w.WizAndroidRelay.appLink = () => false; one.w.WizCore.deeplink.route = () => false;
+  const routed = []; one.L.route = href => { routed.push(href); return true; };
+  assert.equal(one.w.WizLinks.follow(null, '/messenger/chat/3'), true);
+  assert.deepEqual(routed, [origin + '/messenger/chat/3']);
+  one.L.route = () => false;
+  assert.equal(one.w.WizLinks.follow(null, '/unknown-app/'), true);
+  assert.equal(one.L.state().url, origin + '/unknown-app/');
+  assert.equal(world({ mountOpts: { mode: 'sheet' } }).w.WizLinks.follow(null, '/messenger/'), false);
+});

@@ -71,7 +71,7 @@ public class ReachRecoveryTest {
             TailscaleGuide.WRONG, TailscaleGuide.QUIET, TailscaleGuide.UNSURE, TailscaleGuide.WAKE, TailscaleGuide.STUCK,
             TailscaleGuide.WAKE_BODY, TailscaleGuide.LEAD, TailscaleGuide.GET, TailscaleGuide.SIGN_IN, TailscaleGuide.BACK,
             TailscaleGuide.SAME, TailscaleGuide.REMOVED, TailscaleGuide.VPN, TailscaleGuide.AUTO, TailscaleGuide.OPEN,
-            TailscaleGuide.PLAY_HINT, TailscaleGuide.OTHER,
+            TailscaleGuide.PLAY_HINT, TailscaleGuide.OTHER, TailscaleGuide.STILL,
         };
         java.util.List<String> all = new java.util.ArrayList<>(Arrays.asList(words));
         for (ReachPolicy.Why w : ReachPolicy.Why.values()) { all.add(ReachPolicy.title(w)); all.add(ReachPolicy.body(w)); }

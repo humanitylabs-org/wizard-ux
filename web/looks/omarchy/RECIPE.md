@@ -28,10 +28,10 @@ a panel on the right with the desk beside it; phone: full screen.
   an amber square top right. From 1100 px wide the apps are a fixed 200 px column on the left (44 px rows: icon and
   name side by side) that stops 72 px above the bottom (the cog's desktop corner). Tap: `apps.open(id, tapped element)`.
 - A dashed mint "+ new · start a chat" pane spans the desk; tap: `compose.open()`.
-- Three workspaces, each a label (a coloured number chip: 1 amber "needs you", 2 blue "working", 3 mint "done", then a
+- Three workspaces, each a label (a coloured number chip: 1 amber "needs you", 2 blue "working", 3 mint "ready", then a
   dim count) over a grid of panes. Phone: two columns. 760 px and wider: the three workspaces side by side as columns,
   each one pane wide. A workspace with no chats is hidden.
-- A pane is one chat: a small tag `[needs you]` / `[working]` / `[done]` / `[snoozed]` (amber, blue with a blinking
+- A pane is one chat: a small tag `[needs you]` / `[working]` / `[ready]` / `[snoozed]` (amber, blue with a blinking
   `_`, dim; mint with a ` •` when the reply is unread), the title in 15 px (up to 3 lines), how long ago bottom right
   (`now`, `5m`, `2h`, `3d`). Needs-you panes have an amber edge; snoozed panes are a little darker with a dim title. Hover
   or keyboard focus: a 2 px mint edge (the focused tile). Tap: `chats.open(id, tapped element)`.
@@ -50,3 +50,10 @@ between redraws so keyboard focus stays; at most 48); `ready()` after the first 
 ## Contrast
 Ink #e3e6ec and dim #a3abb9 on #171a21 / #0f1115, amber #f0b95a, blue #8ab4f8 and mint #7ad7a8 on the panes all pass
 4.5:1; the number chips and the badge use #0f1115 / #111 ink on their colour.
+
+## Sent
+The main screen draws only chats in the owner's Inbox and Working ones. Chats he is done with (`place` "sent" in
+`chats.list`) wait behind one button, `#wl-sent`, with their count: bottom right, clear of Wizard's own Home and
+Settings. `WizardLook.sent.mount(button)` draws the button and its list and gives back `keep(rows)`: the rows for the
+main screen. Tap: the list opens over the Look; a tap on a row opens that chat; Back to Inbox, Esc or Back closes it.
+Colours: `--wl-bg`, `--wl-ink` and `--wl-accent` on `body`.

@@ -14,8 +14,9 @@ window.WizCore.chatsParts = window.WizCore.chatsParts || {};
  * picked option A, 2 Dec 2026): the header has no coloured status tile and shows the chat's status the way its row
  * does, right after the title: the spinner while it works, the amber dot and Needs you (Your call for a check) while it
  * waits on the owner, nothing otherwise. Its title bar look is in core/chats-title-bar.css. */
-// m: 'working' | 'needs' | 'check' | '' (the row's mark, chats-inboxrows.js ibMark, for an open chat)
+// m: 'working' | 'waiting' (humanitylabs-org/wizard-ux#3278, on for everyone) | 'needs' | 'check' | '' (the row's mark, chats-inboxrows.js ibMark, for an open chat)
 window.WizCore.headMarkHtml = m => m === 'working' ? '<span class="ch-head-mk"><i class="ch-spin" role="img" aria-label="Working"></i></span>'
+  : m === 'waiting' ? `<span class="ch-head-mk">${window.WizCore.waitMarkHtml}</span>`
   : m === 'needs' || m === 'check' ? `<span class="ch-head-mk ch-post-st needs"><i class="ch-chan-dot" aria-hidden="true"></i>${m === 'check' ? 'Your call' : 'Needs you'}</span>` : '';
 /* Chat actions that fit the moment (wizard-ux issue 2719, on for everyone since Robert's own yes, 14 Dec 2026,
  * humanitylabs-org/wizard-ux#2719; switch wizard/context-chat-actions removed). A chat whose work is still
@@ -132,7 +133,7 @@ window.WizCore.attentionVotes = (() => {
       if (!p?.smart) return 'inbox';
       if (W.inboxIds?.()?.has(s.id)) return 'inbox';
       // Archived or snoozed threads are in no tab: the rule itself says where it would be.
-      if ((s.archived || s.deferred) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, answers: p.answers === true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
+      if ((s.archived || s.deferred || W.autoArchived?.(s)) && M?.placeOf) return M.placeOf(s, p.sent?.get?.(s.id), { needs: x => x?.attention?.state === 'needs_you', smart: true, answers: p.answers === true, pinned: p.pinned, vote: p.vote, learned: p.learned, kept: p.kept }) === 'inbox' ? 'inbox' : 'sent';
       return 'sent';
     } catch (_) { return 'inbox'; }
   }
@@ -209,6 +210,12 @@ window.WizCore.attentionVotes = (() => {
     let best = null, at = -1;
     for (const [turn, vote] of t.votes) { const w = t.when.get(turn) ?? Infinity; if (w > at) { at = w; best = vote; } }
     return best === 'not_needed' ? 'sent' : best === 'needed' ? 'inbox' : '';
+  }
+  // When he last said Didn't need me on this thread, in ms (0: never, or his newest vote says otherwise): it takes back an
+  // earlier Send to inbox (issue 3383).
+  function votedOutAt(s) {
+    if (keptVote(s) !== 'sent') return 0;
+    return Math.max(0, ...[...T.get(s.id).votes.keys()].map(turn => T.get(s.id).when.get(turn) ?? Infinity));
   }
   /* Learned from his votes (wizard-ux issue 2340): where his votes on OTHER threads of the same kind put this one, for
    * the Smart inbox rule (WizChatsListModel.placeOf's `learned` fact, from inboxPlace; it asks only for a finished
@@ -364,7 +371,7 @@ window.WizCore.attentionVotes = (() => {
     return voteFor(btn.dataset.chvoteIn === 'sent' ? 'sent' : 'inbox') === 'not_needed';
   }
   const voted = (sid, turn) => !!T.get(sid)?.votes.has(turn);
-  return { on, html, tap, leaves, voted, read, readList, placeVote, keptVote, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
+  return { on, html, tap, leaves, voted, read, readList, placeVote, keptVote, votedOutAt, learned, paint, fit, turnOf, placeOf, LABEL, MOVED, _state: T, _list: LS };
 })();
 window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }) {
   /* Thread actions: Snooze / Archive on a settled thread with an answer (Close & file retired with Helm).
@@ -379,7 +386,8 @@ window.WizCore.chatsParts.threadacts = function ({ isWorking, LIVE, WORKING_ST }
     // Restore only on a thread that really is archived (wizard-ux issue 2291). Since Inbox until archived (issue 1810)
     // age alone ("archive after") archives nothing: Inbox and Sent keep an old thread until he archives it, so an old
     // thread offered Restore and no Archive here while Sent still listed it, and he had no way to get it out.
-    if (s.archived) return watching ? ['restore', 'snooze', 'stop_watch'] : ['restore', 'snooze'];
+    // (Smart inbox's auto-archive does put it in Archived, humanitylabs-org/wizard-ux#3395: Restore there too.)
+    if (s.archived || globalThis.WizCore?.autoArchived?.(s)) return watching ? ['restore', 'snooze', 'stop_watch'] : ['restore', 'snooze'];
     // An approval wait keeps its approval card as the only control (Archive there could lose the pending approval).
     if (['waiting_for_approval', 'unknown'].includes(s.status)) return [];
     if (s.deferred) return watching ? ['restore', 'snooze', 'stop_watch', 'done'] : ['restore', 'snooze', 'done'];

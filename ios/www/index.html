@@ -133,6 +133,13 @@
     #guide .foot { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     #guide .foot .link { padding: 4px 2px; }
     #guide .addr { color: var(--ink-3); font: .75rem ui-monospace, monospace; word-break: break-all; }
+    /* The Wizard isn't answering: the address and the way to another one, one quiet line (two when they don't fit) */
+    #guide .wayout { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; margin: -8px 0; }
+    #guide .wayout .addr { font: .75rem/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    #guide .wayout .link { min-height: 44px; padding: 0; font-size: .75rem; }
+    .steps.solo .step { grid-template-columns: minmax(0, 1fr); padding: 0; }
+    .steps.solo h2 { margin-top: 0; }
+    #guide h1 { overflow-wrap: anywhere; }
     .stage.guiding { justify-content: flex-start; }
   </style>
 </head>
@@ -232,10 +239,11 @@
         if (!guide) return;
         const key = `${on}|${missing}`;
         if (guide.key === key) return;
-        const open = $('guide').querySelector('details')?.open;
+        // What the owner unfolded in this guide stays open; a new guide starts closed.
+        const open = guide.key ? [...$('guide').querySelectorAll('details[open]')].map(d => d.dataset.fold) : [];
         guide.key = key; guide.on = on; guide.missing = missing;
         $('guide').innerHTML = G.html({ host: guide.host, on, missing: on ? missing : null, installed: null, platform: 'ios' });
-        if (open) $('guide').querySelector('details').open = true;
+        $('guide').querySelectorAll('details').forEach(d => { d.open = open.includes(d.dataset.fold); });
       };
       const showGuide = async (address, host, saved) => {
         guide = { address, host, saved, on: undefined, missing: null, key: '' };

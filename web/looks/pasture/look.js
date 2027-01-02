@@ -1,8 +1,9 @@
 /* Pasture (built-in Look, wizard-ux issue 3044): each chat is a sheep. Working ones wander, ones that need you jump,
- * finished ones sleep, unread ones graze awake. Tap a sheep: Wizard opens that chat. Uses only the Look API. */
+ * ones ready to read rest, unread ones graze awake. Tap a sheep: Wizard opens that chat. Uses only the Look API. */
 (() => {
   'use strict';
   const L = window.WizardLook, field = document.getElementById('field'), count = document.getElementById('count');
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const SHEEP = '<svg viewBox="0 0 76 56" aria-hidden="true"><g class="legs" fill="#3b2f2a"><rect x="24" y="40" width="5" height="12" rx="2"/><rect x="34" y="41" width="5" height="12" rx="2"/><rect x="46" y="41" width="5" height="12" rx="2"/><rect x="55" y="40" width="5" height="12" rx="2"/></g>'
     + '<g class="body"><ellipse cx="42" cy="32" rx="26" ry="15" fill="#fbfaf4"/><circle cx="26" cy="26" r="9" fill="#fbfaf4"/><circle cx="38" cy="20" r="10" fill="#fbfaf4"/><circle cx="52" cy="21" r="9" fill="#fbfaf4"/><circle cx="62" cy="29" r="8" fill="#fbfaf4"/><circle cx="46" cy="42" r="9" fill="#f0eee4"/>'
     + '<g class="head"><ellipse cx="16" cy="30" rx="9" ry="8" fill="#3b2f2a"/><ellipse cx="11" cy="25" rx="4" ry="2.4" fill="#3b2f2a" transform="rotate(-30 11 25)"/><circle class="eye" cx="13" cy="29" r="1.6" fill="#fff"/></g></g>'
@@ -42,12 +43,12 @@
       const p = place(r.id), st = shown(r);
       el.dataset.status = st; el.dataset.unread = String(!!r.unread);
       el.querySelector('.name').textContent = r.title;
-      el.setAttribute('aria-label', `${r.title}: ${st === 'needs-you' ? 'needs you' : st === 'working' ? 'working' : st === 'grazing' ? 'new reply' : 'done'}`);
+      el.setAttribute('aria-label', `${r.title}: ${st === 'needs-you' ? 'needs you' : st === 'working' ? 'working' : st === 'grazing' ? 'new reply' : 'ready'}`);
       el.style.left = p.x + '%'; el.style.top = p.y + '%'; el.style.zIndex = String(Math.round(p.y));
     }
     const n = k => rows.filter(r => r.status === k).length;
     count.textContent = rows.length ? [`${rows.length} ${rows.length === 1 ? 'sheep' : 'sheep'}`, n('working') && `${n('working')} working`, n('needs-you') && `${n('needs-you')} need you`].filter(Boolean).join(' · ') : '';
-    document.getElementById('empty').hidden = rows.length > 0;
+    sent.empty(document.getElementById('empty'), rows);
   }
   // Working sheep wander a little every few seconds.
   setInterval(() => {
@@ -64,9 +65,9 @@
   document.getElementById('new').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.sky = o.sky || 'day'; document.body.dataset.names = String(o.names !== false); };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); })])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); })])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
 window.WizardLook.inbox?.mount(document.getElementById('wl-inbox'));

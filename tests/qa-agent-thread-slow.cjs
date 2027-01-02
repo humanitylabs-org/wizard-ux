@@ -6,6 +6,7 @@
 // saved copy on the device: offline (device offline), reopening it shows that copy, labelled. A private agent's thread
 // is still never stored: offline it shows its one line and IndexedDB holds no copy of it.
 // The whole shell from web/ on a fake origin (Playwright routes, no port), synthetic threads only, writes refused.
+// Restarted out of reach with the private chat open (issue 3362), nothing of it reaches the device.
 // Layouts: phone 412x915, desktop 1440x900 and 900x800 (MODE=phone|desk|narrow, default all three).
 // Env: QA_PLAYWRIGHT, QA_WEB (another web/ dir), OUT (screenshots), QA_EXPECT=broken (exit 0 only when it still fails).
 const path = require('node:path'), fs = require('node:fs');
@@ -38,7 +39,7 @@ async function run(browser, MODE) {
   const errors = [];
   const ctx = await browser.newContext(desk ? { viewport: vp, serviceWorkers: 'block' }
     : { viewport: vp, isMobile: true, hasTouch: true, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
-  let offline = false, slow = true;
+  let offline = false, slow = true, agentDown = false, agentMs = 0;
   try {
     await ctx.routeWebSocket('**/*', w => w.close());
     await ctx.addInitScript(({ desk }) => {
@@ -70,6 +71,8 @@ async function run(browser, MODE) {
       if (p === '/wizard/v1/boomerangs') return r.fulfill({ json: { reminders: [] } });
       if (p === '/wizard/hermes/api/sessions') {
         const ag = u.searchParams.get('agent') || '', key = ag === 'hermes' ? '' : ag;
+        if (agentMs && key) await nap(agentMs);
+        if (agentDown && key) return r.fulfill({ status: 502, json: {} });
         return r.fulfill({ json: { data: Object.entries(T[key] || {}).map(([k, s]) => raw(k, s)), has_more: false } });
       }
       const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
@@ -137,14 +140,59 @@ async function run(browser, MODE) {
     };
     offline = true; await ctx.setOffline(true); await nap(1500);
     await offlineChecks('2-same-page');
-    // 3. Relaunched while offline: the copies come back from IndexedDB.
-    await page.reload();
-    if (desk) { await page.waitForFunction(() => window.__wux, null, { timeout: 30000 }); await nap(2500); await page.evaluate(() => window.__wux.openChatsList()); await nap(2500); }
-    else { await page.waitForFunction(() => window.__wos && document.querySelector('.sec-tile'), null, { timeout: 30000 }); await page.addStyleTag({ content: '#wosWelcome{display:none!important}' }); await nap(1500); await page.locator('.sec-tile[data-sec="chats"]').click(); await nap(1500); }
+    // 3. Relaunched while the box is out of reach and the device itself is online (Tailscale off, wizard-ux issue 3360): the
+    // Philosopher row is still listed and opens its saved copy; the private agent's thread left nothing on the device.
+    await ctx.setOffline(false);
+    const relaunch = async () => {
+      await page.reload();
+      if (desk) { await page.waitForFunction(() => window.__wux, null, { timeout: 30000 }); await nap(2500); await page.evaluate(() => window.__wux.openChatsList()); await nap(2500); }
+      else { await page.waitForFunction(() => window.__wos && document.querySelector('.sec-tile'), null, { timeout: 30000 }); await page.addStyleTag({ content: '#wosWelcome{display:none!important}' }); await nap(1500);
+        if (!await page.locator('[data-chopen]').filter({ visible: true }).count()) { await page.locator('.sec-tile[data-sec="chats"]').click(); await nap(1500); } } // (it reopens where it was)
+    };
+    await relaunch();
     const rows = await page.evaluate(() => [...document.querySelectorAll('[data-chopen]')].filter(n => n.getClientRects().length).map(n => n.dataset.chopen));
-    if (rows.includes('wizard_agent_p1') && rows.includes('wizard_agent_v1')) await offlineChecks('3-relaunched');
-    else console.log(`note ${MODE}: after an offline relaunch the list shows ${JSON.stringify(rows)}; relaunch checks skipped`);
+    await shot('3-relaunched-list');
+    ok(rows.includes('wizard_agent_p1') && rows.includes('t-main'), `${MODE} (3-relaunched): Philosopher's and the main thread are listed`, rows);
+    ok(!rows.includes('wizard_agent_v1'), `${MODE} (3-relaunched): the private agent's rows were never kept`, rows);
+    ok(await page.evaluate(() => navigator.onLine && window.WizLive.downKnown()), `${MODE} (3-relaunched): the device is online, the box out of reach`);
+    if (rows.includes('wizard_agent_p1')) {
+      const t0 = Date.now(); await open('wizard_agent_p1');
+      await page.waitForFunction(() => [...document.querySelectorAll('.ch-saved')].some(n => n.getClientRects().length), null, { timeout: 8000 }).catch(() => {});
+      const took = Date.now() - t0, v = await look(); await shot('3-relaunched-saved');
+      ok(v.philo && v.saved && !v.nosaved && took < 2500, `${MODE} (3-relaunched): the Philosopher thread shows its saved copy, labelled, in ${took} ms`, v); await back();
+      await open('t-main'); await nap(1500); const m = await look();
+      ok(m.saved && /Sunny, 18 C/.test(m.text), `${MODE} (3-relaunched): the main thread shows its saved copy, as before`, m); await back();
+    }
+    const stored = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+    ok(!/PRIVATE_ANSWER|Diary note/.test(stored), `${MODE}: nothing of the private agent's thread in localStorage`);
+    if (!desk) { // Philosopher's own list, from the AI Chats menu
+      await page.locator('.sec-tile[data-sec="chats"]').click(); await nap(700); await page.getByText('Philosopher', { exact: true }).last().click(); await nap(1500); await shot('3-relaunched-own-list');
+      ok(await page.locator('[data-chopen="wizard_agent_p1"]').filter({ visible: true }).count() > 0 && !await page.locator('[data-chopen="t-main"]').filter({ visible: true }).count(), `${MODE} (3-relaunched): Philosopher's own list holds its thread`);
+    }
+    if (!desk) { // a tapped notification (Android) for that thread, still out of reach
+      await relaunch(); await page.evaluate(() => window.__wosHandoff({ action: 'thread', id: 'wizard_agent_p1' })); await nap(3000);
+      const v = await look(); ok(v.philo && v.saved, `${MODE} (4-notification): its notification opens the saved copy too`, v);
+      // Wizard answers, the other agents' lists don't: a main chat's notification still opens it.
+      offline = false; agentDown = true; await relaunch(); await page.evaluate(() => window.__wosHandoff({ action: 'thread', id: 't-main' })); await nap(3000);
+      const m = await look(); ok(/Sunny, 18 C/.test(m.text) && !m.saved, `${MODE} (4-notification): a main chat's notification opens while another agent's list fails`, m); agentDown = false;
+    }
     offline = false; await ctx.setOffline(false);
+    // 5. The private agent's chat open, the app restarted while Wizard is out of reach, Wizard back (wizard-ux issue 3362):
+    // its title, preview and messages reach no store of this device, before nor after the agents' lists are in.
+    await relaunch(); if (desk) await open('wizard_agent_v1'); else await page.evaluate(() => window.__wosHandoff({ action: 'thread', id: 'wizard_agent_v1' })); await nap(2500);
+    offline = true; await page.reload(); await nap(5000); agentMs = 6000; offline = false;
+    const onDevice = () => page.evaluate(async () => { dispatchEvent(new Event('pagehide')); await new Promise(r => setTimeout(r, 200));
+      const idb = await new Promise(res => { const q = indexedDB.open('wos-thread-cache', 1); q.onsuccess = () => { try { const g = q.result.transaction('t').objectStore('t').getAll(); g.onsuccess = () => res(g.result); } catch (_) { res([]); } }; q.onerror = () => res([]); });
+      const all = [...Object.entries(localStorage), ...idb.map(v => ['copy ' + v.id, JSON.stringify(v)])];
+      return { bad: all.filter(([k, v]) => /Diary note|PRIVATE_ANSWER|Note this in my diary/.test(v) || (/chats\.(agents-)?snapshot|^copy/.test(k) && /wizard_agent_v1/.test(k + v))).map(([k]) => k), main: all.some(([k, v]) => /chats\.snapshot/.test(k) && /Weather tomorrow/.test(v)) }; });
+    if (desk) await page.evaluate(() => { void window.WizLive.refresh(); void window.WizLive.messages('wizard_agent_v1').catch(() => {}); }); // (the desktop does not reopen a chat by itself)
+    await page.waitForFunction(() => window.WizLive.at && !window.WizLive.cached && window.WizLive.session('wizard_agent_v1'), null, { timeout: 30000 }).catch(() => {}); await nap(800);
+    let kept5 = await onDevice(); await shot('5-back-before-agents'); ok(kept5.main && !kept5.bad.length, `${MODE} (5-restart): Wizard back, the agents' lists not in yet: nothing of the private chat is stored`, kept5);
+    await nap(9000); agentMs = 0; kept5 = await onDevice(); await shot('5-back');
+    ok(kept5.main && !kept5.bad.length, `${MODE} (5-restart): all lists in: nothing of the private chat is stored`, kept5);
+    const own = await page.evaluate(() => ({ main: window.WizLive.sessions.some(s => s.id === 'wizard_agent_v1'), agent: window.WizLive.session('wizard_agent_v1')?.agent }));
+    ok(!own.main && own.agent === 'private', `${MODE} (5-restart): the chat is the private agent's, not in the main list`, own);
+    if (!desk) ok(/PRIVATE_ANSWER/.test(await body()), `${MODE} (5-restart): the reopened chat shows its messages`);
     ok(!errors.length, `${MODE}: no page errors`, errors);
   } catch (e) { ok(false, `${MODE}: the steps ran to the end: ` + String(e.message).split('\n')[0]); } finally { await ctx.close(); }
 }

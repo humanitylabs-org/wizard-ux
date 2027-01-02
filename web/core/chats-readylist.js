@@ -50,10 +50,13 @@ window.WizCore.chatsParts.readylist = function ({ agentName, agentRec, ago, AGS,
    * rows that Newest / Oldest place by when they arrived, Priority by their own priority (4–5 beside Needs you, 3
    * beside Test this, the rest with everything else) and By subject under their own "Notifications" subject. Read
    * and kept (snoozed) ones join the snoozed tail. A tap opens one in the chat window (the package's act('open')). */
-  let notesOff = null, notesT = 0;
+  let notesOff = null, notesT = 0, notesSig = '';
+  const notesNow = () => { try { return JSON.stringify(window.WosBell?.items?.() || []); } catch (_) { return ''; } };
   function notes() {
     const on = !!window.WosSkinHost?.inboxList;
-    if (on && !notesOff && window.WosBell?.watch) notesOff = window.WosBell.watch(() => { clearTimeout(notesT); notesT = setTimeout(() => { for (const id of Object.keys(CH)) { const w = W[id]; if (w && !w.thread && !holdList(id)) renderChats(w); } }, 60); });
+    // The first read after a start brings what the list already shows: no redraw (issue 3459). Only that one: later the list
+    // also moves with these reads, such as a finished answer coming back to Inbox (tests/qa-alert-reply-leaves.cjs).
+    if (on && !notesOff && window.WosBell?.watch) { notesSig = notesNow(); notesOff = window.WosBell.watch(() => { const same = notesSig && notesSig === notesNow(); notesSig = ''; if (same) return; clearTimeout(notesT); notesT = setTimeout(() => { for (const id of Object.keys(CH)) { const w = W[id]; if (w && !w.thread && !holdList(id)) renderChats(w); } }, 60); }); }
     else if (!on && notesOff) { notesOff(); notesOff = null; }
     if (!on) return null;
     const all = (window.WosBell?.items?.() || []).filter(i => i && i.id && !i.archived);

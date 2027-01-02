@@ -1249,7 +1249,7 @@
   }
   // What the boundary client hands back to WizardApp: Back, theme, title-bar taps, and the shell's update, fresh-data
   // and share-waiting notices (the same as wizard:app:update / wizard:app:refresh / wizard:app:share same-origin).
-  const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onShare: () => pullShares(),
+  const boundaryHooks = () => ({ onNet: d => netNotice(d), onIdb: n => idbNotice(n), onBack: back, onHome: home, onTheme: applyTheme, onTool: boundaryTool, onUpdate: v => { updateAvailable = v; notify(updates, v); }, onRefresh: r => refreshNow(r), onEdge: px => setEdgeReach(px), onShare: () => pullShares(),
     onCapture: d => boundaryCapture.notice(d), onVoice: d => voiceNotice(d), onReady: () => { boundaryCapture.hello(); if (boundaryStorage && window.WizBoundaryClient) boundaryStorage.ready(window.WizBoundaryClient); }, keys: () => keyList(document), press: key => keyPress(key) });
   // A title-bar tap under the boundary arrives through the boundary client, not as a wizard:app:tool message.
   function boundaryTool(d) { if (typeof d?.id !== 'string' || tabTool(d) || menuTool(d)) return; if (!toolHandler) return; try { toolHandler({ id: d.id, value: typeof d.value === 'string' ? d.value : undefined }); } catch (err) { console.warn('WizardApp tool', err); } }
@@ -1319,11 +1319,13 @@
     if (r != null) o.reply = { key: String(r?.key || ''), title: r?.title == null ? undefined : String(r.title), message: r?.message == null ? undefined : String(r.message) };
     if (opts?.agent != null) o.agent = typeof opts.agent === 'string' ? opts.agent : '';
     if (opts?.draft != null) o.draft = typeof opts.draft === 'object' ? { text: opts.draft.text } : opts.draft;
+    if (opts?.message != null) o.message = { id: opts.message?.id == null ? undefined : String(opts.message.id), at: Number(opts.message?.at) || undefined };
+    if (opts?.replace === true) o.replace = true;
     return shellAsk('nav.openThread', { id, opts: o });
   }
   function shellDraft(data) {
-    if (!data || typeof data.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.id) || typeof data.title !== 'string' || data.title.length > 1000 || typeof data.message !== 'string' || data.message.length > 32000) throw new Error('Invalid app context');
-    shellAsk('nav.openContextDraft', { id: data.id, title: data.title, message: data.message });
+    if (!data || typeof data.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.id) || typeof data.title !== 'string' || data.title.length > 1000 || typeof data.message !== 'string' || data.message.length > 32000 || data.draft != null && (typeof data.draft?.text !== 'string' || data.draft.text.length > 2000)) throw new Error('Invalid app context');
+    shellAsk('nav.openContextDraft', { id: data.id, title: data.title, message: data.message, ...(data.draft != null ? { draft: { text: data.draft.text } } : {}) });
     // The shell keeps the draft's own id; nothing is ever sent from here.
     return Object.freeze({ kind: 'unsent-draft', id: null, sent: false });
   }
@@ -1459,6 +1461,17 @@
     let off = null, dead = false;
     composerModule().then(m => { if (!dead && m) off = m.bind(root, opts); });
     return () => { dead = true; if (off) { off(); off = null; } };
+  }
+  // The iPhone's left-edge back swipe inside Wizard (core/edge-back.js, wizard-ux issue 3404): a finger on this page is
+  // this document's, so the page takes it: its own Back step, and at its first view the shell's next one. How much of the
+  // screen's edge strip lies over this page only the shell can know (an iPad pane, Text size): it sends it, 0 until then.
+  let edgeReach = 0;
+  const setEdgeReach = px => { if (typeof px === 'number' && px >= 0 && px < 200) edgeReach = px; };
+  if (framed && /iPhone|iPad|iPod|Macintosh/.test(window.navigator?.userAgent || '')) {
+    const s = document.createElement('script'); s.src = '/wizard-os-home/core/edge-back.js';
+    s.onload = () => window.WizEdgeBack?.install({ reach: () => edgeReach,
+      back: () => { let did = false; try { did = back(); } catch (e) { console.warn('WizardApp back', e); } if (!did) window.WizardApp.nav.back(); } });
+    (document.head || document.documentElement).appendChild(s);
   }
   // Esc in an app opened on its own (not inside Wizard, which routes Esc to Back itself): close the topmost
   // overlay from anywhere; leave a nested view only when the key is not typed into a field.
@@ -1731,6 +1744,7 @@
     if (d.type === 'wizard:app:update' && d.version === VERSION) { updateAvailable = d.available; notify(updates, updateAvailable); }
     if (d.type === 'wizard:app:share' && d.version === VERSION) pullShares();
     if (d.type === 'wizard:app:refresh' && d.version === VERSION) refreshNow(d.reason);
+    if (d.type === 'wizard:app:edge' && d.version === VERSION) setEdgeReach(d.px);
   });
   /* Fresh data (issue 1243): the shell asks a hosted app to read its data again when its window comes back into view or
    * to the front, about once a minute while in view, and after an agent tool for this app finishes. An app that
@@ -2017,6 +2031,9 @@
     back: Object.freeze({ register, push, useHistory }),
     view: Object.freeze({ isVisible: () => !document.hidden && (!framed || service?.view?.isVisible() === true), onRefresh }),
     nav: Object.freeze({ get threadAgents() { return service?.nav?.threadAgents === true || shellNav(); }, get threadDrafts() { return service?.nav?.threadDrafts === true || shellNav(); }, openThread: (id, opts) => service?.nav?.openThread(id, opts) === true || shellNav() && shellThread(id, opts),
+      /* Is this AI chat still there for the owner (humanitylabs-org/tasks#9)? Resolves true, false (gone, or not his to
+       * read) or null: Wizard can't tell now, or is an older one. hasThread(id, { agent }) for another agent's chat. */
+      hasThread: (id, opts) => { const agent = opts?.agent || ''; return (service?.nav?.hasThread ? Promise.resolve().then(() => service.nav.hasThread(id, agent)) : shellNav() ? request('nav.hasThread', { id, agent }) : Promise.resolve(null)).then(v => typeof v === 'boolean' ? v : null, () => null); },
       // Call after a finishing action (dismiss, archive, delete, save-and-close): returns the owner to the screen before the app.
       back: () => { try { return service?.nav?.back?.() === true || shellNav() && shellAsk('nav.back'); } catch (_) { return false; } },
       // The shell's "take me to your first view" (issue 1332): fn() resets the app's own views and returns true

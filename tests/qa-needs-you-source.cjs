@@ -3,12 +3,12 @@
 // about and where it came from.
 //   stale  James's thread: an older reply raised two items with the same ask ("Accept the GitHub invite to open the
 //          repo": Korean Tutor and Thai (Astra) repo invites); the newest reply is done ("Nothing needed from you").
-//          The line names the item's title beside the ask, says it came from an earlier reply with its age, lists the
-//          second item on its own with its own title, and a tap on "From an earlier reply" goes to that reply. The
+//          The line is one row (issue 3224: the ask once, no item titles, the same-ask item not listed again), says it
+//          came from an earlier reply with its age, and a tap on "From an earlier reply" goes to that reply. The
 //          newest reply's own card never turns into Needs you.
 //   card   the same, with a long newest reply that opens as a reply card (Done): the card keeps Done.
-//   fresh  the newest reply raised the ask itself: title and ask, no "earlier reply".
-//   freshcard  the same as a long reply's card: the card names both items.
+//   fresh  the newest reply raised the ask itself: the ask, no "earlier reply".
+//   freshcard  the same as a long reply's card with a third item: "+1 more" beside its state chip, opened one line.
 // Phone 412x915 and desktop 1440x900 + 900x800. Synthetic transport only; writes in memory. QA_OUT=<dir> keeps shots.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -108,6 +108,7 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh,qa-freshca
             text: line ? line.innerText.replace(/\s+/g, ' ').trim() : '',
             ask: line ? [...line.querySelectorAll('.ch-needs-ask')].filter(shown).map(n => n.textContent.trim()) : [],
             titles: line ? [...line.querySelectorAll('.ch-needs-ti')].filter(shown).map(n => n.textContent.trim()) : [],
+            more: line ? [...line.querySelectorAll('.ch-needs-more')].filter(shown).map(n => n.textContent.trim()) : [],
             from: line ? [...line.querySelectorAll('.ch-needs-from')].filter(shown).map(n => n.textContent.replace(/\s+/g, ' ').trim()) : [],
             markDone: line ? line.querySelectorAll('[data-chmarkdone]').length : 0,
             lastCard: rcard ? rcard.querySelector('.ch-rcard-st')?.textContent.trim() || '' : null,
@@ -117,34 +118,36 @@ const THREADS = (process.env.QA_THREADS || 'qa-stale,qa-card,qa-fresh,qa-freshca
         const got = await look(); entry.got.before = got;
         await page.screenshot({ path: path.join(out, `${stem}.png`), fullPage: false });
         if (sid === 'qa-freshcard') {
-          // A long newest reply that raised it opens as one card: the card names both items.
-          const cardTi = await page.evaluate(() => [...document.querySelectorAll('.ch-rcard[data-needs-line] .ch-needs-ti')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
-          entry.got.cardTi = cardTi;
-          assert.deepEqual(cardTi, ITEMS3.map(i => i.title), `${stem}: the card names each item (${JSON.stringify(cardTi)})`);
-          // Issue 3093: each item row holds its own text, the rows sit above the summary and the summary above Mark done
-          // (no blank gap, no overlap).
-          const box = await page.evaluate(() => {
+          // A long newest reply that raised it opens as one card. Issue 3224: no item titles, the items with the same ask
+          // are not listed, the third item only as "+1 more" beside the state chip; opened, its title sits on one line
+          // above the summary, and the summary above Mark done (issue 3093: no blank gap, no overlap).
+          const cardOf = () => page.evaluate(() => {
             const card = [...document.querySelectorAll('.ch-rcard[data-needs-line]')].find(n => n.getClientRects().length);
-            const r = n => { const b = n.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) }; };
-            const also = [...card.querySelectorAll('.ch-needs-also')], first = card.querySelector('.ch-rcard-needs > .ch-needs-ti');
-            return { also: also.map(n => ({ ...r(n), text: (l => Math.round(Math.max(...l.map(x => x.bottom)) - Math.min(...l.map(x => x.top))))([...n.querySelectorAll('.ch-needs-ti, .ch-needs-oask')].map(x => x.getBoundingClientRect())), over: n.scrollHeight > n.clientHeight + 1 })),
-              first: r(first), needs: r(card.querySelector('.ch-rcard-needs')), sum: r(card.querySelector('.ch-rcard-sum')), acts: r(card.querySelector('.ch-rcard-acts')), card: r(card) };
+            const r = n => { if (!n) return null; const b = n.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) }; };
+            return { ti: [...card.querySelectorAll('.ch-needs-ti')].map(n => n.textContent.trim()), more: [...card.querySelectorAll('.ch-needs-more')].map(n => n.textContent.trim()),
+              also: [...card.querySelectorAll('.ch-needs-also')].map(n => ({ ...r(n), text: n.textContent.trim(), over: n.scrollHeight > n.clientHeight + 1 })),
+              st: r(card.querySelector('.ch-rcard-st')), sum: r(card.querySelector('.ch-rcard-sum')), acts: r(card.querySelector('.ch-rcard-acts')), card: r(card) };
           });
-          entry.got.box = box;
-          assert.equal(box.also.length, 2, `${stem}: two other items on the card`);
-          for (const a of box.also) {
-            assert.ok(!a.over, `${stem}: an item row holds its own text (${JSON.stringify(a)})`);
-            assert.ok(a.h <= a.text + 12, `${stem}: an item row is no taller than its text (${JSON.stringify(a)})`);
-          }
-          assert.ok(box.also[0].top - box.first.bottom <= 12, `${stem}: no blank gap under the first item (${JSON.stringify(box)})`);
-          assert.ok(box.needs.bottom >= box.also.at(-1).bottom && box.sum.top >= box.also.at(-1).bottom, `${stem}: the summary starts below the last item (${JSON.stringify(box)})`);
-          assert.ok(box.acts.top >= box.sum.bottom && box.acts.bottom <= box.card.bottom + 1, `${stem}: Mark done row below the summary, inside the card (${JSON.stringify(box)})`);
+          const box = await cardOf(); entry.got.box = box;
+          assert.deepEqual(box.ti, [], `${stem}: no item titles on the card`);
+          assert.deepEqual(box.more, ['+1 more'], `${stem}: the other item only behind "+1 more" (${JSON.stringify(box)})`);
+          assert.equal(box.also.length, 0, `${stem}: no item rows by default`);
+          await page.locator('.ch-rcard .ch-needs-more').filter({ visible: true }).first().click(); await nap(500);
+          const folded = box; { const box = await cardOf(); entry.got.open = box;
+          assert.deepEqual(box.also.map(a => a.text), [ITEMS3[2].title], `${stem}: opened, the other item by its title`);
+          for (const x of box.also) assert.ok(!x.over && x.h <= 24, `${stem}: one line each (${JSON.stringify(x)})`);
+          assert.ok(box.also[0].top - box.st.bottom <= 12 && box.sum.top >= box.also.at(-1).bottom, `${stem}: the row sits between the chip and the summary (${JSON.stringify(box)})`);
+          assert.ok(box.acts.top >= box.sum.bottom && box.acts.bottom <= box.card.bottom + 1, `${stem}: Mark done row below the summary, inside the card (${JSON.stringify(box)})`); }
+          assert.ok(folded.acts.top >= folded.sum.bottom, `${stem}: folded, Mark done below the summary`);
+          await page.locator('.ch-rcard .ch-needs-more').filter({ visible: true }).first().click(); await nap(400);
           assert.deepEqual(got.from, [], `${stem}: no "earlier reply"`);
         } else if (sid === 'qa-fresh') {
-          assert.deepEqual(got.titles, ['Desk lamp colour'], `${stem}: the item's title is on the line`);
+          assert.deepEqual(got.titles, [], `${stem}: no item title on the one-row line (issue 3224)`);
+          assert.deepEqual(got.ask, [FRESH.ask], `${stem}: the ask on the line`);
           assert.deepEqual(got.from, [], `${stem}: the newest reply raised it, so no "earlier reply"`);
         } else {
-          assert.deepEqual(got.titles, ITEMS.map(i => i.title), `${stem}: each open item shows with its own title (${got.text})`);
+          assert.deepEqual(got.titles, [], `${stem}: no item titles; both items share the ask, so nothing else is listed (issue 3224) (${got.text})`);
+          assert.deepEqual(got.more, [], `${stem}: no "+N more" (${got.text})`);
           assert.match(got.from.join(' '), /earlier reply/i, `${stem}: the line says it came from an earlier reply (${got.text})`);
           assert.match(got.from.join(' '), /\b10h\b|\d+\s*h/, `${stem}: with its age (${got.text})`);
           assert.equal(got.markDone, 1, `${stem}: one Mark done`);

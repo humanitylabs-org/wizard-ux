@@ -14,7 +14,7 @@ function makeGl() {
   return new Proxy(gl, { get: (o, k) => k in o ? o[k] : () => ({}) });
 }
 
-function setup({ keepLost = false } = {}) {
+function setup({ keepLost = false, picture = null } = {}) {
   let now = 0, rafFn = null, timers = [], tid = 0;
   const warnings = [];
   const host = { style: { setProperty() {} }, dataset: {}, querySelector: () => null };
@@ -40,13 +40,19 @@ function setup({ keepLost = false } = {}) {
   const fallback = { hidden: true, getAttribute: () => 'robert-thread-orb.png', src: 'robert-thread-orb.png' };
   const document = { hidden: false, documentElement: { dataset: { skin: 'nebula' } }, baseURI: 'file:///x/', addEventListener() {},
     getElementById: id => id === 'orb' ? canvases[0] : fallback };
-  const window = { addEventListener() {}, devicePixelRatio: 1 };
+  const on = new Map(), stills = [], icon = { full: true, hasChildNodes() { return this.full; } };
+  if (picture) { // a reload that shows its first picture (core/boot-picture.js, wizard-ux issue 3459)
+    host.querySelector = () => icon;
+    document.createElement = () => { const el = { remove() { this.gone = true; } }; stills.push(el); return el; };
+    for (const c of canvases) { c.after = () => {}; c.toDataURL = () => 'data:image/png;base64,AAAA'; }
+  }
+  const window = { addEventListener: (t, f) => on.set(t, f), devicePixelRatio: 1, ...(picture ? { WizBootPicture: picture } : {}) };
   vm.runInNewContext(source, { window, document, URL, Float32Array, Math, JSON,
     performance: { now: () => now },
     requestAnimationFrame: fn => { rafFn = fn; return 1; }, cancelAnimationFrame() { rafFn = null; },
     setTimeout: (fn, ms) => { timers.push({ id: ++tid, at: now + ms, fn }); return tid; },
     clearTimeout: id => { timers = timers.filter(t => t.id !== id); },
-    getComputedStyle: () => ({}), console: { warn: (...a) => warnings.push(a.join(' ')), log() {} } });
+    getComputedStyle: () => ({ display: 'grid', visibility: 'visible', opacity: '1' }), console: { warn: (...a) => warnings.push(a.join(' ')), log() {} }, removeEventListener: t => on.delete(t), addEventListener: (t, f) => on.set(t, f) });
   const Orb = window.Orb;
   // Run frames and timers for ms of fake time.
   function run(ms) {
@@ -60,7 +66,7 @@ function setup({ keepLost = false } = {}) {
     }
     now = Math.max(now, end);
   }
-  return { Orb, env, canvases, contexts, fallback, host, warnings, run, keepLost };
+  return { Orb, picture, touch: () => on.get('pointerdown')?.(), stills, icon, env, canvases, contexts, fallback, host, warnings, run, keepLost };
 }
 
 test('a context lost while asleep (isContextLost true once, then a fresh context): the live canvas is back after wake', () => {
@@ -146,4 +152,33 @@ test('asleep: no retries burn while the orb is off screen', () => {
   o.env.gpu = 'ok';
   o.Orb.sleep(false);
   assert.equal(o.Orb.webgl, true);
+});
+
+/* ---- a reload that shows its first picture (wizard-ux issue 3459) ---- */
+const KEPT = { src: 'data:image/png;base64,KEPT', t: 42, look: 'nebula|0|1' };
+const reload = (over = {}) => setup({ picture: { shown: false, orb: KEPT, kept: [], keepOrb(o) { this.kept.push(o); }, ...over } });
+
+test('a reload shows the orb as it last rested, not the packaged still, and leaves WebGL alone while nothing happens', () => {
+  const o = reload(); o.Orb.setRestingMotion(false); o.Orb.setMode('idle'); o.run(60000);
+  assert.equal(o.contexts.length, 0); assert.equal(o.stills.length, 1);
+  assert.equal(o.stills[0].src, KEPT.src); assert.match(o.stills[0].className, /\borb\b/, 'in the canvas\'s own place and size');
+  assert.equal(o.fallback.hidden, true); assert.ok(!o.stills[0].gone);
+});
+for (const [what, act] of [['a touch', o => o.touch()], ['a press', o => o.Orb.press(true)], ['a level', o => o.Orb.setLevel(.4)], ['a mode that moves', o => o.Orb.setMode('listen')],
+  ['another icon on the orb', o => { o.icon.full = false; o.Orb.setRestingMotion(false); }]])
+  test(`the live orb takes over from the kept one at ${what}`, () => {
+    const o = reload(); o.Orb.setRestingMotion(false); o.run(3000); assert.equal(o.contexts.length, 0);
+    act(o); o.run(3000);
+    assert.equal(o.contexts.length, 1); assert.equal(o.Orb.webgl, true); assert.equal(o.Orb.canvas.hidden, false); assert.equal(o.stills[0].gone, true);
+  });
+test('while the picture is still on screen an icon the shell has yet to draw starts nothing', () => {
+  const o = reload({ shown: true }); o.icon.full = false; o.Orb.setRestingMotion(false); o.run(5000);
+  assert.equal(o.contexts.length, 0);
+});
+test('no kept orb: the live one starts at once; each rest keeps its frame for the next reload, a moving orb never', () => {
+  const o = reload({ orb: null }), P = o.picture;
+  assert.equal(o.contexts.length, 1);
+  o.Orb.setMode('listen'); o.Orb.setRestingMotion(false); o.run(500); assert.equal(P.kept.length, 0);
+  o.Orb.setMode('idle'); o.run(5000);
+  assert.equal(P.kept.length, 1); assert.equal(P.kept[0].look, 'nebula|0|1'); assert.ok(P.kept[0].t > 0);
 });

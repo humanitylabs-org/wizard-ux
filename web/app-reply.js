@@ -20,7 +20,7 @@ window.WizCore.appParts.reply = function ({ $, appVars, CHATS, DEV, finishVoice,
     if(appVars.parking||appVars.parkedReply||V.state!=='paused'||!V.replyTo)throw Error('Reply is not ready to borrow');
     appVars.parking=true;
     try{
-      if(V.files.some(f=>f.uploading)||CHATS.composerBusy(V.replyTo.wid,V.replyTo.sid))throw Error('Wait for attachments before borrowing');
+      if(V.files.some(f=>f.uploading)||CHATS.composerBusy(V.replyTo.wid,V.replyTo.sid,V.replyTo.box))throw Error('Wait for attachments before borrowing');
       V.snap ||= sendSnap();if(!(V.snap.route?.model&&V.snap.route?.provider))V.snap.route=CHATS.modelRoute(V.replyTo.wid,V.replyTo.sid,V.replyTo.box||undefined);
       if(!(V.snap.route?.model&&V.snap.route?.provider)){V.snap.route=null;throw Error('Choose a model before parking the reply');}
       let parkedNativeId=null;
@@ -72,8 +72,8 @@ window.WizCore.appParts.reply = function ({ $, appVars, CHATS, DEV, finishVoice,
     // One recorder pathway (James, 18 Oct 2026: "the orb works … shouldn't the microphone button be triggering the same
     // pathway"): startVoice owns admission, so a Mizel meeting lends its microphone to the composer mic exactly as it
     // does to the orb, and the reply pin is set before the take opens (it survives the asynchronous loan).
-    V.replyAt = Date.now();
-    startVoice('auto', { replyTo: { wid, sid, steerRunId: CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : '', ...(sid === '__new__' ? { box: CHATS.chanBox?.(wid) || '', ...(typeof CHATS.chanSpaceOf?.(appVars.W[wid]) === 'string' ? { space: CHATS.chanSpaceOf(appVars.W[wid]) } : {}) } : {}) } });
+    V.replyAt = Date.now(); const taskPin = globalThis.WizCore?.taskLinks?.pin({ thread: sid }); // the linked task the box is on (wizard-ux issue 3378)
+    startVoice('auto', { replyTo: { wid, sid, steerRunId: CHATS.isWorking(LIVE.session(sid)) ? LIVE.session(sid)?.runId || '' : '', ...(sid === '__new__' ? { box: CHATS.chanBox?.(wid) || '', ...(typeof CHATS.chanSpaceOf?.(appVars.W[wid]) === 'string' ? { space: CHATS.chanSpaceOf(appVars.W[wid]) } : {}) } : taskPin ? { box: taskPin } : {}) } });
     // No pill (James, 10 Oct 2026: "a giant pillbox pops up and covers my orb … I know I'm replying. The orb
     // animates."): the lit mic, the orb and its timer already say a reply is recording.
     return 'recording';

@@ -9,7 +9,8 @@
  *
  * Loaded right after core/config.js so it can see boot errors. A shell plugs in with
  *   WizCore.status.attach({ openChats(), inboxOpen(), current() })     current() = the thread in front, or ''
- * Back: WizCore.status.back() closes the fatal card (Chats' closeOverlay asks it first), returns a step name or ''.
+ * Back: WizCore.status.back() closes the fatal card (Chats' closeOverlay asks it first), the offline pop-up or the "Back
+ *   after a restart" pill, returns a step name or ''.
  */
 (() => {
   'use strict';
@@ -57,11 +58,19 @@
     const mins = Math.max(1, Math.round(took / 60e3));
     const line = rnIsUpdate(done) && !done.down ? `WizardOS updated (${mins} min)` : `Back after a restart (${why}${mins} min)`;
     // One short line in the open chat (where the message box is), kept for a couple of minutes so it is still there
-    // when the phone is picked up again; only when no chat or dock can show it, the top pill says it for a moment.
+    // when the phone is picked up again; with no chat on screen, the top pill says it for a moment.
     rnInChat = false;
     try { rnInChat = window.WizReach?.noteBack?.(line, RN_CHAT_MS) === true; } catch (_) {}
     rnBack = line;
     clearTimeout(rnBackT); rnBackT = setTimeout(() => { rnBack = ''; render(); }, RN_BACK_MS);
+  }
+  // The owner tapped, swiped or pressed Back on the pill: gone at once, here and in the chats (wizard-ux issue 3312).
+  const rnPill = () => !!rnBack && !rnInChat && !rn && !osUpdating();
+  function rnDismiss() {
+    if (!rnPill()) return false;
+    rnInChat = true; log('restart:dismiss');
+    try { window.WizReach?.endBack?.(); } catch (_) {}
+    render(); return true;
   }
   function rnHealth(n) {
     rnMiss = false;
@@ -216,6 +225,7 @@
     return el;
   }
   function onClick(e) {
+    if (e.target.closest('[data-wxback]')) { rnDismiss(); return; }
     if (e.target.closest('[data-wxoffopen]')) { openOffline(); return; }
     if (e.target.closest('[data-wxtroubleshoot]')) { window.WizReach?.open(); return; }
     if (e.target.closest('[data-wxmore]')) { netOpen = !netOpen; log('net:' + (netOpen ? 'open' : 'fold')); unfold(); return; }
@@ -377,7 +387,7 @@
     }
     // The old chain stays as it was: "Back online" never shows beside the WizardOS update banner or a down pill.
     // Shown in the chat already: the pill stays quiet (no "Back online" either) for those few seconds.
-    if (rnBack && !restarting && !updating) { if (!rnInChat) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><span class="wx-s">${esc(rnBack)}</span></span></div>`); }
+    if (rnBack && !restarting && !updating) { if (!rnInChat) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored-restart" data-wxback title="Dismiss"><span class="wx-row"><span class="wx-i" aria-hidden="true">✓</span><button type="button" class="wx-s">${esc(rnBack)}</button></span></div>`); }
     else if (!restarting && !updating && net === 'restored' && !offHappy) parts.push(`<div class="wx-banner net restored" role="status" data-wxnet="restored"><span class="wx-i">✓</span><span class="wx-m">Back online</span></div>`);
     const crit = criticals(), sig = crit.map(s => s.id).sort().join(',');
     if (crit.length && sig !== critHidden && !H.inboxOpen?.()) {
@@ -406,6 +416,7 @@
     }
     lastHtml = html; lastSub = rnSub;
     const el = box(); el.innerHTML = html; el.hidden = !html; unfold();
+    const pill = el.querySelector?.('[data-wxback]'); if (pill) C.swipeAway?.(pill, { min: 12, onDismiss: rnDismiss });
     // The unfolded diagnosis floats over the screen; only the one-line pill makes room.
     document.documentElement.style?.setProperty('--wx-banner-height', `${Math.ceil((el.getBoundingClientRect?.().height || 28) - (el.querySelector?.('.wx-banner.net.open .wx-m')?.getBoundingClientRect?.().height || 0)) + 10}px`);
     document.getElementById('device')?.classList.toggle('wx-on', !!html);
@@ -538,10 +549,10 @@
   C.status = {
     attach(h) { bootAttached = true; clearTimeout(bootTimer); clearTimeout(bootLimit); if (bootFatal) { closeFatal(); bootFatal = false; } H = Object.assign({}, H, h || {}); fromLive(); render(); if (net === 'offline' || net === 'reconnecting') verifyWizard(); const L = LIVE(); if (L && !L.__wxStatus) { L.__wxStatus = true; L.onChange(() => { fromLive(); render(); }); } const O = window.WosOutbox; if (O && !O.__wxStatus) { O.__wxStatus = true; O.onChange(render); } },
     refresh() { fromLive(); render(); },
-    fatal, back: () => (closeFatal() ? 'fatal' : dismissOffline() ? 'offline' : ''),
+    fatal, back: () => (closeFatal() ? 'fatal' : dismissOffline() ? 'offline' : rnDismiss() ? 'restart-back' : ''),
     // The chat the owner is looking at: the thread in front, unless the phone's Inbox sheet is drawn over it ('' for none).
     get front() { try { return H.inboxOpen?.() ? '' : String(H.current?.() || ''); } catch (_) { return ''; } },
-    get state() { return { net, offline: offOpen ? 'open' : alerted() ? 'pill' : '', critical: criticals().map(s => s.id), fatal: fatalOpen ? fatalMsg : '' }; },
+    get state() { return { net, offline: offOpen ? 'open' : alerted() ? 'pill' : '', critical: criticals().map(s => s.id), fatal: fatalOpen ? fatalMsg : '', back: rnPill() }; },
   };
   // Cheap catch-all for things with no event (the thread in front changed, the inbox opened or closed).
   addEventListener('wizreachchange', render);

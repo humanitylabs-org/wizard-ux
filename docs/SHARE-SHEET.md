@@ -5,8 +5,8 @@ Share opens **People → Apps → Other apps…**. A normal tap stays inside Wiz
 ## Owner experience
 
 - Tap Share in a reply, quote, code block, selection menu, media viewer, or an app's `WizardApp.share.text / file`.
-- **People**: up to 8 recent targets. Tap one to open that chat with text or a photo staged in its composer.
-- **Apps**: apps accepting this kind. Messenger asks who when no target is selected.
+- **People**: up to 8 targets, the ones you share to most first. Tap one to open that chat with text or a photo staged in its composer.
+- **Apps**: apps accepting this kind. Messenger opens one searchable "Send to…" over the sheet for text and links; a picture or file opens Messenger, which asks who.
 - **Other apps…**: the existing Android tray, browser share or text-copy fallback. A file that can't leave from a desktop browser says so ("Download it, then send it"), above the media viewer, never nothing.
 - Back, Escape or tapping outside closes the sheet and reports `cancelled`; Back never exits.
 - With no installed receiver for this kind, sharing goes straight to the existing native/browser path.
@@ -20,7 +20,7 @@ Shell: `WosShareSheet` (`web/core/share-sheet.js`, `web/core/share-sheet.css`), 
 ```js
 WizardApp.share.receive({
   accepts: ['text', 'url', 'image'],                 // also 'file' for apps able to receive generic files
-  targets: [{ id, name, detail }],                  // optional, up to 24, most recent first
+  targets: [{ id, name, detail, used }],            // optional, up to 24, most recent first; used: see Who you share to
   receive: async item => true,                     // only after visibly placed
 });
 WizardApp.share.targets(list);
@@ -34,7 +34,7 @@ WizardApp.share.check();                           // pull again after unlock; a
 - The receiver registry (`localStorage wos.share.receivers.v1`) caches declared kinds and published target names/ids, never shared content. Reviewed Messenger defaults offer text, links, images and files before first open (wizard-os issue 1855), so a window that never opened Messenger still lists it for a PDF or photo from a chat. A runtime registration replaces the default, including older versions that only accept text/URL.
 - Messenger stages a shared file (a PDF, an .md) as an attachment in the chosen chat's message box (wizard-messenger issue 314). For **images**, its existing Telegram-only multi-photo tray supports up to 10 photos, with the existing 25 MB input-photo cap and resizing. A shared photo uses that exact staging function, waits while locked, opens the selected chat, and acks only once a tray chip is painted. Unsupported chat networks, full trays, decode/size failures, navigation during preparation, or cancelling the image recipient picker leave it pending. Retrying is through `WizardApp.share.check()`; undelivered shares are not durable across a shell reload.
 - Published targets (wizard-ux issue 1627, on for everyone) (id, name, detail only, in the app's order; no activity times, never shared content) are also kept on the box in the owner's Files, `Pages/wizard-share/people.json`, through the Agent Service Pages file API (owner only, versioned, merged per app on a 409). The People row uses this browser's own copy when it has one, else the box's, so a window that never opened Messenger still lists its people. Read ahead at load, when the viewer opens a file and on every share (cached 60 s, never waited on); written about 2 s after a changed list (and at load, a list this browser cached before, only for an app the box holds nothing for, so a stale device never overwrites a newer list), at most every 30 s; an empty list (signed out) clears it.
-- Apps keep their own auth, CSRF and final send paths. Ranking uses local recency (`wos.share.recent.v1`), then the app's own order.
+- Apps keep their own auth, CSRF and final send paths. Ranking: see Who you share to; then this browser's recent shares (`wos.share.recent.v1`), recent activity and the app's own order.
 
 ## Picking a file from inside an app (wizard-os issue 1856, switch `wizard/quick-file-share`, off by default)
 
@@ -48,7 +48,15 @@ A manifest share declaration; Android inbound shares landing here (currently han
 
 ## Send from the share sheet (wizard-ux#3074, on for everyone)
 
-- Text or a link shared to a Messenger person (People row, or Messenger in Apps, which then lists Messenger's people plus "Another chat in Messenger…") opens a send sheet over the share sheet: the person, the network, "Sends as <agent> · <owner>'s agent" for an agent's reply, the exact text that goes out (Messenger's `From <agent>` line on a bridged chat, shown above the editable words), Cancel and Send. Photos and files keep the handoff above.
+- Text or a link shared to a Messenger person (People row, or the picker below) opens a send sheet over the share sheet: the person, the network, "Sends as <agent> · <owner>'s agent" for an agent's reply, the exact text that goes out (Messenger's `From <agent>` line on a bridged chat, shown above the editable words), Cancel and Send. Photos and files keep the handoff above.
 - The sheet asks Messenger `POST <messenger>/api/agent-send` (`X-Wizard-Send: 1`, same origin) with `{chat_id, text, as_agent?, preview: true}` and no `request_id`, so it can never send; a Messenger that answers it gives `network_label` and the outgoing `text` (then it adds the From line itself). A Messenger that refuses it (wizard-messenger#878 needs a request id) leaves the sheet's own rule: every chat whose detail isn't only Messenger/Wizard shows the From line, and that line is sent as part of the words with no `as_agent`, so what the owner saw is what arrives; a Wizard chat gets `as_agent` (Messenger's label). A 404 without `state: failed` (a Messenger without the route) falls back to today's handoff.
 - Only a trusted tap on Send posts `{chat_id, text, as_agent?, request_id}`; Messenger sends in the background and the request id makes a repeat one message. Both sheets close at once and a slim bar (no scrim) above the chat's composer says "Sent to <name> · Open chat · Dismiss" (fades after 6 s; Open chat opens Messenger at `#chat=<id>`), "Couldn't send to <name> · Open chat" (stages the exact text in that chat), or "Messenger is locked · Unlock" (opens Messenger; the bar then offers Send once more).
 - Back, Escape or a tap outside closes only the send sheet (`back()` answers `share-send`), back to the share sheet; nothing is sent. The text is never stored.
+
+## Who you share to, and one picker (wizard-ux#3440, on for everyone)
+
+- Every real share to a person or group is counted once: Messenger accepted the send, or the item was handed to the app for that chat. A cancelled pick is not. The times (newest 12 a chat, last 60 days, 100 chats, with the chat's name and network, never the words) are kept on the box in `Pages/wizard-share/used.json` (`{version: 1, used: {'<app id>|<chat id>': {name, detail?, at: [ms, …]}}}`) and in this browser (`wos.share.used.v1`) for when the box is away. Copies merge as a union, so devices sharing at once or coming back from offline lose nothing.
+- Each share counts 1 and halves every 14 days. The People row and the picker's Suggested list put the highest first, then recent activity. A chat you share to is listed even when it is not among the targets the app published.
+- An app can add its own count (Messenger: forwards made inside Messenger, wizard-messenger#990): `used: [ms, …]` on a published target, or on a row of Messenger's directory. The higher of the two counts is used, so a share both sides saw counts once.
+- Messenger in the Apps row (text and links) opens one picker: search, Suggested, then All chats from Messenger's own directory (`GET <messenger>/api/unified/directory`; with no Messenger session in this browser it first asks `api/view/session`, as Messenger's page does). Every pick opens the send sheet, so an agent's reply always goes out as the agent. The list is kept in memory only.
+- When Messenger is locked or not set up, the picker shows the people it knows and "Open Messenger"; that opens Messenger with nothing pasted, and a bar offers "Choose" to go on. When the list can't load it offers "Try again" and "Open Messenger".

@@ -56,7 +56,7 @@ window.WizCore.appParts.opening = function ({ closeSheets, openApp, save, store,
     let now = ''; try { const l = f.contentWindow.location; now = l.pathname + l.search + l.hash; } catch (_) {}
     // A page change within the document (a new #hash) fires the app's popstate: marked as the shell's, so app-cards.js
     // never takes it for the owner's Back (issue 3104: Open chat to Messenger's open window closed the AI chat).
-    if (now !== rel) { const url = window.WosOwnViews?.frameUrl(winApp(w), rel) || rel; try { window.WizAppServices?.expectLoad?.(f); f.contentWindow.__wosShellNav = Date.now(); f.contentWindow.location.replace(url); } catch (_) { f.src = url; } }
+    if (now !== rel) { const url = window.WosOwnViews?.frameUrl(winApp(w), rel) || rel; try { window.WizAppServices?.expectLoad?.(f, url); f.contentWindow.__wosShellNav = Date.now(); f.contentWindow.location.replace(url); } catch (_) { f.src = url; } }
     return true;
   }
   return { framePage, openingEnd, openingReady, tapOpen };

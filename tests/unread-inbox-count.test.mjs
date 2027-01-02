@@ -57,6 +57,22 @@ test('the Inbox count and the badge are the distinct unread chats the Inbox show
   assert.equal(rowCls(html, 'a1'), null, 'archived stays out');
 });
 
+test('an unread chat Inbox does not draw adds to neither number: behind a waiting task, or still Working (humanitylabs-org/wizard-ux#3366)', () => {
+  // `behind`: known by id only (never a list row), Inbox draws its waiting task's row; `owed`: Working while a follow-up is owed.
+  const behind = row('behind', 1, { fresh: true }), owed = row('owed', 2, { fresh: true, owes: true });
+  const sh = shell(ROWS().concat(owed));
+  sh.LIVE.agentInbox.needs = () => [{ id: 'inbox_1', thread: 'behind', title: 'Renew the passport', ask: 'Which photo?', updatedAt: NOW }];
+  const session = sh.LIVE.session, work = sh.LIVE.workGroups;
+  sh.LIVE.session = id => id === 'behind' ? behind : session(id);
+  sh.LIVE.workGroups = r => { const g = work(r); return { ...g, working: g.ready.filter(s => s.owes), ready: g.ready.filter(s => !s.owes) }; };
+  const html = sh.body();
+  assert.match(html, /data-chrunopen="behind"/, 'the waiting task is a row'); assert.equal(rowCls(html, 'behind'), null, 'its chat is not');
+  assert.ok(sh.C.inboxIds().has('behind') && sh.C.inboxIds().has('owed'), 'both still belong to Inbox (Sent leaves them out)');
+  assert.equal(inboxN(html), '3'); assert.equal(sh.C.activityReady(), 3, 'the badge says what the title says');
+  for (const s of sh.rows) if (s !== owed) s.fresh = false;
+  assert.equal(inboxN(sh.body()), ''); assert.equal(sh.C.activityReady(), 0, 'the last unread chat opened: both clear together');
+});
+
 test('bold rides on unread alone; Needs you keeps its mark', () => {
   const { body } = shell();
   const html = body();

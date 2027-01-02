@@ -65,11 +65,11 @@ test('the card Download goes through the viewer save path (native, Android Downl
   const and = kitWorld({ ua: 'Mozilla/5.0 WizardOS-Android/0.8.4' });
   await and.KIT.download(item);
   assert.deepEqual(and.clicks, [{ href: '/wizard/attachments/abc', download: 'report.pdf' }]); assert.deepEqual(and.fetches, []);
-  // browser: the bytes are read and saved under their name
+  // browser: the original address goes to the browser's downloads inside the tap, no fetch first (issue 3387)
   const web = kitWorld();
-  await web.KIT.download(item);
-  assert.deepEqual(web.fetches, ['/wizard/attachments/abc']); assert.deepEqual(web.blobs, ['report.pdf']);
-  assert.deepEqual(web.clicks, [{ href: 'blob:https://box.test/1', download: 'report.pdf' }]);
+  const going = web.KIT.download(item);
+  assert.deepEqual(web.clicks, [{ href: 'https://box.test/wizard/attachments/abc', download: 'report.pdf' }]);
+  await going; assert.deepEqual(web.fetches, []); assert.deepEqual(web.blobs, []);
   // the Download button sits over the card, not below it
   const rule = cascade(t.doc.querySelector('.mfile > .mdl'), css);
   assert.equal(rule.position?.value, 'absolute');

@@ -113,6 +113,55 @@ test('feedback(): PATCH {action}, the reply carries the example counts; Not urge
   assert.equal(f.calls.length, n, 'nothing sent for a bad id or action');
 });
 
+// The urgent alert strip's Dismiss and its Undo (wizard-os#2046), on a box that keeps the record's state.
+const dismissBox = () => {
+  const b = box(), rest = b.answer, s = { ...b.s, refuse: 0, actions: [], hold: null };
+  return { s, answer: async (path, init = {}) => {
+    if (init.method === 'PATCH') {
+      const { action } = JSON.parse(init.body), r = b.s.alerts.find(x => path.endsWith(x.id)); s.actions.push(action);
+      if (s.refuse) return { status: s.refuse };
+      r.state = action === 'archive' ? 'archived' : 'new'; return { json: { record: r } };
+    }
+    if (path.startsWith('/wizard/v1/agent-inbox?kind=alert')) { const json = { records: clone(b.s.alerts.filter(r => r.state !== 'archived')) }; if (s.hold) await s.hold; return { json }; }
+    return rest(path, init);
+  } };
+};
+const waiting = f => clone(f.inbox.alertState().records).map(r => r.id);
+
+test('dismiss(): archives the record, gone at once; an earlier read and a second device agree; undismiss brings it back', async () => {
+  const b = dismissBox(), f = inboxReader(b.answer), other = inboxReader(b.answer);
+  await f.inbox.readAlerts(); await other.inbox.readAlerts();
+  const rec = f.inbox.alertState().records.find(r => r.id === AL);
+  let go; b.s.hold = new Promise(r => { go = r; });
+  const late = f.inbox.readAlerts(); // (this read already holds the alert when he dismisses it)
+  const p = f.inbox.dismiss(AL);
+  assert.ok(!waiting(f).includes(AL), 'gone on the tap frame');
+  b.s.hold = null; go(); await late;
+  assert.ok(!waiting(f).includes(AL), 'the read that went out before does not bring it back');
+  await p; await settle(); await settle();
+  assert.ok(!waiting(f).includes(AL)); assert.deepEqual(b.s.actions, ['archive'], 'no example for the alert rules');
+  // A stale device still shows it: its own Dismiss is fine, and it follows the box.
+  assert.ok(waiting(other).includes(AL)); await other.inbox.dismiss(AL); await settle(); assert.ok(!waiting(other).includes(AL));
+  await f.inbox.undismiss(rec); await settle(); await settle();
+  assert.ok(waiting(f).includes(AL), 'Undo: it waits again'); assert.equal(b.s.actions.at(-1), 'snooze');
+  await other.inbox.readAlerts(); assert.ok(waiting(other).includes(AL), 'on the other device too');
+});
+
+test('dismiss(): a refusal puts the alert back; a record already gone (404) is done', async () => {
+  const b = dismissBox(), f = inboxReader(b.answer);
+  await f.inbox.readAlerts(); b.s.refuse = 500;
+  await assert.rejects(f.inbox.dismiss(AL), e => e.status === 500);
+  assert.ok(waiting(f).includes(AL), 'back');
+  await settle(); b.s.refuse = 404; b.s.alerts.splice(b.s.alerts.findIndex(r => r.id === AL), 1);
+  await f.inbox.dismiss(AL); await settle(); assert.ok(!waiting(f).includes(AL));
+});
+
+test('an alert\u2019s link: this box\u2019s pages and https pages; never a script, nor the list the record is in', async () => {
+  const of = async link => { const f = inboxReader(() => ({ json: { records: [{ id: AL, kind: 'alert', title: 'x', link, state: 'new' }] } })); await f.inbox.readAlerts(); return f.inbox.alerts()[0].link; };
+  for (const ok of ['/mail/?message=7', '/wizard-os-home/?session=abc', 'https://mail.example.com/m/7']) assert.equal(await of(ok), ok);
+  for (const no of ['javascript:alert(1)', '//evil.example/x', 'http://x.example/', '/wizard-os-home/?inbox=alerts', null]) assert.equal(await of(no), '', String(no));
+});
+
 function kit() {
   const ctx = {
     location: { origin: 'https://wizard.example.ts.net', hostname: 'wizard.example.ts.net', href: 'https://wizard.example.ts.net/wizard-os-home/' },

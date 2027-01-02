@@ -1,7 +1,6 @@
-// Send to inbox can be taken back (humanitylabs-org/wizard-ux#2816): a chat sent to the inbox vanished with no Undo, no
-// search hit and nowhere to open it until a sweep. The real code is cut out of its files and run against a fake box:
-// the Undo after Send to inbox, each move its own write, the box's hidden threads read for search, and the search row.
-// Browser proof: tests/qa-send-to-inbox-undo-search.cjs.
+// A chat left hidden (an earlier version's Send to inbox, humanitylabs-org/wizard-ux#2816, or a task that finished then)
+// is still found by Chats search with Open. The real code is cut out of its files and run against a fake box. Send to
+// inbox itself hides nothing since issue 3383: tests/background-in-lists.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,57 +49,14 @@ test('background() lists the threads the box keeps hidden: a worker or orb recor
   assert.deepEqual(clone(g.inbox.background()), [], 'a box without an agent inbox: none');
 });
 
-test('each move is its own write: Send, Undo, Send again never reads as the same write', async () => {
+test('each Open is its own write, never read as the same write twice', async () => {
   const f = inboxReader(() => ({ json: { records: [] } }));
-  await f.inbox.move('send', 'meet_wiz', { title: 'Meet Wiz' });
   await f.inbox.move('open', 'meet_wiz', { title: 'Meet Wiz' });
-  await f.inbox.move('send', 'meet_wiz', { title: 'Meet Wiz' });
-  const moves = f.calls.filter(c => c.method === 'POST');
-  assert.deepEqual(moves.map(c => c.path.split('/').pop()), ['send', 'open', 'send']);
-  const keys = moves.map(c => c.headers['Idempotency-Key']);
+  await f.inbox.move('open', 'meet_wiz', { title: 'Meet Wiz' });
+  const keys = f.calls.filter(c => c.method === 'POST').map(c => c.headers['Idempotency-Key']);
+  assert.equal(keys.length, 2);
   assert.ok(keys.every(k => typeof k === 'string' && k.length > 8), 'every move carries a key');
-  assert.equal(new Set(keys).size, 3, 'a different key each tap: ' + keys.join(' '));
-  assert.deepEqual(moves[0].body, moves[2].body, 'the same body both times');
-});
-
-// chats-running.js inboxMove with its Undo, run with fakes for the list and the Undo pill.
-function mover({ fail = 0, undo = true, privateDefault = '', sessions = [] } = {}) {
-  const ctx = { CSS: { escape: v => v }, H: { win: () => null }, CH: {}, paintListsNow() {}, renderThreadNow() {} };
-  const toasts = [], undos = [], moves = [];
-  let release;
-  ctx.toast = (...a) => toasts.push(a.slice(0, 2).join(' '));
-  ctx.undoPlace = sel => ({ sel, wid: 'w1' });
-  ctx.actUndo = undo ? (label, fn, opt) => { undos.push({ label, fn, opt }); return true; } : undefined;
-  ctx.LIVE = { sessions, ownerOf: r => r.agent || '', agentInbox: { privateDefault: () => privateDefault }, inboxMove: (kind, id, opts) => { moves.push([kind, id, clone(opts)]); return kind === 'send' ? new Promise((ok, no) => { release = () => (fail ? no(Object.assign(new Error('no'), { status: fail })) : ok({})); }) : Promise.resolve({}); } };
-  vm.createContext(ctx);
-  vm.runInContext(between(running, '  function inboxPrivate() {', '  // A window or row of an agent other') + between(running, '  function inboxRepaint(id) {', '  /* Chats search finds a chat in the background') + '\nthis.inboxMove = inboxMove;', ctx);
-  return { ctx, toasts, undos, moves, release: () => release() };
-}
-
-test('Send to inbox shows Undo in the row\'s slot; Undo waits for the send, then opens it again', async () => {
-  const m = mover();
-  const done = m.ctx.inboxMove('send', 'meet_wiz', { title: 'Meet Wiz', utterance: 'hi' });
-  assert.equal(m.undos.length, 1, 'Undo on the tap frame');
-  assert.equal(m.undos[0].label, 'Sent to the inbox');
-  assert.equal(m.undos[0].opt.title, 'Meet Wiz');
-  assert.deepEqual(clone(m.undos[0].opt.place), { sel: '[data-chopen="meet_wiz"]', wid: 'w1' });
-  m.undos[0].fn(); // tapped before the box answered
-  await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(m.moves.map(x => x[0]), ['send'], 'the open waits for the send to land');
-  m.release(); await done; await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(m.moves, [['send', 'meet_wiz', { title: 'Meet Wiz', utterance: 'hi' }], ['open', 'meet_wiz', { title: 'Meet Wiz' }]]);
-  assert.ok(!m.toasts.some(t => /Sent to the inbox/.test(t)), 'the Undo replaces the plain toast');
-});
-
-test('a refused send still says so; without the Undo part the old toast stays', async () => {
-  const bad = mover({ fail: 409 });
-  const p = bad.ctx.inboxMove('send', 'daily_1', { title: 'Daily' }); bad.release(); await p;
-  assert.ok(bad.toasts.includes('! This chat stays in Chats'));
-  bad.undos[0].fn(); await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(bad.moves.map(x => x[0]), ['send'], 'nothing to undo after a refused send');
-  const old = mover({ undo: false });
-  const q = old.ctx.inboxMove('send', 'meet_wiz', {}); old.release(); await q;
-  assert.ok(old.toasts.some(t => /Sent to the inbox/.test(t)));
+  assert.notEqual(keys[0], keys[1]);
 });
 
 // The search row: chats-running.js inboxSearchHtml with the box's hidden threads.
@@ -144,49 +100,29 @@ function held(store = new Map()) {
   return ctx.api;
 }
 
-test('a sent chat stays out of Chats while the box\'s list still carries it, until a newer read leaves it out', () => {
-  const { MOVED, movedApply } = held();
-  const row = { id: 'meet_wiz', title: 'Meet Wiz', hidden: true };
-  MOVED.set('meet_wiz', { hidden: true, at: Date.now(), row, agent: '', settled: 1000 });
-  const stale = movedApply([{ id: 'meet_wiz', title: 'Meet Wiz' }, { id: 'other' }], 900); // a read from before the move landed
-  assert.equal(stale.length, 2);
-  assert.ok(MOVED.has('meet_wiz'), 'held while the list still has it');
-  movedApply([{ id: 'meet_wiz' }], 2000); // newer, but the snapshot still lags
-  assert.ok(MOVED.has('meet_wiz'), 'still held: the box has not caught up');
-  movedApply([{ id: 'other' }], 2000);
-  assert.ok(!MOVED.has('meet_wiz'), 'the box agrees: nothing held');
-});
-
 test('an opened chat keeps its row while the box\'s list still leaves it out, until a newer read carries it', () => {
   const { MOVED, movedApply } = held();
   const row = { id: 'meet_wiz', title: 'Meet Wiz', hidden: true };
-  MOVED.set('meet_wiz', { hidden: false, at: Date.now(), row, agent: '', settled: 1000 });
+  MOVED.set('meet_wiz', { at: Date.now(), row, agent: '', settled: 1000 });
   const kept = movedApply([{ id: 'other' }], 2000);
   assert.deepEqual(kept.map(s => s.id), ['other', 'meet_wiz'], 'its row stays listed');
   assert.equal(row.hidden, false);
   movedApply([{ id: 'other' }, { id: 'meet_wiz' }], 2000);
   assert.ok(!MOVED.has('meet_wiz'), 'the box lists it: nothing held');
-  MOVED.set('old', { hidden: true, at: Date.now() - 11 * 60e3, row: null, agent: '' });
+  MOVED.set('old', { at: Date.now() - 11 * 60e3, row: null, agent: '' });
   movedApply([], 0);
   assert.ok(!MOVED.has('old'), 'never held past ten minutes');
 });
 
-test('a reload keeps the move: an opened chat is listed again from its title until the box lists it', () => {
+test('a reload keeps an Open; a chat an earlier version stored as sent is not held hidden', () => {
   const store = new Map(), a = held(store);
-  a.MOVED.set('meet_wiz', { hidden: false, at: Date.now(), settled: 1000, row: { id: 'meet_wiz', title: 'Meet Wiz' }, agent: '' });
-  a.MOVED.set('sent_1', { hidden: true, at: Date.now(), settled: 1000, row: null, agent: '' });
+  a.MOVED.set('meet_wiz', { at: Date.now(), settled: 1000, row: { id: 'meet_wiz', title: 'Meet Wiz' }, agent: '' });
   a.movedSave();
+  const saved = JSON.parse(store.get('wos.inbox-moves.v1'));
+  saved.sent_1 = { hidden: true, at: Date.now(), settled: 0, agent: '', title: 'Sent before the update' };
+  store.set('wos.inbox-moves.v1', JSON.stringify(saved));
   const b = held(store); // the page reloaded
+  assert.ok(!b.MOVED.has('sent_1'));
   const rows = b.movedApply([{ id: 'sent_1' }, { id: 'other' }], 2000);
   assert.deepEqual(rows.map(r => [r.id, r.title ?? null]), [['sent_1', null], ['other', null], ['meet_wiz', 'Meet Wiz']]);
-  assert.ok(b.MOVED.get('sent_1').hidden, 'the sent one is still held hidden');
-});
-
-test('Undo of a private default agent\u2019s chat opens it back in that agent, even after the list dropped the row', async () => {
-  const sessions = [{ id: 'p_chat', agent: 'private-ai' }];
-  const m = mover({ privateDefault: 'private-ai', sessions });
-  const done = m.ctx.inboxMove('send', 'p_chat', { title: 'Private chat' });
-  sessions.length = 0; // a list read removed the hidden row before the Undo tap
-  m.undos[0].fn(); m.release(); await done; await new Promise(r => setTimeout(r, 0));
-  assert.deepEqual(m.moves.at(-1), ['open', 'p_chat', { title: 'Private chat', agent: 'private-ai' }]);
 });

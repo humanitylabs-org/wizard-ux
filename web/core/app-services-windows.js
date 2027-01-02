@@ -46,8 +46,10 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
     if (!/^[a-z][a-z0-9-]{0,40}$/.test(st.appId) || !apps().some(a => a.id === st.appId && a.kind === 'wizard') || st.isVisible?.() !== true || typeof st.openContextDraft !== 'function') throw fault('Context draft unavailable');
     if (!data || typeof data.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.id) || typeof data.title !== 'string' || data.title.length > 1000 || typeof data.message !== 'string' || data.message.length > 32000) throw fault('Invalid app context');
     // A Reply: the composer stays empty; the item rides beside the draft and is framed as quoted, untrusted
-    // reference DATA only in the message that is sent (WosChat.reply).
-    return st.openContextDraft(st.appId + ':' + data.id, { title: data.title, message: data.message });
+    // reference DATA only in the message that is sent (WosChat.reply). `draft`: the request the owner just picked in
+    // the app (humanitylabs-org/tasks#10), written into the composer for him to check, change and send himself.
+    if (data.draft != null && (typeof data.draft !== 'object' || typeof data.draft.text !== 'string' || data.draft.text.length > 2000)) throw fault('Invalid app context');
+    return st.openContextDraft(st.appId + ':' + data.id, { title: data.title, message: data.message }, ...(data.draft?.text ? [data.draft.text] : []));
   }
   function threadOpen(st, id, opts, authorized) {
     // This bounded workflow is admitted only for an installed Wizard app's own current document (any app, issue 1838).
@@ -72,7 +74,31 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
       if (typeof opts.draft !== 'object' || typeof opts.draft.text !== 'string' || opts.draft.text.length > 8000) throw fault('Invalid thread draft');
       draft = {text:opts.draft.text};
     }
-    return st.openThread?.(id, { ...(reply ? { reply } : {}), ...(agent ? { agent } : {}), ...(draft ? {draft} : {}) }) === true;
+    // Optional message of that chat to open at (humanitylabs-org/tasks#9): its id, or a time (the first reply from then
+    // on). `replace`: the owner just tapped Reply on this very item, so it takes the place of an item waiting there.
+    let message = null;
+    if (opts?.message != null) {
+      const mid = opts.message?.id == null ? '' : String(opts.message.id), at = Number(opts.message?.at) || 0;
+      if (mid.length > 128 || /[\s\x00-\x1f]/.test(mid) || !(at >= 0) || !Number.isFinite(at) || (!mid && !at)) throw fault('Invalid thread message');
+      message = { message_id: mid || null, at };
+    }
+    return st.openThread?.(id, { ...(reply ? { reply } : {}), ...(agent ? { agent } : {}), ...(draft ? {draft} : {}), ...(message ? { message } : {}), ...(reply && opts?.replace === true ? { replace: true } : {}) }) === true;
+  }
+  /* Is this chat still there for the owner (humanitylabs-org/tasks#9)? true, false (gone, or not his to read), or null
+   * when Wizard can't tell now. Only that one word reaches the app, and only an app that may open the chat can ask. */
+  async function threadHas(st, id, agent, authorized) {
+    if (!authorized || typeof id !== 'string' || !id || id.length > 512 || /[\s\x00-\x1f]/.test(id) || id === '__new__') throw fault('Thread navigation unavailable');
+    if (agent) {
+      const a = typeof agent === 'string' ? window.WosAgents?.get(agent) : null;
+      if (!a || !window.WosAgents.isOther(agent)) return false;
+      if (a.status !== 'running') return null;
+    }
+    // Asked in that agent's own scope and nothing else: a question never changes which agent an open chat belongs to.
+    const scope = agent || window.WizLive?.agentOf?.(id) || '';
+    try {
+      const r = await window.fetch(`/wizard/hermes/api/sessions/${encodeURIComponent(id)}${scope ? `?agent=${encodeURIComponent(scope)}` : ''}`, { cache: 'no-store', credentials: 'same-origin', signal: globalThis.AbortSignal?.timeout?.(12000) });
+      return r.ok ? true : [403, 404, 410].includes(r.status) ? false : null;
+    } catch (_) { return null; }
   }
   /* The same for a sandboxed window (media.view): its own blob: URLs belong to its opaque origin and the shell can't
    * read them, so app-client.js sends such an item's bytes (`blob`) and the shell shows them under a blob: URL of its
@@ -178,7 +204,9 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
   }
   // Commit only after the caller's final safety check, synchronously adjacent to location.reload().
   // Removing the kept frame avoids its standalone beforeunload prompt; its recorder lives in the shell.
-  function commitReload(plan) {
+  // anyway: apps whose unsaved work the owner chose to leave behind (Update anyway): the same, or the browser asks again.
+  function commitReload(plan, anyway = []) {
+    for (const st of [...frames.values()]) if (anyway.includes(st.appId) && st.appId !== plan?.keeps?.appId) { try { st.detach(); st.frame.remove(); } catch (_) {} }
     if (!plan?.keeps) return;
     for (const st of [...frames.values()]) if (st.appId === plan.keeps.appId) {
       // Come back to the same place in the app (the meeting being recorded): frames keep only path + query.
@@ -208,5 +236,5 @@ window.WizCore.servicesParts.windows = function ({ apps, changed, fault, frames,
       if (!here.hash || here.hash === '#' || here.hash === '#/') here.hash = r.hash;
     } catch (_) {}
   }
-  return { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadOpen, updateFrames };
+  return { boundaryMedia, commitReload, contextDraft, keepDrafts, keepMessage, mediaRevoke, mediaView, navBack, ownsThreadLink, prepareReload, reloadPlan, restoreReturn, threadHas, threadOpen, updateFrames };
 };

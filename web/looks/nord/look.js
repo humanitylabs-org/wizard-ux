@@ -5,14 +5,15 @@
 (() => {
   'use strict';
   const L = window.WizardLook, $ = id => document.getElementById(id);
+  const sent = L.sent.mount(document.getElementById('wl-sent')); // finished chats: one button, never rows on this screen (issue 3271)
   const groupOf = r => r.status === 'needs-you' ? 'needs' : r.status === 'working' ? 'working' : 'done';
-  const SAY = { 'needs-you': 'needs you', working: 'working', ready: 'done', snoozed: 'snoozed' };
+  const SAY = { 'needs-you': 'needs you', working: 'working', ready: 'ready', snoozed: 'snoozed' };
   const ago = t => {
     const m = Math.round((Date.now() - (+t || 0)) / 6e4);
     if (!t || m < 0) return ''; if (m < 1) return 'now'; if (m < 60) return `${m} min`;
     const h = Math.round(m / 60); if (h < 24) return `${h} h`; return `${Math.round(h / 24)} d`;
   };
-  const say = r => r.status === 'needs-you' ? 'Waiting for you' : r.status === 'working' ? 'Working' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Done';
+  const say = r => r.status === 'needs-you' ? 'Waiting for you' : r.status === 'working' ? 'Working' : r.status === 'snoozed' ? 'Snoozed' : r.unread ? 'New reply' : 'Ready';
   let rows = [];
   const made = new Map(); // one row per chat, kept between paints so focus stays put
   function row(r) {
@@ -26,7 +27,7 @@
     b.querySelector('.s').textContent = say(r);
     b.querySelector('.tm').textContent = ago(r.time);
     b.dataset.status = r.status; b.dataset.unread = String(!!r.unread);
-    b.setAttribute('aria-label', `${r.title}: ${SAY[r.status] || 'done'}`);
+    b.setAttribute('aria-label', `${r.title}: ${SAY[r.status] || 'ready'}`);
     return b;
   }
   function paint() {
@@ -42,7 +43,7 @@
     }
     if (had && had.isConnected && document.activeElement !== had) had.focus({ preventScroll: true });
     $('count').textContent = list.length ? (groups.needs.length ? `${groups.needs.length} waiting for you` : 'Nothing waiting for you') : '';
-    $('empty').hidden = rows.length > 0;
+    sent.empty($('empty'), rows);
   }
   function paintApps(apps) {
     $('apps').replaceChildren(...apps.map(a => {
@@ -58,9 +59,9 @@
   $('write').addEventListener('click', () => L.compose.open().catch(() => {}));
   const opts = o => { document.body.dataset.aurora = o.aurora === false ? 'off' : 'on'; };
   L.options.watch(opts);
-  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = r; paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
+  Promise.all([L.options.get().then(opts).catch(() => {}), L.chats.list().then(r => { rows = sent.keep(r); paint(); }).catch(() => {}), L.apps.list().then(paintApps).catch(() => {})])
     .finally(() => L.ready());
-  L.chats.watch(r => { rows = r; paint(); }).catch(() => {});
+  L.chats.watch(r => { rows = sent.keep(r); paint(); }).catch(() => {});
   setInterval(paint, 60000); // keeps the times right
 })();
 // Alerts and drafts, as Classic's Inbox shows them (wizard-ux issue 3217).
