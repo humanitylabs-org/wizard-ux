@@ -318,6 +318,15 @@ test('a download that breaks off without an event says so once, and one taken of
   assert.deepEqual(r.toasts, []); assert.equal(running(r.body).length, 0);
 });
 
+test('a finished banner that leaves by itself gives way to a download still running; swiped away, nothing takes its place', async () => {
+  for (const swiped of [false, true]) {
+    const r = await started([moving(), pdf()]); pushEv(r.window, { type: 'done', item: pdf() }); await flush();
+    assert.equal(running(r.body).length, 0, 'one banner at a time');
+    if (swiped) drag(ended(r.body)[0], [100, 700], [100, 560]); else r.timers.find(t => t.ms === 6000).f();
+    assert.equal(r.W.bannerOpen(), false); assert.equal(running(r.body).length, swiped ? 0 : 1);
+  }
+});
+
 test('progress: a tap opens the sheet and closing it brings the banner back; Hide or a swipe keeps it away, nothing is cancelled', async () => {
   for (const away of ['hide', 'swipe']) {
     const r = await started(); let b = running(r.body)[0];

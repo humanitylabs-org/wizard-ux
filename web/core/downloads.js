@@ -217,7 +217,7 @@
     clearBanner(); clearRun(); markSeen(it.finished || Date.now());
     const size = fmtSize(it.size);
     const el = card(ICON.file, `<b>Downloaded</b><small>${esc(it.name)}${size ? ' · ' + esc(size) : ''}</small>`,
-      '<button type="button" class="wdl-open">Open</button>', '.wdl-open', btn => openTap(btn, it.id), () => { if (bannerEl === el) hideBanner(); });
+      '<button type="button" class="wdl-open">Open</button>', '.wdl-open', btn => openTap(btn, it.id), putAway);
     bannerEl = el; bannerId = it.id;
     bannerTimer = setTimeout(() => { if (bannerEl === el) hideBanner(); }, BANNER_MS);
     return true;
@@ -247,7 +247,8 @@
     clearInterval(runPoll); runPoll = 0; runId = '';
     const el = runEl; runEl = null; if (el) fadeOut(el);
   }
-  function hideRun() { items.filter(inFlight).forEach(i => hidden.add(i.id)); clearRun(); }   // the downloads go on; their end is still announced
+  // Hide, or a swipe on either banner: nothing pops up in its place. The downloads go on; their end is still announced.
+  function putAway() { items.filter(inFlight).forEach(i => hidden.add(i.id)); clearBanner(); clearRun(); }
   // Runs after every list read: shows the newest running download, moves its number, and hands over to the end banner.
   function follow() {
     const was = runId && items.find(i => i.id === runId);
@@ -257,7 +258,7 @@
     if (!runEl) {
       // The changing number is not read out each second: a screen reader hears the name once, and the bar carries the value.
       runEl = card(ICON.down, '<b></b><small class="wdl-run"><span class="wdl-name"></span><span class="wdl-pct" aria-hidden="true"></span></small><span class="wdl-bar" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100"><i></i></span>',
-        '<button type="button" class="wdl-act ghost wdl-hide">Hide</button>', '.wdl-hide', hideRun, hideRun);
+        '<button type="button" class="wdl-act ghost wdl-hide">Hide</button>', '.wdl-hide', putAway, putAway);
       runPoll = setInterval(refresh, POLL_MS);
     }
     runId = it.id;
