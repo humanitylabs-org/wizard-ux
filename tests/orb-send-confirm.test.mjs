@@ -160,11 +160,12 @@ test('a take withdrawn, discarded or completed on the phone shows no Sent (only 
 // The timer's place under the orb (web/app-voicefiles.js placeTimer): 28.5 px below the orb's centre (the CSS default),
 // unless the screen ends sooner; then just high enough to stay whole, 2 px above the edge.
 const voicefiles = readFileSync(new URL('../web/app-voicefiles.js', import.meta.url), 'utf8');
-const place = between(voicefiles, '  function placeTimer()', '  addEventListener(');
-function placeAt(orbTop, orbH, screenBottom) {
+const place = between(voicefiles, '  function placeTimer()', '  // The screen');
+function placeAt(orbTop, orbH, screenBottom, { slide = 0, visible = screenBottom } = {}) {
   const props = new Map();
-  const wrap = { getBoundingClientRect: () => ({ top: orbTop, height: orbH }), style: { setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k) } };
-  const ctx = { $: sel => sel === '#orbWrap' ? wrap : { offsetHeight: 18 }, device: { getBoundingClientRect: () => ({ bottom: screenBottom, height: screenBottom }) } };
+  const wrap = { getBoundingClientRect: () => ({ top: orbTop + slide, height: orbH }), style: { setProperty: (k, v) => props.set(k, v), removeProperty: k => props.delete(k) } };
+  const dock = { getBoundingClientRect: () => ({ bottom: screenBottom + slide, height: 94 }) };
+  const ctx = { window: { visualViewport: { offsetTop: 0, height: visible } }, $: sel => ({ '#orbWrap': wrap, '#dock': dock })[sel] || { offsetHeight: 18 }, device: { getBoundingClientRect: () => ({ bottom: screenBottom, height: screenBottom }) } };
   vm.runInNewContext(place + '\nplaceTimer();', ctx);
   return props.get('--orb-timer-y');
 }
@@ -174,6 +175,13 @@ test('the timer keeps 28.5 px below the orb centre with a bottom inset, and rise
   assert.equal(placeAt(778.5, 72, 852), '17.5px', '393 px, no inset: bottom edge 2 px above the screen edge');
   assert.equal(placeAt(569.5, 66, 640), '17.5px', '320 px, no inset');
   assert.equal(placeAt(830, 72, 852), '0px', 'never above the orb centre');
+});
+
+test('issue 3476: a bar still sliding in measures the same, and a browser bar over the page is not screen', () => {
+  assert.equal(placeAt(778.5, 72, 852, { slide: 77 }), '17.5px', 'the hidden navigation on its way in');
+  assert.equal(placeAt(754.5, 72, 852, { slide: -40 }), undefined, 'a bar that is still too high');
+  assert.equal(placeAt(740.5, 72, 852, { visible: 804 }), '7.5px', '48 px of the page under a browser bar');
+  assert.equal(placeAt(778.5, 72, 852, { visible: 552 }), '17.5px', 'a keyboard (over 160 px) never lifts it');
 });
 
 test('when another notice took the pill, the receipt paints no Sent but the orb still stops spinning', () => {
