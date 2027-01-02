@@ -36,24 +36,6 @@ html[data-tweaks~="wizard/projects"] .ch-pj-ini { border-radius: 12px; backgroun
   html[data-tweaks~="wizard/projects"] .ch-pjc :is(.ch-pj-ic, .ch-pj-ic > .ch-ib-av:not(#_)) { width: 32px; height: 32px; }
   html[data-tweaks~="wizard/projects"] .ch-pjc-s { gap: 0 3px; font-size: .75rem; line-height: 1.5; }
 }
-/* The pinned ones on top of Inbox (wizard-ux issue 3377) stand in the chat row's own frame (.ch-ib-wrap .ch-row.ch-ib-row,
- * core/slim-chat-rows.css and each layout's own): width, height, icon and text edge are the rows'. Only what makes it a
- * card is set here: the outline (an inset shadow, so it moves nothing), its ground and the room around it. */
-html[data-tweaks~="wizard/projects"] .ch-list .ch-pjpins { padding: 8px 0 10px; }
-html[data-tweaks~="wizard/projects"] .ch-list .ch-pjw + .ch-pjw:not(#_)::before { content: none; }
-html[data-tweaks~="wizard/projects"] .ch-list .ch-pjw.ch-pjw { box-shadow: none; }
-html[data-tweaks~="wizard/projects"] .ch-list .ch-pjw > .ch-pjc:not(#_) {
-  border: 0; border-radius: 14px; background: linear-gradient(var(--wz-surface), var(--wz-surface)), var(--wz-canvas, var(--wz-base)); box-shadow: inset 0 0 0 1px var(--wz-border);
-}
-html[data-tweaks~="wizard/projects"] .ch-list .ch-pjw > .ch-pjc:is(:hover, .cur):not(#_) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wz-accent) 60%, var(--wz-border)); }
-/* the time stays where it was before the card grew to the rows' width */
-html[data-tweaks~="wizard/projects"] .ch-pjw .ch-pjc-l time { margin-right: 9px; }
-@container (max-width: 356px) {
-  /* (into the row's right padding, so the counts stay whole on one line at 320 px) */
-  html[data-tweaks~="wizard/projects"] .ch-list .ch-pjw .ch-pjc-b { margin-right: -10px; }
-  html[data-tweaks~="wizard/projects"] .ch-pjw .ch-pjc-l time { margin-right: 15px; }
-  html[data-tweaks~="wizard/projects"] .ch-pjw .ch-pjc-s { gap: 0 3px; font-size: .75rem; line-height: 1.5; }
-}
 html[data-tweaks~="wizard/projects"] .ch-pj-teach { margin: 4px 6px 12px; color: var(--wz-text-secondary); font-size: .9375rem; line-height: 1.5; }
 html[data-tweaks~="wizard/projects"] .ch-pjh .ch-pj-teach { text-align: center; }
 html[data-tweaks~="wizard/projects"] .ch-pjo-h {

@@ -28,14 +28,11 @@
 //     a click outside closes it and changes nothing, and it acts on the clicked row.
 //   QA_PART=dots (wizard-ux#3379): a project's yellow dot, Needs you group and numbers are the Inbox row's yellow dot: a
 //     result or a failed run in Inbox has none, a question keeps it after it is opened, an answered one loses it.
-//   QA_PART=pins (wizard-ux#3368): no pin, Inbox shows no project; projects pinned from their menu stand on top of Inbox,
-//     above Drafts and the chats, once each, in pin order; a card is two lines (name and time; chats,
-//     need you, running) here and on Projects, whole on one line at the narrowest list; a tap opens the project, Back is
-//     Inbox; pins outlive a reload; Unpin takes the card out of Inbox only; the chats and the counts never change.
+//   QA_PART=pins (wizard-ux#3460, first #3368): projects pinned from their menu stand first on Projects, in pin order, also
+//     after a reload; Inbox with one or three pins is Inbox with none: the same rows, counts and places, no card, no gap.
+//     A chat pinned on its own still goes to the top of Inbox. A card is two lines (name and time; chats, need you,
+//     running), whole on one line at the narrowest list, with the chat rows' faint icon glow (wizard-ux#3385).
 //     QA_SWITCH=off: the same pins on the box, nothing drawn.
-//     (wizard-ux#3377) In Inbox a card has the chat rows' width, height, text edge and their project's own icon, and no pin
-//     mark, in every Look; the time stands where it does on Projects; larger text grows the card, it never clips.
-//     (wizard-ux#3385) A card's icon has the chat rows' one faint glow, on Projects and in Inbox.
 //   QA_PART=pick (wizard-ux#3382): a new chat's Project line. On the desktop it is plain text with a chevron (up while its
 //     menu is open) and the menu stands over it, left edges in line, inside the pane, its choices scrolling when there is
 //     no room; a click on the words, the chevron or a key opens it; Escape, the line and a click outside close it and
@@ -317,12 +314,12 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await spot(BTN); await spot('[data-pjset="p0"]'); await wait(look, x => /Garden redesign/.test(x.words), 'picked'); await spot('.ch-compose .ch-send'); await wait(async () => entry.runs, r => r.length === 1 && r[0].input === 'plan the garden', 'sent'); assert.deepEqual(filed[entry.runs[0].session], ['p0'], 'in that project');
           }
         } else if (PINS && !phone && !AIAPPS) {
-          // The Desks view (wizard-ux#3377): the pinned project he opens keeps its outline lit beside its thread.
-          Object.assign(CH.trip, { pinned: true, pinOrder: 0 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await nap(700);
-          await tapAt('.ch-list .ch-tbar [data-chswitch]'); await seen('#chatsSwitch [data-csview="inbox"]').waitFor(); await tapAt('#chatsSwitch [data-csview="inbox"]');
-          await tapAt('.ch-list .ch-pjw > .ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens'); await nap(900); await shot('q8-desks-open');
-          assert.ok(await seen('.ch-list .ch-pjw > .ch-pjc.cur[data-chchan="trip"]').count(), 'the open project is lit'); assert.equal(await seen('.ch-list .ch-row.cur').count(), 1, 'and nothing else');
-          await tapAt('.ch-list .ch-ib-row[data-chopen="qa-none"]'); await nap(900); assert.equal(await seen('.ch-list .ch-pjc.cur').count(), 0, 'another chat opened: the project is not lit'); assert.ok(await seen('.ch-list .cur [data-chopen="qa-none"], .ch-list .cur[data-chopen="qa-none"]').count(), 'that chat is');
+          // The Desks view: a pinned project stands first on Projects, never in Inbox (wizard-ux#3460).
+          const cs = async v => { await tapAt('.ch-list .ch-tbar [data-chswitch]'); await seen(`#chatsSwitch [data-csview="${v}"]`).waitFor(); await tapAt(`#chatsSwitch [data-csview="${v}"]`); await nap(500); };
+          const look = () => page.evaluate(() => { const n = [...document.querySelectorAll('.ch-list')].find(x => x.getClientRects().length), r = n.querySelector('.ch-ib-row'); return { cards: n.querySelectorAll('.ch-pjc, .ch-pjpins').length, rows: [...n.querySelectorAll('.ch-ib [data-chopen]')].map(x => x.dataset.chopen), top: r && Math.round(r.getBoundingClientRect().top) }; });
+          await cs('inbox'); S.none = await look(); assert.ok(S.none.rows.length);
+          Object.assign(CH.trip, { pinned: true, pinOrder: 0 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await nap(700); S.pinned = await look(); await shot('q8-desks-inbox'); assert.deepEqual(S.pinned, S.none, 'Inbox as it was');
+          await tapAt('.ch-list .ch-ib-row[data-chopen="qa-none"]'); await nap(900); assert.ok(await seen('.ch-list .cur [data-chopen="qa-none"], .ch-list .cur[data-chopen="qa-none"]').count(), 'the open chat is lit');
         } else if (PINS) {
           const cards = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc')].map(n => {
             const top = n.querySelector('.ch-pjc-l'), two = n.querySelector('.ch-pjc-s'), t = n.querySelector('time'), r = x => x.getBoundingClientRect(), b = n.querySelector('.ch-pjc-b');
@@ -330,49 +327,32 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             return { glow: ic ? getComputedStyle(ic).filter : '', id: n.dataset.chchan, name: n.querySelector('b').textContent, words: two?.innerText.replace(/\s+/g, ' ').trim() || '', pin: !!n.querySelector('.ch-ib-pin')?.getClientRects().length, h: Math.round(r(n).height), w: Math.round(r(n).width), lines: b.children.length, whole: !!two && two.scrollWidth <= two.clientWidth && r(two).height < 26 && [...two.children].every(x => r(x).right <= r(b).right + 1), px: two ? parseFloat(getComputedStyle(two).fontSize) : 0, time: r(t).right <= r(b).right + 1 && !!t.textContent, all: n.innerText }; }); });
           const order = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return [...L.querySelectorAll('.ch-pjc, [data-sec="drafts"], .ch-ib-row')].map(n => (n.matches('.ch-pjc') ? 'project' : n.matches('[data-sec]') ? 'drafts' : 'chat')).filter((x, i, a) => x !== a[i - 1]); });
           const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await wait(list, l => l.title === 'Inbox', 'Inbox'); };
-          const state = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { rows: [...L.querySelectorAll('.ch-ib [data-chopen]')].map(n => n.dataset.chopen), pills: [...L.querySelectorAll('.ch-ppill')].map(n => n.textContent.trim()), title: L.querySelector('.ch-tbar-t')?.textContent.replace(/\s+/g, ' ').trim(), badge: window.WizCore.workspaceNav?.chatsCount?.(window.WizLive) }; });
+          const state = () => page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { rows: [...L.querySelectorAll('.ch-ib [data-chopen]')].map(n => n.dataset.chopen), pills: [...L.querySelectorAll('.ch-ppill')].map(n => n.textContent.trim()), title: L.querySelector('.ch-tbar-t')?.textContent.replace(/\s+/g, ' ').trim(), cards: L.querySelectorAll('.ch-pjc, .ch-pjpins').length, tops: [...L.querySelectorAll('[data-sec="drafts"], .ch-ib-row')].slice(0, 4).map(n => Math.round(n.getBoundingClientRect().top)), badge: window.WizCore.workspaceNav?.chatsCount?.(window.WizLive) }; });
           const pin = async id => { await home(); await hold(`.ch-pjc[data-chchan="${id}"]`); await tapAt('.ch-sheet [data-rschpin]'); };
           const twoLines = (c, where) => { assert.equal(c.lines, 2, where + ' two lines ' + JSON.stringify(c)); assert.ok(c.whole, where + ' counts whole ' + JSON.stringify(c)); assert.ok(c.time && c.px >= 12, where + ' ' + JSON.stringify(c)); assert.doesNotMatch(c.all, /is about, in the words/, where + ' no description'); };
           // a draft, so Drafts stands in Inbox
           await inbox(); await tapAt(phone ? '.ch-list [data-chfab]' : '.aad-new'); await page.locator('.ch-compose textarea').filter({ visible: true }).fill('Ask the plumber'); await nap(500); if (phone) await back(); await inbox();
           await seen('.ch-list [data-sec="drafts"]').waitFor(); S.none = await state(); await shot('q1-no-pins'); assert.deepEqual(await order(), ['drafts', 'chat'], 'no pins: Inbox as it was');
-          for (const id of ['research', 'trip', 'house']) await pin(id);
+          // one pin, then several: Inbox keeps its rows, its counts and its place on the screen (wizard-ux#3460)
+          const same = async what => { await inbox(); const s = await state(); await shot('q3-inbox-' + what); assert.deepEqual(s, S.none, 'Inbox as with no pins: ' + what); await fits('inbox ' + what); };
+          assert.equal(S.none.cards, 0); await pin('research'); await same('one-pin'); for (const id of ['trip', 'house']) await pin(id); await same('three-pins'); await home();
           S.home = await cards(); await shot('q2-projects'); S.home.forEach(c => { twoLines(c, 'Projects ' + c.id); assert.match(c.glow, /^drop-shadow\([^)]*\/ 0\.13\) 0px 0px 1\.25px\)$/, 'the chat rows\' faint glow (3385) ' + c.glow); });
           { const look = await page.evaluate(() => window.WosSkin.current); await page.evaluate(() => window.WosSkin.set('obsidian-light')); await nap(700); S.light = (await cards()).map(c => c.glow); await shot('q2-projects-light'); assert.ok(S.light.every(g => /rgba\(0, 0, 0, 0\)/.test(g)), 'no glow on a light skin (3385) ' + S.light); await page.evaluate(k => window.WosSkin.set(k), look); await nap(700); }
           assert.deepEqual(S.home.map(c => [c.id, c.pin]), [['research', true], ['trip', true], ['house', true], ['empty', false]]);
-          await inbox(); S.inbox = await cards(); await shot('q3-inbox'); await fits('inbox');
-          assert.deepEqual(S.inbox.map(c => c.id), ['research', 'trip', 'house'], 'once each, in pin order'); S.inbox.forEach(c => { twoLines(c, 'Inbox ' + c.id); assert.equal(c.glow, S.home.find(x => x.id === c.id).glow, 'the same glow in both places (3385)'); assert.ok(!c.pin, 'no pin mark in Inbox (3377)'); });
-          assert.deepEqual(S.inbox.map(c => c.words), S.home.slice(0, 3).map(c => c.words), 'the same in both places'); assert.equal(S.inbox[1].words, '3 chats · 1 running'); assert.equal(S.inbox[2].words, '24 chats · 12 need you · 11 running');
-          assert.deepEqual(await order(), ['project', 'drafts', 'chat'], 'above Drafts and the chats'); assert.deepEqual(await state(), S.none, 'the chats and every count are as they were');
-          // (3377) lined up with the chats: `house` beside its own chat row
-          const beside = () => page.evaluate(() => {
-            const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length), r = n => { const b = n.getBoundingClientRect(); return [b.left, b.width].map(x => Math.round(x * 10) / 10); }, h = n => Math.round(n.getBoundingClientRect().height * 10) / 10;
-            const look = n => { const c = getComputedStyle(n), v = n.firstElementChild, s = getComputedStyle(v); return [n.innerHTML, c.width, c.height, c.borderRadius, c.backgroundColor, c.boxShadow, c.color, s.width, s.height, s.strokeWidth, s.filter].join('|'); };
-            const edge = n => { const g = document.createRange(); g.selectNodeContents(n); return Math.round(g.getBoundingClientRect().left * 10) / 10; }, mid = n => { const a = n.querySelector('.ch-ib-av').getBoundingClientRect(), b = n.getBoundingClientRect(); return Math.round((a.top + a.height / 2 - b.top - b.height / 2) * 10) / 10; };
-            const side = (n, a, b) => ({ box: r(n), h: h(n), av: r(n.querySelector('.ch-ib-av')), mid: mid(n), look: look(n.querySelector('.ch-ib-av')), name: edge(n.querySelector(a)), two: edge(n.querySelector(b)) });
-            const card = L.querySelector('.ch-pjc[data-chchan="house"]'), row = L.querySelector('.ch-ib-row[data-chopen^="qa-house"]'), b = card.querySelector('.ch-pjc-b').getBoundingClientRect(), k = card.getBoundingClientRect();
-            return { card: side(card, '.ch-pjc-l b', '.ch-pjc-s'), row: side(row, '.ch-ib-from', '.ch-ib-t'), clip: b.top < k.top || b.bottom > k.bottom || [...card.querySelectorAll('.ch-pjc-s > *')].some(x => x.getBoundingClientRect().right > k.right), one: card.querySelector('.ch-pjc-s').getBoundingClientRect().height < 26, gap: Math.round((card.querySelector('.ch-pjc-s').getBoundingClientRect().top - card.querySelector('.ch-pjc-l').getBoundingClientRect().bottom) * 10) / 10, line: getComputedStyle(card).boxShadow !== 'none' };
-          });
-          const lined = (b, where, grown = false) => { const { h, ...c } = b.card, { h: rowH, ...row } = b.row; assert.deepEqual(c, row, where + ': width, icon and text edge are the row\'s'); assert.ok(grown ? h >= rowH : h === rowH, where + ': height ' + h + ' beside ' + rowH); assert.ok(!b.clip && b.line && b.gap <= 2, where + ' ' + JSON.stringify(b)); };
-          S.beside = await beside(); lined(S.beside, 'Inbox');
-          S.looks = {}; const look = await page.evaluate(() => window.WosSkin.current); for (const skin of ['tide', 'sepia', 'landscapes-light', 'obsidian-light']) { await page.evaluate(k => window.WosSkin.set(k), skin); await nap(700); S.looks[skin] = await beside(); await shot('q3-inbox-' + skin); lined(S.looks[skin], skin); } await page.evaluate(k => window.WosSkin.set(k), look); await nap(700);
-          S.text = {}; for (const size of ['large', 'larger']) { await page.evaluate(k => window.WosSkin.setTextSize(k), size); await nap(400); S.text[size] = await beside(); await shot('q3-inbox-text-' + size); lined(S.text[size], 'text ' + size, true); } await page.evaluate(() => window.WosSkin.setTextSize('default')); await nap(400);
           // narrow: the smallest phone, the desktop's list as narrow as it goes
           const size = page.viewportSize(); if (phone) await page.setViewportSize({ width: 320, height: 640 }); else { await page.locator('.aad-grip[data-grip="side"]').focus(); for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowLeft'); }
-          await nap(700); S.slim = await cards(); assert.ok(S.slim[0].w < 310, 'a narrow list ' + S.slim[0].w); await shot('q4-narrow'); S.slim.forEach(c => twoLines(c, 'narrow ' + c.id)); S.besideSlim = await beside(); lined(S.besideSlim, 'narrow');
-          if (phone) for (const w of [360, 412]) { await page.setViewportSize({ width: w, height: 800 }); await nap(500); S['beside' + w] = await beside(); lined(S['beside' + w], w + ' px'); assert.ok(S['beside' + w].one, w + ' px: the counts on one line'); await shot('q4-' + w); }
+          await nap(700); S.slim = await cards(); assert.ok(S.slim[0].w < 310, 'a narrow list ' + S.slim[0].w); await shot('q4-narrow'); S.slim.forEach(c => twoLines(c, 'narrow ' + c.id)); assert.equal(S.slim[2].words, '24 chats · 12 need you · 11 running');
           if (phone) await page.setViewportSize(size); await nap(500);
-          // opens as from Projects; Back is Inbox
-          await tapAt('.ch-list .ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens'); await shot('q5-open'); if (phone) { await back(); await wait(list, l => l.title === 'Inbox' && l.cards.length === 3, 'Back is Inbox'); }
+          // a pinned project opens from Projects; the pins and their order outlive a reload, and Inbox still has no card
+          await tapAt('.ch-list .ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj && /Trip/.test(t.box), 'Trip opens'); await shot('q5-open'); if (phone) { await back(); await wait(cards, c => c.length === 4, 'Back is Projects'); }
           await page.reload(); await page.waitForFunction(() => window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy); await nap(1500);
           if (phone && !(await seen('.ch-list').count())) await tapAt('.sec-tile[data-sec="chats"]'); else if (!phone) await page.evaluate(() => window.__wux?.openChatsList?.());
-          await nap(900); await inbox(); await wait(cards, c => c.map(x => x.id).join() === 'research,trip,house', 'the pins outlive a reload');
-          // Unpin from Inbox: only the shortcut goes
-          await hold('.ch-list .ch-pjc[data-chchan="trip"]'); S.menu = await seen('.ch-sheet').innerText(); await shot('q6-menu'); assert.match(S.menu, /Unpin/); await tapAt('.ch-sheet [data-rschpin]');
-          await wait(cards, c => c.map(x => x.id).join() === 'research,house', 'Unpin takes its card out of Inbox'); await shot('q7-unpinned'); assert.deepEqual((await state()).rows, S.none.rows);
-          // pinned on another device meanwhile
-          Object.assign(CH.empty, { pinned: true, pinOrder: 9 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await wait(cards, c => c.map(x => x.id).join() === 'research,house,empty', 'a pin from another device'); assert.match((await cards())[2].words, /^No chats yet$/);
-          await home(); assert.deepEqual((await cards()).map(c => c.id).sort(), ['empty', 'house', 'research', 'trip'], 'Projects keeps them all');
+          await nap(900); await home(); await wait(cards, c => c.map(x => x.id).join() === 'research,trip,house,empty', 'the pins and their order outlive a reload'); await same('after-reload');
+          // a chat pinned on its own still goes to the top of Inbox
+          await hold('.ch-list .ch-ib-row[data-chopen="qa-none"]'); await tapAt('.ch-sheet [data-rspin]'); S.chatPin = await wait(state, s => s.rows[0] === 'qa-none', 'a pinned chat is first'); await shot('q6-chat-pin'); assert.deepEqual([...S.chatPin.rows].sort(), [...S.none.rows].sort(), 'and every chat is still there'); assert.deepEqual(S.chatPin.pills, S.none.pills);
+          // pinned on another device meanwhile, and unpinned here
+          Object.assign(CH.empty, { pinned: true, pinOrder: 9 }); await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); }); await nap(900); assert.equal((await state()).cards, 0, 'a pin from another device draws nothing in Inbox'); await pin('trip');
+          await wait(cards, c => c.map(x => [x.id, +x.pin].join()).join(' ') === 'research,1 house,1 empty,1 trip,0', 'Unpin: after the pinned ones'); await shot('q7-unpinned');
           assert.deepEqual(patches().filter(x => 'pinned' in x).map(x => [x.id, x.pinned]), [['research', true], ['trip', true], ['house', true], ['trip', false]], 'only pins were written');
         } else if (SMART) {
           const groups = () => page.evaluate(() => [...document.querySelectorAll('.ch-pjg')].filter(n => n.getClientRects().length).map(n => [n.querySelector('h4, .ch-pjo-h').textContent, [...n.querySelectorAll('.ch-pjr')].map(r => r.dataset.pjthread)]));
@@ -399,7 +379,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
         } else if (DOTS) {
           const refresh = async () => { await page.evaluate(() => { window.WizLive.chanStore.fresh(); window.WizLive.chanStore.pull(); return window.WizLive.refresh?.(); }); await nap(900); };
           const inbox = async () => { for (let i = 0; i < 4 && !(await seen('.ch-list .ch-ppill[data-chpill="inbox"]').count()); i++) await back(); await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await wait(list, l => l.title === 'Inbox', 'Inbox'); await refresh();
-            return page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { need: L.querySelector('.ch-pjc[data-chchan="trip"] .ch-pjc-need')?.textContent || '', rows: Object.fromEntries([...L.querySelectorAll('.ch-ib-row[data-chopen]')].map(n => [n.dataset.chopen, !!n.querySelector('[data-mark="needs"]')])) }; }); };
+            return page.evaluate(() => { const L = [...document.querySelectorAll('.ch-list')].find(n => n.getClientRects().length); return { rows: Object.fromEntries([...L.querySelectorAll('.ch-ib-row[data-chopen]')].map(n => [n.dataset.chopen, !!n.querySelector('[data-mark="needs"]')])) }; }); };
           // Trip's threads: group, the dot as it is painted (yellow or not) and its line; the tab's number; the home card's words
           const project = async () => { await home(); await refresh(); const card = (await list()).cards.find(c => /Trip/.test(c)); await tapAt('.ch-pjc[data-chchan="trip"]'); await wait(thread, t => t?.pj, 'Trip opens'); await tab('threads'); await seen('.ch-pjr').first().waitFor(); await nap(500);
             return { card, ...await page.evaluate(() => { const P = [...document.querySelectorAll('.ch-pjp')].find(n => n.getClientRects().length), probe = document.createElement('i'); probe.style.color = 'var(--amber)'; P.append(probe); const amber = getComputedStyle(probe).color; probe.remove();
@@ -408,7 +388,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             const chats = Object.keys(b.rows), yellow = chats.filter(k => b.rows[k].yellow).sort(); (S.dots ||= []).push({ what, inbox: a, project: b });
             for (const k of chats.filter(k => k in a.rows)) assert.equal(b.rows[k].yellow, a.rows[k], `${what}: ${k} has the same dot in both`);
             assert.deepEqual(yellow, asks, what + ': yellow is a pending decision'); assert.deepEqual(chats.filter(k => b.rows[k].group === 'needs').sort(), asks, what + ': and so is Needs you');
-            const n = asks.length, say = n ? `${n} need${n === 1 ? 's' : ''} you` : ''; assert.equal(a.need, say); if (n) assert.ok(b.card.includes(say), b.card); else assert.doesNotMatch(b.card, /need/); if (phone || NARROW) assert.equal(b.tab, n ? String(n) : '');
+            const n = asks.length, say = n ? `${n} need${n === 1 ? 's' : ''} you` : ''; if (n) assert.ok(b.card.includes(say), b.card); else assert.doesNotMatch(b.card, /need/); if (phone || NARROW) assert.equal(b.tab, n ? String(n) : '');
           };
           const read = async what => { const a = await inbox(); await shot(`d-${what}-inbox`); const b = await project(); await shot(`d-${what}-project`); return [a, b]; };
           let [a, b] = await read('before'); S.first = { a, b };
