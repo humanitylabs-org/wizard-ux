@@ -96,12 +96,15 @@ async function savedCopy(req) {
   if (req.mode !== 'navigate') return cache.match(req);
   return await cache.match(pageKey(req.url)) || await cache.match(new URL('index.html', self.registration.scope).href) || await cache.match(self.registration.scope);
 }
+// Opened once per start of this worker: a reload asks for every part at once, and each waited for an open of its own.
+let opened = null;
+const shellCache = () => opened ||= caches.open(CACHE).catch(e => { opened = null; throw e; });
 async function shell(event) {
   const req = event.request, page = req.mode === 'navigate';
   // An explicit no-store read (update checks) is never answered from a saved copy, so it is never saved either.
   if (req.cache === 'no-store') return fetch(req);
   // A stamped file (?v=<version>, tools/stamp_assets.py) never changes under its URL: its saved copy is exact.
-  if (!page && new URL(req.url).searchParams.has('v')) { const hit = await (await caches.open(CACHE)).match(req); if (hit) return hit; }
+  if (!page && new URL(req.url).searchParams.has('v')) { const hit = await (await shellCache()).match(req); if (hit) return hit; }
   let timer = 0;
   const stampedFile = !page && HASH.test(versionOf(req.url));
   const network = (stampedFile ? readStamped(req) : fetch(req).then(res => ({ res, good: true }))).then(({ res, good }) => {

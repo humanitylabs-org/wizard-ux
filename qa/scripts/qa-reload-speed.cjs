@@ -135,7 +135,7 @@ const summary = (name, list) => {
     // How fast this machine is right now: a fixed piece of work in the slowed page. Other work on the machine makes the
     // page slower than 4x; a warm reload measured then (over 1.3 times the best seen) is measured again, up to 6 times, and the
     // fewest-disturbed one counts. Every sample is printed, so a pass by luck can be seen.
-    let best = Infinity; const pace = async v => { const ms = await v.page.evaluate(() => { let best = 1e9, x = 0; for (let k = 0; k < 3; k++) { const t = performance.now(); for (let i = 0; i < 4e6; i++) x = (x + i * 7) % 1000003; best = Math.min(best, performance.now() - t); } return window.__pace = best + x * 0; }); best = Math.min(best, ms); return ms; };
+    let best = Infinity; const pace = async v => { const ms = await v.page.evaluate(() => { const all = []; let x = 0; for (let k = 0; k < 5; k++) { const t = performance.now(); for (let i = 0; i < 4e6; i++) x = (x + i * 7) % 1000003; all.push(performance.now() - t); } return all.sort((a, b) => a - b)[2] + x * 0; }); best = Math.min(best, ms); return ms; };
     const calmReload = async v => {
       const tried = [];
       for (let k = 0; k < 6; k++) {
