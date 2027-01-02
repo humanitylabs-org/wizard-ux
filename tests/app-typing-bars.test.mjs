@@ -22,11 +22,11 @@ function phone({ sealed = false, cls = '' } = {}) {
   Object.defineProperty(frame, 'contentDocument', { get: () => sealed ? null : { activeElement: inner }, configurable: true });
   const window = { WizCore: {}, addEventListener: listen, innerWidth: 412, innerHeight: FULL };
   if (sealed) window.WizBrowserBoundary = { enabled: true, owns: f => f === frame, fieldState: () => ({ focused: false, typing: !!inner, gen: 1 }), onField: f => { fieldSaid = f; } };
-  const ctx = vm.createContext({ window, document: doc, performance, setInterval: () => { throw new Error('no polling in the normal layout'); }, clearInterval() {}, clearTimeout: n => { if (n) timers[n - 1] = null; }, setTimeout: f => timers.push(f),
+  const ctx = vm.createContext({ window, document: doc, performance, setInterval: () => { throw new Error('no polling in the normal layout'); }, clearInterval() {}, clearTimeout: n => { if (n) timers[n - 1] = null; }, setTimeout: (f, ms = 0) => timers.push({ f, ms }),
     MutationObserver: class { constructor(f) { seen.push(f); } observe() {} } });
   vm.runInContext(read('app-pinch.js'), ctx);
   window.WizCore.appParts.pinch({ $: (s, r = doc) => r.querySelector(s), appVars: { zen: false, immOn: false, desks: [], idx: 0 }, deskOf: () => 0, device, menuEl: null, openOverview() {}, setFull() {}, track: doc.querySelector('#track'), winEl: () => null });
-  const run = () => { for (const f of timers.splice(0)) f?.(); };
+  const run = (ms = 400) => { for (const t of timers.slice()) if (t && t.ms <= ms) { timers[timers.indexOf(t)] = null; t.f(); } };
   const shown = s => cascade(doc.querySelector(s), sheets).display?.value !== 'none';
   return { device, run, fire, bars: () => [shown('.wapp-tabs'), shown('#dock')],
     size: (h, w = window.innerWidth) => { window.innerHeight = h; window.innerWidth = w; fire('resize'); },
@@ -48,8 +48,10 @@ for (const sealed of [false, true]) test(`keyboard up for an app's field${sealed
 test('a field of the shell, a button in the app and a shorter window with no field keep the bars', () => {
   const s = phone(); s.focusShell(); s.size(KEYBOARD); assert.deepEqual(s.bars(), BOTH);
   const b = phone(); b.focusApp('INPUT', 'checkbox'); b.size(KEYBOARD); assert.deepEqual(b.bars(), BOTH);
-  b.run(); b.focusApp('TEXTAREA'); assert.deepEqual(b.bars(), BOTH, 'split screen: that is the full height now');
+  b.run(1000); b.focusApp('TEXTAREA'); assert.deepEqual(b.bars(), BOTH, 'split screen: that is the full height now');
   b.size(KEYBOARD - 200); assert.deepEqual(b.bars(), NONE, 'and its own keyboard still counts');
+  const w = phone({ sealed: true }); w.focusApp('TEXTAREA'); w.size(KEYBOARD); w.focusApp(null); w.run(1000);
+  assert.deepEqual(w.bars(), BOTH, 'split screen entered while typing: the bars are back once the field is left');
 });
 
 test('a recording has the bar; a press on the shell moves nothing until it is over', () => {

@@ -102,15 +102,12 @@
   const deepActive = () => { let a = document.activeElement; for (let i = 0; i < 4 && a?.shadowRoot?.activeElement; i++) a = a.shadowRoot.activeElement; return a; };
   // A region inside an open shadow root keeps its caret in that root's selection (Chromium), else the document's.
   const selectionOf = el => { const root = el.getRootNode?.(); return (root && root !== document && root.getSelection?.()) || document.getSelection?.() || null; };
-  // Any field that opens the on-screen keyboard, also one dictation can't fill (a number, an email, a password): the phone
-  // shell moves its bars out of the way for it (wizard-ux issue 3454, app-pinch.js).
-  const typed = el => !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable === true || (el.tagName === 'INPUT' && !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(el.type)));
   let fieldSent = null, typingSent = null, lastField = null;
   const away = () => typeof document.hasFocus === 'function' && !document.hasFocus();
   const field = () => editable(deepActive()) || (away() && editable(lastField)) || null;
   const reportField = force => {
     if (!channel) return;
-    const on = !!field(), typing = typed(deepActive());
+    const on = !!field(), typing = textField(deepActive()); // typing: any field that opens the on-screen keyboard, also one dictation can't fill (wizard-ux issue 3454)
     if (!force && on === fieldSent && typing === typingSent) return;
     fieldSent = on; typingSent = typing; send({ op: 'field.focus', editable: on, typing });
   };

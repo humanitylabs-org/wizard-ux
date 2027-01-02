@@ -57,7 +57,7 @@ const FIELDS = { text: '<input id="f" value="Lunch with Ana">', email: '<input i
       await keyboard(true); gone(await look(), 'keyboard up again'); 
       for (const kind of ['email', 'number', 'rich']) { await field(kind); gone(await look(), `another field while it is up (${kind})`); await keyboard(false); both(await look(), `closed after ${kind}`); await keyboard(true); gone(await look(), `opened on ${kind}`); }
       // A recording always has the bar (its orb stops it), then it is aside again.
-      await p.evaluate(() => { document.querySelector('#device').dataset.voice = 'listen'; }); await nap(500); s = await look(); ok(s.dock && s.below > 40, `${tag}: a recording brings the bar back, under the app`, s);
+      await p.evaluate(() => { document.querySelector('#device').dataset.voice = 'listen'; }); await nap(1000); s = await look(); ok(s.dock && s.below > 40, `${tag}: a recording brings the bar back, under the app`, s);
       await p.evaluate(() => { document.querySelector('#device').dataset.voice = 'idle'; }); await nap(500); gone(await look(), 'after the recording');
       // A press held on the shell moves nothing until it is over.
       await p.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown'))); await size(W, H); ok(!(await look()).dock, `${tag}: nothing moves during a press`);
@@ -68,6 +68,8 @@ const FIELDS = { text: '<input id="f" value="Lunch with Ana">', email: '<input i
       // Nothing focused: a shorter window (split screen) is no keyboard, then or later.
       await fr.evaluate(() => document.activeElement?.blur()); await keyboard(true); both(await look(), 'a shorter window with no field hides nothing');
       await nap(1200); await fr.evaluate(() => document.querySelector('#f').focus()); await nap(400); both(await look(), 'nor does a field focused there later'); await fr.evaluate(() => document.activeElement?.blur()); await size(W, H);
+      // Split screen entered while typing: once the field is left, the shorter window is the full height.
+      await field('text'); await keyboard(true); await fr.evaluate(() => document.activeElement?.blur()); await nap(1600); both(await look(), 'split screen entered while typing: back once the field is left'); await size(W, H);
       // Hidden navigation: the switcher goes too, and the swipe-up strip doesn't lie over the field.
       await p.evaluate(() => { document.querySelector('#device').classList.add('zen'); }); await field('text'); await keyboard(true); s = await look(); ok(!s.tabs && !s.dock && s.clear, `${tag}: hidden navigation: the switcher steps aside`, s);
       await p.evaluate(() => { document.querySelector('#device').classList.remove('zen'); }); await keyboard(false); both(await look(), 'normal navigation again');

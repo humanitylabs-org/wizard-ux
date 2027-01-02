@@ -152,7 +152,7 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
    * moves nothing until it is over. */
   const KB_MIN = 120; // px: more than a browser's own bars take
   const KEYLESS = /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/;
-  let fullH = 0, atW = 0, kbUp = false, shortT = 0, heldT = 0;
+  let fullH = 0, nowH = 0, atW = 0, kbUp = false, shortT = 0, heldT = 0;
   // true: a field in the app in front; false: the app in front, no field; null: focus is elsewhere.
   const appField = () => {
     let a = document.activeElement;
@@ -162,25 +162,24 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     try { while (a?.tagName === 'IFRAME' || a?.shadowRoot?.activeElement) a = a.tagName === 'IFRAME' ? a.contentDocument?.activeElement : a.shadowRoot.activeElement; } catch (e) { return false; }
     return !!a && (a.tagName === 'TEXTAREA' || !!a.isContentEditable || (a.tagName === 'INPUT' && !KEYLESS.test(a.type)));
   };
+  const noField = () => !appField() && !document.activeElement?.matches?.('input, textarea, [contenteditable]');
   const appTypingSync = () => {
     const was = device.classList.contains('app-typing'), f = appField();
-    // Between two fields the app reports none for a moment: what is up stays up until the keyboard closes.
+    // Between two fields the app reports none for a moment: what is up stays up meanwhile.
     const on = kbUp && (f === true || (f === false && was)) && (device.dataset.voice || 'idle') === 'idle';
-    clearTimeout(heldT);
+    clearTimeout(heldT); clearTimeout(shortT);
+    // Still shorter with no field anywhere (split screen, also one entered while typing): that is the full height now.
+    if (kbUp && noField()) shortT = setTimeout(() => { if (kbUp && noField()) { fullH = nowH; kbUp = false; appTypingSync(); } }, 1000);
     if (on === was) return;
     if (pressed) { heldT = setTimeout(appTypingSync, 400); return; }
     device.classList.toggle('app-typing', on);
   };
-  const noField = () => !appField() && !device.classList.contains('app-typing') && !document.activeElement?.matches?.('input, textarea, [contenteditable]');
   const measure = () => {
     const vv = window.visualViewport, w = window.innerWidth, h = Math.round(Math.min(window.innerHeight, vv ? vv.height * vv.scale : Infinity));
     if (!(h > 0)) return;
     // Turned with the keyboard up: the full height is the old width less what the system's bars took; else start over.
     if (w !== atW) { fullH = kbUp && Math.max(w, atW) > 1.2 * Math.min(w, atW) ? atW - (w - fullH) : h; atW = w; }
-    fullH = Math.max(fullH, h); kbUp = fullH - h > KB_MIN;
-    clearTimeout(shortT);
-    // Shorter with no field anywhere (split screen): that is the full height now.
-    if (kbUp && noField()) shortT = setTimeout(() => { if (kbUp && noField()) { fullH = h; kbUp = false; } }, 1000);
+    nowH = h; fullH = Math.max(fullH, h); kbUp = fullH - h > KB_MIN;
     appTypingSync();
   };
   const appTypingLater = () => { if (kbUp) setTimeout(appTypingSync, 0); };
