@@ -77,7 +77,8 @@ final class DownloadProgressScenario {
                 while (q != null && q.moveToNext()) dm.remove(q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_ID))); // this app's own rows and files
             }
             c.getSharedPreferences("wizard_downloads", Context.MODE_PRIVATE).edit().clear().commit();
-            shell("svc wifi disable");
+            // Wi-Fi stays on: the next scenarios (HungShellScenario first) want it up themselves, and Android 16's emulator does not
+            // always bring it back after another off and on.
             //noinspection ResultOfMethodCallIgnored
             home.delete();
             c.getSharedPreferences("start-guard", Context.MODE_PRIVATE).edit().clear().commit();

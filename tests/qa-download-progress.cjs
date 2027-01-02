@@ -28,7 +28,7 @@ function fakePort() {
       const phone = shell === 'phone', skin = `${look}-${width}`;
       const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' });
       await ctx.routeWebSocket('**/*', ws => ws.close());
-      await ctx.addInitScript(([skin, shell]) => { if (window === window.top) for (const [k, v] of Object.entries({ 'wos.shell': shell, 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v); }, [look, shell]);
+      await ctx.addInitScript(([skin, shell]) => { if (window === window.top) for (const [k, v] of Object.entries({ 'wux.shell': shell, 'wos.skin': skin, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done' })) localStorage.setItem(k, v); }, [look, shell]);
       await ctx.addInitScript(fakePort);
       await ctx.route('**/*', r => {
         const u = new URL(r.request().url()), p = u.pathname;
@@ -83,7 +83,7 @@ function fakePort() {
         if (event) await shot('failed');
       }
       assert.deepEqual(await pg.evaluate(() => window.__dlCalls), [], `${skin}: nothing was cancelled, opened or removed`);
-      assert.deepEqual(errors, []);
+      assert.deepEqual(errors, []); assert.equal(await pg.evaluate(() => document.documentElement.dataset.shell), shell);
       console.log(`ok ${skin}: announced ${ms} ms after the start`);
       await ctx.close();
     }
