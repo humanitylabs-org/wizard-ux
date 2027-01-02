@@ -438,10 +438,6 @@
       "help": "Share on file cards; Messages + too.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
     },
-    "wizard/done-collapsed": {
-      "help": "Tap to open.",
-      "where": "Settings › Try new features › Done chats in one line"
-    },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
       "where": "Settings › Try new features › Working chats in Inbox"

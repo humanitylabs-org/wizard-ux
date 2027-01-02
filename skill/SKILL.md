@@ -183,7 +183,6 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Box status**: Read-only box_* tools.
 - **Chat beside Inbox and Sent**: One agent chat.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
-- **Done chats in one line**: Tap to open.
 - **Ignored offers stop asking**: They lapse.
 - **Installed app files lock**: Agent edits app files? Where: Settings › Privacy.
 - **Keep chats on this device**: For offline. Where: Settings › Chats & app screens › Keep chats on this device.

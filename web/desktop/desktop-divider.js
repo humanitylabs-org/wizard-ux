@@ -31,7 +31,6 @@ window.WizCore.desktopParts.divider = function ({ $$, stage, store, winEl }) {
   /* ---- keyboard through the thread list: ↑/↓ (or j/k) open the previous/next chat, / searches ---- */
   function listRows(id) { return $$('.pane-list .ch-row[data-chopen], .pane-list .ch-row[data-chdraft]', winEl(id) || document.createElement('div')).filter(r => r.getClientRects().length).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); }
   // ⌥↓ / ⌥↑: walk the Ready chats only (Working and the rest are skipped), top first, from anywhere.
-  // (Done's rows too while it is open, wizard-ux#3394.)
   // Rows are taken in on-screen order so "top" is what the owner sees at the top of Ready.
   // Notifications shown as rows (inbox tweak, [data-chnotif]) count too, wherever Chats shows them (one list holds
   // them): new ones before the Ready chats, so ⌥↓ from elsewhere lands on the top notification; snoozed ones after.
@@ -44,7 +43,7 @@ window.WizCore.desktopParts.divider = function ({ $$, stage, store, winEl }) {
     // Hidden rows have no place on screen: list (document) order then.
     const shown = r => (folded && !!winEl(id)?.contains(r)) || r.getClientRects().length > 0;
     const order = folded ? (a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1) : byTop;
-    const threads = $$('.pane-list .ch-sec:is([data-sec="ready"], [data-sec="inboxDone"]) .ch-row[data-chopen]', winEl(id) || document.createElement('div')).filter(shown).sort(order);
+    const threads = $$('.pane-list .ch-sec[data-sec="ready"] .ch-row[data-chopen]', winEl(id) || document.createElement('div')).filter(shown).sort(order);
     // Listed among the chats (inbox list mode): the list's own rows, in on-screen order with everything else.
     const own = $$('.pane-list .ch-sec[data-sec="ready"] .ch-notif-row[data-chnotif]', winEl(id) || document.createElement('div')).filter(shown);
     if (own.length) return [...threads, ...own].sort(order);
