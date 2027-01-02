@@ -1,11 +1,10 @@
 'use strict';
-// A credential request as a card in the chat (secret-drop issue 3, switch wizard/chat-secret-requests) in a real browser. A
+// A credential request as a card in the chat (secret-drop issue 3) in a real browser. A
 // disposable synthetic transport and a stand-in for the Agent Service's /wizard/v1/secret-requests/<id>; dummy value only.
 // Phone 412x915, desktop 1440x900 and a narrow desktop 900x800, on the main agent's chat and on each routed kind.
-//   Off: the agent's line is an app that isn't installed, as on main, and the Service is never asked.
-//   On: the card names agent and key; what is typed survives a repaint and a failed Submit; Submit posts ciphertext only;
+//   The card names agent and key; what is typed survives a repaint and a failed Submit; Submit posts ciphertext only;
 //     the card says submitted and the agent is told; an id the Service doesn't know shows nothing; expired says so.
-// Screens in QA_OUT: <shell>-off.png, -pending, -submitted, -expired.
+// Screens in QA_OUT: <shell>-pending, -submitted, -expired.
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
@@ -23,19 +22,19 @@ const report = { web, cases: [] };
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const shell of SHELLS) for (const on of [false, true]) {
-      const phone = shell === 'phone', entry = { shell, on, errors: [], refused: [], asked: [], told: [] }; report.cases.push(entry);
+    for (const shell of SHELLS) {
+      const phone = shell === 'phone', entry = { shell, errors: [], refused: [], asked: [], told: [] }; report.cases.push(entry);
       const requests = Object.fromEntries(KINDS.map(([id, label]) => [ROWS[id].request, { id: ROWS[id].request, key: 'DUMMY_API_KEY', label: 'Dummy API key', requester: label, status: 'pending', expires_at: Math.floor(Date.now() / 1000) + 3600,
         suite: 'HPKE-base/DHKEM-X25519-HKDF-SHA256/HKDF-SHA256/AES-256-GCM', info: `wizard-secret-drop/v1|${ROWS[id].request}|DUMMY_API_KEY`, public_key: Buffer.from([...Array(32).keys()]).toString('base64url') }]));
       let down = true; // the first Submit of a shell finds Secret Drop away
       const context = await browser.newContext({ viewport: { phone: { width: 412, height: 915 }, desktop: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } }[shell], isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
       try {
         await context.routeWebSocket('**/*', w => w.close());
-        await context.addInitScript(({ shell, on }) => {
+        await context.addInitScript(shell => {
           if (window !== top) return;
           for (const [k, v] of Object.entries({ 'wos.channel.v1': 'latest', 'wos.shell': shell, 'wux.shell': shell, 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.welcome.v1': 'done', 'wos.skin': 'nebula',
-            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: on ? { 'wizard/chat-secret-requests': true } : {} }) })) localStorage.setItem(k, v);
-        }, { shell: phone ? 'phone' : 'desktop', on });
+            'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix: {} }) })) localStorage.setItem(k, v);
+        }, phone ? 'phone' : 'desktop');
         await context.route('**/*', async r => {
           const q = r.request(), u = new URL(q.url()), method = q.method(), p = u.pathname;
           if (u.origin !== origin) { entry.refused.push(q.url()); return r.abort(); }
@@ -73,7 +72,7 @@ const report = { web, cases: [] };
         await page.waitForFunction(() => (window.__wux || window.__wos) && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, null, { timeout: 30000 });
         await page.addStyleTag({ content: '#wosWelcome{display:none!important}' });
         const shot = n => page.screenshot({ path: path.join(out, `${shell}-${n}.png`) });
-        for (const [id, label] of on ? KINDS : KINDS.slice(0, 1)) {
+        for (const [id, label] of KINDS) {
           await page.evaluate(phone => phone ? __wos.openSheet('inbox') : __wux.openChatsList(), phone);
           const row = page.locator(`[data-chopen="${ROWS[id].id}"]`).filter({ visible: true }).first();
           if (phone && !await row.isVisible()) await page.evaluate(() => window.__wos.back?.());
@@ -81,7 +80,6 @@ const report = { web, cases: [] };
           const card = page.locator(`[data-action-card="secret-drop/${ROWS[id].request}"]`).filter({ visible: true }).first(); await card.waitFor({ timeout: 15000 });
           const says = words => card.filter({ hasText: words }).waitFor({ timeout: 20000 });
           assert.doesNotMatch(await page.locator('body').innerText(), /WIZARD_ACTION/, 'the line never shows as text');
-          if (!on) { await says(/isn’t installed on this Wizard/); await shot('off'); assert.deepEqual(entry.asked, [], 'off: the Service is never asked'); continue; }
           await says('Dummy API key'); assert.match(await card.innerText(), new RegExp(`${label} ✓ your agent`)); if (id === 'hermes') await shot('pending');
           assert.equal(await page.locator(`[data-action-card="secret-drop/${UNKNOWN}"]`).filter({ visible: true }).count(), 0, 'an unknown id shows nothing');
           await new Promise(r => setTimeout(r, 600)); // the thread has slid in
@@ -103,5 +101,5 @@ const report = { web, cases: [] };
       } catch (error) { entry.error = error.message; throw error; } finally { await context.close(); }
     }
   } finally { await browser.close(); fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2)); }
-  console.log(JSON.stringify(report.cases.map(({ shell, on, pass }) => ({ shell, on, pass }))));
+  console.log(JSON.stringify(report.cases.map(({ shell, pass }) => ({ shell, pass }))));
 })().catch(e => { console.error(e); process.exit(1); });
