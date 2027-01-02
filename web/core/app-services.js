@@ -441,6 +441,7 @@
    * from validated data (never app markup); taps go back to that verified document only. */
   /* Icon names are a fixed set (stroke paths on a 24 grid); `dot: true` adds a small attention dot (e.g. an account
    * that needs reconnecting). On phones each icon tool keeps a 44px tap target whatever size the skin draws it. */
+  /* `glyph` names a newer icon, `icon` the one to draw on a shell that does not have it yet. */
   const TOOL_ICONS = { prev: 'm15 5-7 7 7 7', next: 'm9 5 7 7-7 7',
     search: 'M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l5 5',
     more: 'M5 12h.5M11.75 12h.5M18.5 12h.5',   // ⋯ (wizard-os issue 1205: an app's other actions behind one button)
@@ -455,7 +456,7 @@
     const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
     return list.map(x => {
       if (!x || !/^[a-z0-9-]{1,32}$/.test(x.id || '') || x.id === TAB_TOOL || x.id === TAB_HOLD_TOOL || x.id === MENU_TOOL || !['button', 'select', 'link'].includes(x.kind)) throw fault('Invalid title-bar tool');
-      const o = { id: x.id, kind: x.kind, label: str(x.label, 60) || x.id, text: str(x.text, 16), icon: TOOL_ICONS[x.icon] ? x.icon : '', disabled: x.disabled === true, dot: x.dot === true };
+      const o = { id: x.id, kind: x.kind, label: str(x.label, 60) || x.id, text: str(x.text, 16), icon: [x.glyph, x.icon].find(i => TOOL_ICONS[i]) || '', disabled: x.disabled === true, dot: x.dot === true };
       if (x.kind === 'select') {
         if (!Array.isArray(x.options) || x.options.length > 500) throw fault('Invalid picker options');
         o.options = x.options.map(p => ({ value: str(p?.value, 64), label: str(p?.label, 60) })); o.value = str(x.value, 64);

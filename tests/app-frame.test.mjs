@@ -178,6 +178,11 @@ test('every glyph the frame draws has Agents\' ink box and line, and New message
   }
   assert.ok(Math.abs(glyphs.compose.length / ref.length - 1) < 0.15, `New message draws ${(glyphs.compose.length / ref.length).toFixed(2)}x the magnifier's line`);
 });
+test('a newer glyph is drawn when this shell has it, else the icon the app named for older ones', () => {
+  const d = tool => { const f = fixture(); f.service.titlebar.set([SEARCH, { ...NEW, ...tool }]); return box(f).children.find(c => c.dataset.slot === 'action')._html; };
+  assert.equal(d({ glyph: 'tagplus' }), d({ icon: 'tagplus' })); assert.notEqual(d({ glyph: 'tagplus' }), d({}));
+  assert.equal(d({ glyph: 'not-yet' }), d({}));
+});
 test('standalone: tabs go to Agents\' tab bar, as in a window', () => {
   const f = fixture({ standalone: true }); assert.equal(f.service.tabs.set(TABS), true);
   assert.ok(f.win.children.some(c => c.className === 'ch-pdock wapp-tabs'));
