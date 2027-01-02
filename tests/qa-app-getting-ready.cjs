@@ -8,6 +8,7 @@
 //   slow         503 for good: after a while it says so, with Try again; then the app answers and it opens
 //   missing      not installed: "Install the Importer", which installs it and opens it
 //   missing-off  not installed and the App Store can't be reached: the tap leads to "Connect Tailscale first"
+//   missing-refused  the install itself is refused: the same; missing-down: the App Store is down, in its own words
 //   narrow       refused, in a phone-size desktop window; phone: refused, in the phone shell; phone-missing
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-app-getting-ready.cjs (~4 min; slow is 2)
 const assert = require('node:assert/strict');
@@ -16,7 +17,7 @@ const { chromium } = require('../tools/qa-playwright.cjs');
 const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
 const origin = 'http://127.0.0.1:8796', prefix = '/wizard-os-home/', own = 'https://wizard-5.example.ts' + '.net', signin = 'https://login.tailscale.com/a/qa3467';
 const web = process.env.QA_WEB || path.join(__dirname, '..', 'web'), out = process.env.QA_OUT || path.join(__dirname, '..', 'getting-ready-evidence');
-const CASES = (process.env.QA_CASES || 'refused,no-setup,recovers,missing,missing-off,narrow,phone,phone-missing,slow').split(',');
+const CASES = (process.env.QA_CASES || 'refused,no-setup,recovers,missing,missing-off,missing-refused,missing-down,narrow,phone,phone-missing,slow').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = `wizard_${now - 120e3}_aaaaaaaaaaaa`;
@@ -41,9 +42,10 @@ async function runCase(browser, name) {
         if (p.endsWith('/start')) box.phone = 'signin';
         return json({ step: box.phone, this_device: 'wizard-5', phones: [], ...(box.phone === 'signin' ? { auth_url: signin } : {}), ...(box.phone === 'serving' ? { wizard_url: own } : {}) });
       }
-      if (p === prefix + 'store-data/wizard/v1/index/search') return name === 'missing-off' ? json({ error: 'not_found' }, 404) : json({ apps: [LISTED], next_offset: null });
+      if (p === prefix + 'store-data/wizard/v1/index/search') return name === 'missing-off' || name === 'missing-down' ? json({ error: 'no' }, name === 'missing-off' ? 404 : 502) : json({ apps: [LISTED], next_offset: null });
       if (p === prefix + 'store-install/importer') {
         const selection = { source: LISTED.source, repo: LISTED.repo, commit: LISTED.commit, operation: 'install' };
+        if (method === 'POST' && name === 'missing-refused') return json({ error: 'store installs need Tailscale (no owner login known)' }, 403);
         if (method === 'POST') { assert.deepEqual(q.postDataJSON(), selection); box.installAt = Date.now(); return json({ state: 'installing', selection }, 202); }
         if (!box.installAt) return json({ error: 'no job' }, 404);
         box.installed = Date.now() - box.installAt > 4000;
@@ -115,7 +117,11 @@ async function runCase(browser, name) {
       assert.equal(await button().innerText(), 'Install the Importer');
       await button().click(); await says(/Installing/, 'installing'); await shot('2-installing');
       await says(/^Importer$/, 'the installed app opens', 40000);
-    } else if (name === 'missing-off') {
+    } else if (name === 'missing-down') {
+      await says(/isn’t installed/, 'the reason'); await button().click();
+      const t = await says(/Couldn’t install the Importer/, 'an outage is not a refusal');
+      assert.match(t, /unavailable right now/); assert.doesNotMatch(t, /Tailscale/);
+    } else if (name === 'missing-off' || name === 'missing-refused') {
       await says(/isn’t installed/, 'the reason'); await button().click();
       await says(/Connect Tailscale first/, 'the Store needs Tailscale'); await shot('1-store-needs-tailscale');
     } else if (name === 'slow') {

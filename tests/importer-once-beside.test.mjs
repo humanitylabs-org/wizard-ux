@@ -25,7 +25,7 @@ function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importe
     if (url === '/wizard/v1/ui-preferences/seed') { const seeded = !('importer-beside-once' in migrations); migrations['importer-beside-once'] = true; return { ok: true, json: async () => ({ seeded }) }; }
     return { ok: pageOk, status };
   };
-  const win = { WizCore: {}, location: { href: 'https://box.test/wizard-os-home/desktop.html', origin: 'https://box.test' },
+  const win = { WizCore: {}, location: { href: 'http://127.0.0.1:8796/wizard-os-home/desktop.html', origin: 'http://127.0.0.1:8796', hostname: '127.0.0.1', protocol: 'http:' },
     WosSkinHost: { routeOpen: () => false } };
   const unref = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
   const ctx = vm.createContext({ window: win, location: win.location, document: doc, fetch, URL, AbortSignal, setTimeout: unref, clearTimeout, Promise, JSON, Object, Date, addEventListener: () => {}, console });

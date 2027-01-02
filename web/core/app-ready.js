@@ -9,6 +9,7 @@
 (() => {
   'use strict';
   const READY = 'core/app-getting-ready.html', SOURCE = 'wizard-getting-ready', SLOW = 90e3, REFUSED = [401, 403];
+  const ownAddress = () => /\.ts\.net$/.test(location.hostname);   // the Wizard's Tailscale address
   const isReady = u => typeof u === 'string' && u.includes(READY);
   // The app page's HTTP status, 0 when nothing answered.
   async function probe(url) {
@@ -46,7 +47,7 @@
         ? { title: 'One more switch in Tailscale', text: 'Turn on HTTPS certificates, so your Wizard gets its own secure address.', action: 'Turn on HTTPS', act }
         : { title: 'Almost there', text: 'Setting up your Wizard’s secure address…', busy: true };
       if (c?.on && v.origin && v.origin !== location.origin) return { title: 'Tailscale is connected', text: `Open Wizard at its own address, ${new URL(v.origin).host}, to use ${the(name)}.`, action: 'Open Wizard there', act };
-      if (/\.ts\.net$/.test(location.hostname)) return { title: `${name} can’t open here`, text: 'Your Wizard refused to open it on this device. Check that this device is signed in to Tailscale as this Wizard’s owner.', ...retry };
+      if (ownAddress() || location.protocol === 'https:') return { title: `${name} can’t open here`, text: 'Your Wizard refused to open it on this device. Check that this device is signed in as this Wizard’s owner.', ...retry };
       return { title: 'Connect Tailscale first', text: `${why} On the computer running your Wizard, run “sudo tailscale up” and open the sign-in link it prints. Then run “wam links” and “wam store-data”, and open Wizard at its Tailscale address.`, ...retry };
     }
     // What the page shows now; {} = its own "is getting ready…".
@@ -54,13 +55,14 @@
       const s = waitOf(id), name = nameOf(id), install = () => void installApp(id, name);
       if (s.installing || (!s.failed && installing(id))) return { title: `Installing ${the(name)}…`, text: 'It opens right here by itself when it’s done.', busy: true };
       if (s.failed) {
-        const view = s.store ? refusedView(id, name, 'Installing needs the App Store, which opens only at your Wizard’s own private address.') : {};
-        return view.title && view.action !== 'Try again' ? view : { title: view.title || `Couldn’t install ${the(name)}`, text: view.title ? view.text : s.failed, action: 'Try again', act: install };
+        if (!s.store) return { title: `Couldn’t install ${the(name)}`, text: s.failed, action: 'Try again', act: install };
+        const view = refusedView(id, name, 'Installing needs the App Store, which opens only at your Wizard’s own private address.');
+        return view.action === 'Try again' ? { ...view, act: install } : view;
       }
       if (s.missing) return { title: `${name} isn’t installed`, text: 'Install it from the App Store. It opens right here when it’s done.', action: `Install ${the(name)}`, act: install };
       const slow = Date.now() - s.since > SLOW, app = listed(id);
       // Running, and the box has no page for it at this address: the same reason as a refusal (welcome.js pageless).
-      const pageless = slow && app && !app.url && (app.status == null || app.status === 'running');
+      const pageless = slow && !ownAddress() && app && !app.url && (app.status == null || app.status === 'running');
       if (s.refused > 1 || pageless) return refusedView(id, name, `${name} opens only at your Wizard’s own private address.`);
       if (slow) return { title: `${name} is taking longer than usual`, text: s.status ? `It’s installed, but it isn’t answering (error ${s.status}).` : 'Your Wizard hasn’t opened it yet.', action: 'Try again', act: () => again(id) };
       return {};
@@ -83,7 +85,7 @@
       Object.assign(s, { installing: true, failed: '', store: false }); tell(id);
       try {
         const base = new URL('./', document.baseURI), m = await import(new URL('store/store-install.js', base).href);
-        const release = await m.listedRelease(id, { base }).catch(e => { s.store = true; throw e; });
+        const release = await m.listedRelease(id, { base });
         host.C.installs?.start?.({ id, job: release.id, name });   // the Apps column shows it, and a reload keeps following it
         await m.installRelease({ ...release, operation: 'install' }, { base });
         await host.C.refreshApps?.();
@@ -91,6 +93,8 @@
         host.log?.('installed:' + id);
       } catch (e) {
         s.failed = String(e?.message || 'The install did not finish.');
+        // No Store at this address (no route, or the App Manager can't tell who the owner is); an outage keeps its own words.
+        s.store = !ownAddress() && [...REFUSED, 404].includes(e?.status);
         host.log?.('install-failed:' + id);
       } finally { Object.assign(s, { installing: false, since: Date.now() }); tell(id); s.wake?.(); }
     }
