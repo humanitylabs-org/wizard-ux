@@ -437,7 +437,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             const keep = n => assert.equal(entry.writes.slice(n).filter(x => !/thread-seen|channels\/read/.test(x.path)).length, 0, 'nothing was changed');
             if (AIAPPS) { await tapAt('.ch-list .ch-ppill[data-chpill="inbox"]'); await right('.ch-list [data-chopen="qa-trip"]'); S.inbox = await menu(); await shot('h0-inbox'); await shut(); } // (the Desks view has no Inbox tab)
             await threadsOf('trip'); const words = (await thread()).wide ? 'half a thought' : ''; if (words) await seen('.ch-pjp .ch-compose textarea').fill(words); const was = await here(); let n = entry.writes.length; await shot('h1-threads');
-            await right(ROW('qa-trip')); await shot('h2-menu'); S.menu = await menu(); if (S.inbox) assert.deepEqual(S.menu, S.inbox, 'the same menu as in Inbox'); assert.ok(S.menu.some(x => /^Remove from project · .*Trip/.test(x)) && S.menu.includes('Move to project…'), S.menu.join(' | ')); assert.deepEqual(await here(), was, 'the chat did not open');
+            await right(ROW('qa-trip')); await shot('h2-menu'); S.menu = await menu(); if (await seen('.ch-pj-wide').count()) assert.ok(await page.evaluate(() => { const on = s => [...document.querySelectorAll(s)].find(n => n.getClientRects().length).getBoundingClientRect(); return on('.ch-sheet-b').left >= on('.ch-pjside').left - 24; }), 'the menu stands over the Threads panel'); if (S.inbox) assert.deepEqual(S.menu, S.inbox, 'the same menu as in Inbox'); assert.ok(S.menu.some(x => /^Remove from project · .*Trip/.test(x)) && S.menu.includes('Move to project…'), S.menu.join(' | ')); assert.deepEqual(await here(), was, 'the chat did not open');
             await shut(); assert.equal(await page.evaluate(() => document.activeElement?.dataset.pjthread), 'qa-trip', 'Escape returns to the row'); keep(n); assert.deepEqual(await here(), was);
             await page.keyboard.press('Shift+F10'); await nap(400); assert.deepEqual(await menu(), S.menu, 'Shift+F10 opens it'); await shot('h3-keys');
             // a click outside: beside the menu in the pane, and on the list next to it
@@ -485,8 +485,7 @@ const ON = (process.env.QA_SWITCH || 'on') !== 'off', NARROW = process.env.QA_NA
             await wait(ids, l => l.length && !l.includes('qa-both'), 'moved out'); await threadsOf('research'); await wait(ids, l => l.includes('qa-both'), 'and in');
             // a tap still opens the chat, also right after a menu closed; Back is the project
             await press(ROW('qa-both')); await shut(); await tapAt(ROW('qa-both')); await wait(thread, t => t && !t.pj && t.msgs.some(m => /hotel near/.test(m)), 'a tap opens it'); await back(); await wait(thread, t => t?.pj && /Research/.test(t.box), 'Back is the project');
-            // the menu's card opens it too
-            await tab('threads'); await press(ROW('qa-both')); await tapAt('.ch-sheet .ch-peek'); await wait(thread, t => t && !t.pj && t.msgs.some(m => /hotel near/.test(m)), 'the card opens it'); await back(); await wait(thread, t => t?.pj, 'Back is the project'); await tab('threads');
+            await tab('threads');
             // Archive shows on the page at once, not at the next list read
             await threadsOf('trip'); await press(ROW('qa-old1')); await tapAt('.ch-sheet [data-rsact="done"]'); S.archived = (await thread()).groups; await shot('h7-archived'); assert.ok(S.archived.some(g => /^Done ?1.*Trip note 2/.test(g)), S.archived.join(' | '));
             // a routed agent's project: that agent's chat
