@@ -56,13 +56,14 @@
   const why = e => WHY[e?.code] || 'That didn’t work. Your AI is as it was. Try again.';
   // The box has no levels (an older Agent Service, or its switch is off there): nothing was refused.
   const absent = e => e?.status === 404 || e?.code === 'access_levels_off';
-  // A pick without a clear answer (a timeout, a proxy's 502) may have been made: the box says which AI it is now.
+  // Only a refusal (4xx, or one WHY knows) is a clear no. After a timeout, a lost line or a 5xx the pick may have been
+  // made: the box says which AI it is now.
   async function unclear(e, level, ai) {
-    if (e.code || absent(e)) throw e;
+    if (absent(e) || Object.hasOwn(WHY, e.code) || (e.status >= 400 && e.status < 500)) throw e;
     const now = await ask(STATE).catch(() => null);
     if (now?.levels?.find(l => l.level === level)?.ai?.id === ai) return now;
     S.doc = now; S.down = !now; S.at = Date.now();
-    throw Object.assign(e, { code: 'unclear' });
+    throw Object.assign(Error('unclear'), { code: 'unclear' });
   }
   async function pick(level, ai) {
     S.turn++;
@@ -125,7 +126,7 @@
     if (c.gone || (c.doc && !OPEN.includes(c.doc.status))) return;
     c.timer = setTimeout(() => { c.timer = 0; if (on() && onScreen(id)) readCard(id, true); }, c.doc?.status === 'waiting' ? FRESH_MS : LIVE_MS);
   }
-  const appName = id => window.WizCore?.apps?.()?.find?.(a => a?.id === id)?.name || id;
+  const appName = id => { for (const k of ['mobile', 'desktop']) { const a = window.WizCore?.apps?.(k)?.APPS?.find(x => x?.id === id); if (a?.name) return a.name; } return id; };
   const DOES = { start: a => `Start ${a}`, stop: a => `Stop ${a}`, restart: a => `Restart ${a}`, update: a => `Update ${a}`, 'start-all': () => 'Start every app', 'runtipi-restart': () => 'Restart the app system' };
   const MEANS = { stop: 'It stays off until you start it again.', restart: 'It is away for a moment.', update: 'It is away while it updates.', 'runtipi-restart': 'All your apps are away for a few minutes.' };
   const OVER = { running: ['', 'Working on it…'], done: ['ok', '✓ Done'], failed: ['no', 'It didn’t work'], declined: ['no', 'You said no. Nothing ran.'], expired: ['no', 'Expired. Nothing ran.'] };

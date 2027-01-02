@@ -20,12 +20,12 @@ function shell({ on = true, answer } = {}) {
   const ctx = vm.createContext({ document, location: new URL('https://box.test/wizard-os-home/'), URL, Error, console, AbortController, Event, dispatchEvent() {}, addEventListener() {}, CSS: { escape: String },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length; }, clearTimeout() {}, WosSettings: { register: f => features.push(f), refresh() {} },
-    WizCore: { apps: () => [{ id: 'wizard-mail', name: 'Mail' }] },
-    fetch: async (url, init = {}) => { const row = { url, method: init.method || 'GET', body: init.body && JSON.parse(init.body) }; asked.push(row); const r = answer(row); if (!r) throw Error('offline'); return { ok: (r.status || 200) < 400, status: r.status || 200, json: async () => r.body }; } });
+    WizCore: { apps: k => ({ APPS: k === 'mobile' ? [{ id: 'wizard-mail', name: 'Mail' }] : [] }) }, // the real one's shape (core/apps.js appsFor)
+    fetch: async (url, init = {}) => { const row = { url, method: init.method || 'GET', body: init.body && JSON.parse(init.body) }; asked.push(row); const r = answer(row); if (!r) throw Error('offline'); if (r.hang) return new Promise((_, no) => init.signal.addEventListener('abort', () => no(init.signal.reason))); return { ok: (r.status || 200) < 400, status: r.status || 200, json: async () => r.body }; } });
   ctx.window = ctx;
   for (const f of ['web/core/action-cards.js', 'web/core/access-levels.js']) vm.runInContext(read(f), ctx);
   const [feature] = features;
-  return { ctx, asked, feature, page: async () => { feature.html(); await wait(); return feature.html(); },
+  return { ctx, asked, feature, timers, page: async () => { feature.html(); await wait(); return feature.html(); },
     tap: async spec => { const r = feature.act({}, { closest: () => ({ dataset: { alPick: spec } }) }); await wait(); return r; } };
 }
 const row = (html, name) => html.slice(html.indexOf(`data-al-level="${name}"`)).split('</section>')[0];
@@ -90,6 +90,15 @@ test('a pick with no clear answer: the box is asked which AI it is, never said t
   assert.match(h, /isn’t answering/); assert.deepEqual(picked(h), [], 'no AI is named while the box is silent');
 });
 
+test('a pick that times out may have been made too: the box is asked', async () => {
+  let made = true, hung = false;
+  const s = shell({ answer: r => { if (r.method === 'POST') { hung = true; return { hang: true }; } return { body: state({ levels: state().levels.map(l => hung && made && l.level === 'app-access' ? { ...l, ai: GPT } : l) }) }; } });
+  await s.page();
+  const late = async spec => { s.timers.length = 0; await s.tap(spec); s.timers.find(t => t.ms === 120000).run(); await wait(); return s.feature.html(); };
+  let h = await late('app-access:chatgpt'); assert.deepEqual(picked(h), ['app-access:chatgpt']); assert.doesNotMatch(h, /role="alert"/);
+  made = false; h = await late('app-access:tinfoil'); assert.deepEqual(picked(h), ['app-access:claude']); assert.match(h, /role="alert">No clear answer/);
+});
+
 test('an older box, and one that does not answer, say so', async () => {
   assert.match(await shell({ answer: () => ({ body: { on: false } }) }).page(), /Update this Wizard/);
   assert.match(await shell({ answer: () => null }).page(), /isn’t answering/);
@@ -138,6 +147,17 @@ test('the Welcome asks for the assistant’s AI only, a private one first, and m
   const w = await welcome({ answer: () => ({ status: 200, body: state() }) });
   assert.equal(w.title(), 'Which AI should be your assistant?'); assert.deepEqual(w.order(), ['wizard-tinfoil', 'wizard-claude', 'wizard-chatgpt']);
   await w.sign('wizard-claude', 'anthropic'); assert.deepEqual(w.picks, [{ level: 'app-access', ai: 'claude' }]); assert.notEqual(w.title(), 'Which AI should be your assistant?');
+});
+
+test('the Welcome: Back right after a pick; the AI in use is marked and the other one can be picked again', async () => {
+  const w = await welcome({ answer: () => ({ status: 200, body: state() }) });
+  const pick = async (app, slug) => { const n = w.picks.length; w.d.press('provider', { app }); w.d.box.providers.push({ slug, authenticated: true }); for (let i = 0; i < 60 && w.picks.length === n; i++) await w.d.advance(250); };
+  await pick('wizard-claude', 'anthropic');
+  const again = () => { w.d.press('back'); return Object.fromEntries([...w.d.html().matchAll(/data-app="([^"]+)"( disabled)?>.*?<\/button>/g)].map(m => [m[1], [!!m[2], /Your assistant<|Connected</.exec(m[0])?.[0].slice(0, -1) || '']])); };
+  assert.deepEqual(again()['wizard-claude'], [true, 'Your assistant']);
+  await pick('wizard-tinfoil', 'wizard-tinfoil'); const now = again();
+  assert.deepEqual(now['wizard-tinfoil'], [true, 'Your assistant']); assert.deepEqual(now['wizard-claude'], [false, 'Connected']);
+  await pick('wizard-claude', 'anthropic'); assert.deepEqual(w.picks.map(p => p.ai), ['claude', 'tinfoil', 'claude']);
 });
 
 test('the Welcome: a refusal keeps the question with why; a box without levels goes on', async () => {

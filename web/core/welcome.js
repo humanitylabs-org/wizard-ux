@@ -103,7 +103,7 @@
   // offered: this Welcome shows the Private AI step (decided when it opens); solo: opened for that step alone (Settings).
   // skipped: Skip for now with nothing connected; linked: providers connected in this Welcome.
   let offered = false, solo = false, skipped = false, offerBusy = '', offerError = '';
-  const linked = new Set();
+  const linked = new Set(); let assistant = ''; // assistant: the AI picked for it here (access levels)
   const offerDue = () => sfFirst() && !pf?.private_agent && !pf?.offer;
   async function offerPost(choice) {
     const r = await fetch(PF_STATE, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ offer: choice }), signal: tsig(8000) });
@@ -308,8 +308,8 @@
   const levelAi = p => ({ id: p.app.replace('wizard-', ''), name: p.name, private: p.app === PRIVATE });
   function paintLevelAI(L) {
     const all = PROVIDERS.filter(p => p.app === PRIVATE).concat(PROVIDERS.filter(p => p.app !== PRIVATE));
-    const choice = p => { const done = linked.has(p.app), busy = installing === p.app;
-      return `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing || done ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">${esc(p.name)}${done ? ' <span class="wl-tag soft">Connected</span>' : p.app === PRIVATE ? ' <span class="wl-tag">Recommended</span>' : ''}<span class="wl-sub">${esc(busy ? 'Installing…' : L.sees('app-access', levelAi(p)))}</span></span></button>`; };
+    const choice = p => { const done = linked.has(p.app), busy = installing === p.app, mine = assistant === p.app;
+      return `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing || mine ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">${esc(p.name)}${mine ? ' <span class="wl-tag soft">Your assistant</span>' : done ? ' <span class="wl-tag soft">Connected</span>' : p.app === PRIVATE ? ' <span class="wl-tag">Recommended</span>' : ''}<span class="wl-sub">${esc(busy ? 'Installing…' : L.sees('app-access', levelAi(p)))}</span></span></button>`; };
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1" data-wl-levels>Which AI should be your assistant?</h2><p>Your assistant works with your apps. You can switch its AI any time in Settings › AI.</p></header>
       <div class="wl-choices">${all.map(choice).join('')}</div>
       ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}${linked.size ? '<button type="button" class="wl-primary" data-wl="next">Continue</button>' : '<button type="button" class="wl-skip" data-wl="skip-ai">Skip for now</button>'}`;
@@ -542,6 +542,7 @@
           if (!el || el !== mine || step !== at || provider !== chosen) return;
           log('assistant:' + (failed ? failed.code || 'failed' : chosen));
           if (failed) { connected = false; provider = null; installError = L.why(failed); paint(); return; }
+          assistant = chosen;
         }
         connected = true; if (!solo) write('ai'); linked.add(chosen); log('connected'); paint(false);
         // Standard first's Set up private AI: the private agent is ready, so the Welcome goes on (Settings: it closes).
@@ -560,7 +561,7 @@
     // Standard first: the Private AI step on its own (Settings › Privacy), or once after Connect your AI. A box whose AI
     // was connected before the Welcome (a Mac's setup) starts at it instead of the skin.
     solo = at === 'private';
-    offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear();
+    offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear(); assistant = '';
     // A first-run Welcome (Connect your AI first, too) arms the private-data watch: the offer follows the first private data.
     if (!reconnect && !solo && H) privateDataWatch(H, true);
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();
