@@ -310,6 +310,15 @@ test('start shows a live progress banner; the finish replaces it once, whoever b
   }
 });
 
+test('a size the server never said is no size: no number, never 100% from the first byte', async () => {
+  const r = await started([moving({ got: 5000, size: 5000 })]);      // what phone apps before 0.10.148 send
+  assert.equal(says(running(r.body)[0]), 'Downloading…App.apk');
+  r.itemsRef[0] = moving({ got: 5000, size: -1 }); await r.poll();
+  assert.equal(says(running(r.body)[0]), 'Downloading…App.apk');
+  r.itemsRef[0] = moving({ status: 'gone', size: -1 }); await r.poll();   // cancelled from Android's tray
+  assert.equal(running(r.body).length, 0); assert.deepEqual(r.toasts, []); assert.equal(ended(r.body).length, 0);
+});
+
 test('a download that breaks off without an event says so once, and one taken off the list just leaves', async () => {
   let r = await started(); r.itemsRef[0] = moving({ status: 'failed' }); await r.poll();
   pushEv(r.window, { type: 'failed', item: { id: '30' } }); await flush();

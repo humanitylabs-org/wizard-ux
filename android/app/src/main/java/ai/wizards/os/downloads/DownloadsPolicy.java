@@ -40,7 +40,8 @@ public final class DownloadsPolicy {
         public JSONObject toJson() {
             try {
                 return new JSONObject().put("id", String.valueOf(id)).put("name", name).put("mime", mime)
-                        .put("size", total >= 0 ? total : (got > 0 ? got : -1)).put("got", got)
+                        .put("size", total >= 0 ? total : !inFlight() && got > 0 ? got : -1) // unknown while it runs: never "100%"
+                        .put("got", got)
                         .put("status", status).put("started", started).put("finished", finished);
             } catch (JSONException e) { throw new IllegalStateException(e); }
         }
@@ -134,7 +135,7 @@ public final class DownloadsPolicy {
      * background) gets Wizard's own quiet tray note, so its finish is never silent. One the page heard needs none.
      */
     public static boolean awayNotice(Item it, boolean pageListening) {
-        return it != null && it.quiet && !pageListening && !it.inFlight();
+        return it != null && it.quiet && !pageListening && !it.inFlight() && !"gone".equals(it.status); // gone: the owner cancelled it
     }
 
     private static List<String> splitParams(String h) {

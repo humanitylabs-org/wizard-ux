@@ -67,6 +67,15 @@ final class DownloadProgressScenario {
             assertEquals("saved by Android's download manager", DownloadManager.STATUS_SUCCESSFUL, status(c, FILE));
             assertTrue("Android adds no \"complete\" notification of its own", waitTray(false, 10_000));
 
+            // Cancelled from Android's side (its tray's Cancel): Wizard's banner goes, and nothing calls it a failure.
+            tap(device, 0.15f);
+            assertNotNull("the second download runs; the box saw " + box.seen, waitPage(device, "%", 40_000));
+            removeRunning(c);
+            long end = SystemClock.uptimeMillis() + 10_000;
+            while (shown("%") != null && SystemClock.uptimeMillis() < end) SystemClock.sleep(200);
+            assertNull("the banner of a cancelled download goes", shown("%"));
+            assertNull("a cancelled download is not a failed one", waitPage(device, "Couldn’t download", 2_000));
+
             tap(device, 0.45f);
             assertNotNull("a refused file says so; the box saw " + box.seen, waitPage(device, "Couldn’t download " + REFUSED, 60_000));
             QaShot.log(device, c, TAG, "refused");
@@ -98,13 +107,25 @@ final class DownloadProgressScenario {
     private static Rect waitPage(UiDevice device, String text, long ms) throws InterruptedException {
         long end = SystemClock.uptimeMillis() + ms;
         while (SystemClock.uptimeMillis() < end) {
-            Rect at = QaPage.shows(a -> a instanceof MainActivity && !(a instanceof AppSessionActivity), text);
+            Rect at = shown(text);
             if (at != null) return at;
             UiObject2 wait = device.findObject(By.res("android:id/aerr_wait"));
             if (wait != null) wait.click();
             SystemClock.sleep(200);
         }
         return null;
+    }
+
+    private static Rect shown(String text) throws InterruptedException {
+        return QaPage.shows(a -> a instanceof MainActivity && !(a instanceof AppSessionActivity), text);
+    }
+
+    private static void removeRunning(Context c) {
+        DownloadManager dm = c.getSystemService(DownloadManager.class);
+        try (Cursor q = dm.query(new DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_RUNNING | DownloadManager.STATUS_PENDING | DownloadManager.STATUS_PAUSED))) {
+            assertTrue("one download runs", q != null && q.moveToFirst());
+            dm.remove(q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)));
+        }
     }
 
     private static int status(Context c, String name) {

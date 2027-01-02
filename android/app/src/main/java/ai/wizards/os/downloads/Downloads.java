@@ -206,8 +206,8 @@ public final class Downloads {
         }
         for (DownloadsPolicy.Item i : items) {
             if (seen.contains(i.id) || !(i.inFlight() || "done".equals(i.status))) continue;
-            // DownloadManager no longer knows it: removed in the system Downloads app, or cancelled elsewhere.
-            i.status = i.inFlight() ? "failed" : "gone";
+            // DownloadManager no longer knows it: cancelled from Android's tray, or removed in the system Downloads app. Not a failure.
+            i.status = "gone";
             if (i.finished == 0) i.finished = System.currentTimeMillis();
             changed = true;
         }

@@ -51,11 +51,22 @@ public class DownloadsPolicyTest {
         DownloadsPolicy.Item running = item(6, "running", 1);
         running.quiet = true;
         assertFalse(DownloadsPolicy.awayNotice(running, false));
+        DownloadsPolicy.Item cancelled = item(8, "gone", 1);
+        cancelled.quiet = true;
+        assertFalse(DownloadsPolicy.awayNotice(cancelled, false)); // cancelled from the tray: no "Downloaded"
         // quiet survives the saved list but is never sent to the page
         List<DownloadsPolicy.Item> l = new ArrayList<>();
         DownloadsPolicy.Item q = item(7, "done", 2); q.quiet = true; l.add(q);
         assertTrue(DownloadsPolicy.parse(DownloadsPolicy.serialize(l)).get(0).quiet);
         assertFalse(new JSONObject(DownloadsPolicy.listJson(l)).getJSONArray("items").getJSONObject(0).has("quiet"));
+    }
+
+    @Test public void aRunningDownloadOfUnknownSizeSendsNoSize() throws Exception { // or the page would show 100% from the first byte
+        DownloadsPolicy.Item it = item(9, "running", 1);
+        it.total = -1; it.got = 5000;
+        assertEquals(-1, it.toJson().getLong("size"));
+        it.status = "done";
+        assertEquals(5000, it.toJson().getLong("size"));
     }
 
     @Test public void savedNamesAreSafeOnDisk() {

@@ -96,8 +96,10 @@
     if (!it || typeof it !== 'object') return null;
     const id = String(it.id ?? ''); if (!/^\d{1,18}$/.test(id)) return null;
     const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    // Phone apps before 0.10.148 send the bytes so far as the size while the server hasn't said it: that is no size yet.
+    const size = num(it.size) > 0 && !(inFlight(it) && num(it.size) <= num(it.got)) ? num(it.size) : -1;
     return { id, name: String(it.name || 'download').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 120), mime: String(it.mime || '').slice(0, 100),
-      size: num(it.size) > 0 ? num(it.size) : -1, got: Math.max(0, num(it.got)), status: STATUS.has(it.status) ? it.status : 'pending',
+      size, got: Math.max(0, num(it.got)), status: STATUS.has(it.status) ? it.status : 'pending',
       started: num(it.started), finished: num(it.finished) };
   }
   async function read() {
