@@ -12,11 +12,13 @@ const sent = readFileSync(new URL('../web/core/chats-sent.js', import.meta.url),
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // The real pill bar, Sent body, Archived row and alert strip in one context.
-function part({ rows = [], alerts = [], shell = 'phone', pd = '', two = false } = {}) {
+function part({ rows = [], alerts = [], shell = 'phone', pd = '', two = false, channels = [] } = {}) {
   const document = { documentElement: { dataset: { shell } } };
   const ctx = { document, two, window: { WizCore: {} }, esc, clip: (s, n) => String(s).slice(0, n), chatVars: { secOpen: {} },
     olderShows: () => false, stGroups: st => st.groups, stRow: g => `<a data-k="${g.key}"${g.working ? ' data-w' : ''}></a>`,
-    LIVE: { searchRows: () => rows, sessionsFor: () => rows.filter(r => !r.old), agentInbox: { privateDefault: () => pd, alerts: a => alerts.filter(r => r.agent === a) } } };
+    LIVE: { searchRows: () => rows, sessionsFor: () => rows.filter(r => !r.old), agentInbox: { privateDefault: () => pd, alertState: () => ({ records: alerts }), alerts: a => alerts.filter(r => r.agent === a) }, session: id => (id === 'chat1' ? { id } : null), chanStore: { state: () => ({ channels }) } },
+    went: [], elOf: () => null, closeRowSheet() {}, csGo: (w, to) => ctx.went.push('list ' + to), openChat: (w, id) => ctx.went.push('chat ' + id), toast: (i, t) => ctx.went.push(t) };
+  ctx.window.WizLinks = { follow: (src, link) => { ctx.went.push(link); return true; } };
   ctx.window.document = document;
   vm.createContext(ctx);
   vm.runInContext(`${between(sent, 'window.WizCore.pillBar = window.WizCore.pillBar || (() => {', 'window.WizCore.chatsParts.sent')}
@@ -29,7 +31,7 @@ function part({ rows = [], alerts = [], shell = 'phone', pd = '', two = false } 
     ${between(sent, '  topTabs.pills = function', '  const SENT_BUSY')}
     ${between(sent, '  const ST_ARCH', '\n')}
     ${fnBlock(sent, '  function stBody(st) {')}
-    this.topTabs = topTabs; this.stBody = stBody;`, ctx);
+    this.topTabs = topTabs; this.stBody = stBody; this.alertOpen = alertOpen; this.stripOpen = stripOpen;`, ctx);
   return ctx;
 }
 const GROUPS = [{ key: 'done1', working: false }, { key: 'run1', working: true }, { key: 'done2', working: false }, { key: 'run2', working: true }];
@@ -78,4 +80,16 @@ test('the urgent alert strip: only while an alert waits for the main agent; it n
   // A box whose default agent is private: its alert records keep that agent's id and still make the strip, newest first.
   const priv = part({ pd: 'private', alerts: [{ ...at('p', 'Private alert'), agent: 'private', updatedAt: 9 }, { ...at('m', 'Main alert'), updatedAt: 5 }] }).topTabs.alertStrip();
   assert.match(priv, /2 urgent alerts · Private alert/);
+});
+
+test('a tap opens the alert at its source: main agent and every routed kind, with and without an Alerts list (wizard-os#2046)', () => {
+  for (const [agent, kind] of [['hermes', 'main'], ['host-ops', 'host profile'], ['box', 'container'], ['locked', 'restricted']]) {
+    const c = part({ alerts: [{ id: 'a', agent, title: 'Invoice', link: '/mail/?message=7' }, { id: 'b', agent, title: 'Chat', thread: 'chat1' }, { id: 'c', agent, title: 'No source' }] });
+    for (const id of 'abc') c.alertOpen({ id: 'w' }, id);
+    assert.deepEqual([...c.went], ['/mail/?message=7', 'chat chat1', 'Couldn\u2019t open it'], kind);
+  }
+  const strip = (id, many = false) => ({ dataset: { chalstrip: id }, hasAttribute: () => many });
+  const list = [{ id: 'chan1', kind: 'alerts', agent: 'hermes' }], mail = { id: 'a', agent: 'hermes', title: 'Invoice', link: '/mail/?message=7' };
+  for (const channels of [[], list]) { const c = part({ channels, alerts: [mail] }); c.stripOpen({ id: 'w' }, strip('a')); assert.deepEqual([...c.went], ['/mail/?message=7'], 'the alert itself'); }
+  const many = part({ channels: list, alerts: [mail, { ...mail, id: 'b' }] }); many.stripOpen({ id: 'w' }, strip('a', true)); assert.deepEqual([...many.went], ['list #chan1'], 'several: the list');
 });

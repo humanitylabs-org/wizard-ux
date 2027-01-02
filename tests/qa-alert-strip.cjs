@@ -74,7 +74,7 @@ async function boot(browser, size, scene, errors) {
   });
   const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', e => errors.push(e.message));
   const inbox = async () => { // (each time as on a device that never opened Wizard: no window, list or dismissal remembered here)
-    if (page.url().startsWith(origin)) await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    if (page.url() !== 'about:blank') await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.goto('about:blank');
     await page.goto(origin + prefix + (desk ? 'desktop.html' : 'index.html?phone'));
     await page.waitForFunction(d => (d ? window.__wux : window.__wos) && !window.WosWelcome?.active && window.WosExperience?.state.tweaks.length && !window.WosExperience.state.busy, desk, { timeout: 30000 });

@@ -289,6 +289,8 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     return `<div class="ch-alstrip" role="group" aria-label="Urgent alert" data-morph-key="alstrip"><button type="button" class="ch-alstrip-o" data-chalstrip="${esc(r.id)}"${list.length > 1 ? ' data-many' : ''} aria-label="${esc(`Urgent alert: ${text}. Open`)}">${IST_WARN}<span class="ch-alstrip-t">${esc(clip(text, 120))}</span>${IST_CHEV}</button>`
       + `<button type="button" class="ch-alstrip-x" data-chaldismiss="${esc(r.id)}" aria-label="${esc(`Dismiss alert: ${t}`)}" title="Dismiss">${IST_X}</button></div>`;
   };
+  // (any agent's: another agent's Alerts list has its own records)
+  const alertOf = id => LIVE.agentInbox?.alertState?.().records.find(r => r.id === id);
   // An alert's source: its link (an app's page, a chat, a web page), else its chat. canOpen: it has one.
   const alertCanOpen = r => !!r && !!(r.link || (r.thread && LIVE.session?.(r.thread)));
   function alertGo(w, r, src) {
@@ -296,10 +298,15 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     if (r.link) return window.WizLinks?.follow?.(src, r.link) === true;
     openChat(w.id, r.thread); return true;
   }
+  // Open on one alert: a title in an Alerts list, or the sheet.
+  function alertOpen(w, id) {
+    const r = alertOf(id); closeRowSheet?.();
+    if (!alertGo(w, r, elOf(w.id))) toast('!', 'Couldn’t open it', 2400);
+  }
   // The strip's tap: the one waiting alert at its source; several, or one with no source, in the Alerts list, else
   // (a box without that list) in a sheet with each alert in full.
   function stripOpen(w, b) {
-    const r = istAlerts().find(x => x.id === b.dataset.chalstrip);
+    const r = alertOf(b.dataset.chalstrip);
     if (!r) { paintListsNow(); return; } // (cleared on another device meanwhile)
     if (!b.hasAttribute('data-many') && alertGo(w, r, b)) return;
     const a = istAlertsChan(); if (a) csGo(w, '#' + a.id); else alertSheet(w.id, b);
@@ -314,7 +321,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
   }
   async function alertDismiss(wid, id) {
     closeRowSheet?.();
-    const r = istAlerts().find(x => x.id === id); if (!r) { paintListsNow(); return; }
+    const r = alertOf(id); if (!r) { paintListsNow(); return; }
     const going = LIVE.agentInbox.dismiss(id); paintListsNow(); // (gone on the tap frame)
     // (place: when the box refuses, the alert is back in the strip and this Undo goes, core/chats-undo.js undoPainted)
     const undo = actUndo('Dismissed', () => { void going.then(() => LIVE.agentInbox.undismiss(r)).catch(() => toast('!', 'Couldn’t undo · still dismissed', 3200)).then(paintListsNow); }, { place: { sel: `[data-chaldismiss="${id}"]`, wid }, title: r.title || '' });
@@ -618,7 +625,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     // The urgent alert strip and its sheet (wizard-ux issue 2483, wizard-os#2046); Open is on the Alerts list's titles too.
     const as = e.target.closest('[data-chalstrip]'); if (as) { stripOpen(w, as); return true; }
     const ad = e.target.closest('[data-chaldismiss]'); if (ad) { void alertDismiss(id, ad.dataset.chaldismiss); return true; }
-    const ao = e.target.closest('[data-chalopen]'); if (ao) { const r = istAlerts().find(x => x.id === ao.dataset.chalopen); closeRowSheet?.(); if (!r || !alertGo(w, r, elOf(id))) toast('!', 'Couldn’t open it', 2400); return true; }
+    const ao = e.target.closest('[data-chalopen]'); if (ao) { alertOpen(w, ao.dataset.chalopen); return true; }
     const t = e.target.closest('[data-chtab]'); if (t) { sentGo(w, t.dataset.chtab); return true; }
     // The title's ▾ (wizard-ux#1957): the shell's switcher sheet (on the desktop a popover under this title, for this
     // window: wizard-ux#2097).
