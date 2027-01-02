@@ -157,7 +157,7 @@ Plumbing (moved from COMPONENTS.md): `WizBrowserBoundary` (keys/layout/wz-keys/s
 
 Downloads (moved from COMPONENTS.md): Android; inert without `wizardDownloadsPort`; Settings → Phone → Downloads; native `downloads/*.java` (docs/android-downloads-port.md).
 
-Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number).
+Poll clock (moved from COMPONENTS.md): `WosPoll` (`poll-clock.js`: hidden gate, shared beat, change number; `changes.onQuiet` = once more after a part's last change, for a read the box may answer with its previous copy).
 
 App menu on the bar tile (wizard-ux#2854, on for everyone since #2860): `WizardApp.menu.set([{ id, label, group?, icon?, img?, tint?, toggle?, on?, count? }], onPick)` hands the shell an app's choices (a run of `img` items in one group = icon rows that wrap, #2874; `tint` #rrggbb = the mark's own colour, drawn in the skin's text colour where it would vanish; `toggle` = multi-select, the card stays open); `WizAppServices.menu.of(appId)` gives them to the bar's app menu card (app-appspanel.js) for the slot app in front; html[data-wz-bar-menu] tells the app its bar tile carries the menu; a pick goes back as the tool `--menu` (same channel as tabs' `--tab`).
 
