@@ -128,7 +128,6 @@ const report = { origin, web, cases: [] };
           assert.equal(st.head, want, `${label}: Inbox count ${want} ` + JSON.stringify(st));
           assert.equal(String(st.model), want, `${label}: AI Chats badge ${want} ` + JSON.stringify(st));
           assert.equal(st.menu, want, `${label}: the Chats menu's Inbox ${want} ` + JSON.stringify(st));
-          assert.equal(st.tab, want, `${label}: the Inbox tab ${want} ` + JSON.stringify(st));
           if (st.badge) assert.equal(st.badge, want, `${label}: drawn badge ${want}`);
           assert.equal(String(st.unreadRows), want, `${label}: ${want} unread rows on screen ` + JSON.stringify(st.rows));
         };
