@@ -116,6 +116,9 @@ const SIZES = [['phone', 393, 852], ['phone', 320, 700], ['desktop', 1440, 900],
     if (!phone) await run(`${tag}-hover-press-focus`, async (go, e) => {
       const page = await go(base, true), row = page.locator('.ch-list [data-chopen="t1"]').filter({ visible: true }).first(), b = await row.boundingBox(), px = async () => hex((await pixels(page, [[b.x + b.width - 30, b.y + b.height - 6]]))[0]);
       e.rest = await px(); await page.mouse.move(b.x + 80, b.y + 30); await nap(300); e.hover = await px(); await page.mouse.down(); await nap(200); e.press = await px(); await page.mouse.move(W - 4, H / 2); await page.mouse.up(); await nap(200);
+      // the tab that is not on still lightens under the mouse
+      const tab = page.locator('.ch-list .ch-ppill:not(.on)').filter({ visible: true }).first(), ink = () => tab.evaluate(n => getComputedStyle(n).color), calm = await ink();
+      await tab.hover(); await nap(400); e.tab = [calm, await ink()]; await page.mouse.move(W - 4, H / 2); assert.ok(contrast(col(e.tab[1]), rgb('#17151e')) > contrast(col(calm), rgb('#17151e')) + 1, 'the tab lightens on hover: ' + e.tab);
       await row.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await nap(200); e.focus = await row.evaluate(n => n.matches(':focus-visible') && getComputedStyle(n).outlineStyle);
       await page.screenshot({ path: path.join(out, `${tag}-focus.png`) });
       assert.equal(new Set([e.rest, e.hover, e.press]).size, 3, 'hover and press show'); assert.ok(e.focus && e.focus !== 'none', 'focus ring');
@@ -123,6 +126,11 @@ const SIZES = [['phone', 393, 852], ['phone', 320, 700], ['desktop', 1440, 900],
     await run(`${tag}-sent`, async (go) => {
       const got = []; for (const on of [false, true]) { const page = await go(base, on); await tapAt(page, phone, '.ch-list [data-chpill="sent"]'); await page.mouse.move(W - 4, H / 2); await nap(400); const m = await list(page); await page.screenshot({ path: path.join(out, `${tag}-sent-${on ? 'on' : 'off'}.png`) }); got.push(m); }
       assert.ok(got[0].rows.length, 'Sent has a row'); assert.deepEqual(got[1].rows, got[0].rows, 'the same rows'); near(got[1].bar.y - got[0].bar.y, phone ? 2 : 0, .01, 'the tabs where the Inbox has them');
+    });
+    await run(`${tag}-triage`, async (go, e) => { // Attention triage draws its rows inside its own two groups
+      const page = await go({ ...base, mix: { 'wizard/attention-triage': true }, first: null }, true); await page.locator('.ch-list .ch-at-top .ch-ib-wrap').filter({ visible: true }).first().waitFor({ timeout: 8000 });
+      await tapAt(page, phone, '.ch-list [data-chattmore]'); const m = await list(page); await page.screenshot({ path: path.join(out, `${tag}-triage.png`) });
+      assert.ok(m.rows.length > 3); for (const [i, r] of m.rows.entries()) { assert.ok(r.radius[0] === '12px' && r.line === 'none' && r.box.h === 60, r.id); near(r.av.w, AV, .01, r.id + ': circle'); if (r.prev) near(r.box.y - m.rows[i - 1].box.b, 1, .01, r.id + ': gap'); }
     });
     for (const [name, opts] of [['grove', { skin: 'grove' }], ['obsidian-light', { skin: 'obsidian-light' }]]) await run(`${tag}-${name}`, async go => {
       const got = []; for (const on of [false, true]) got.push(await list(await go({ ...base, ...opts }, on))); assert.deepEqual(got[1], got[0], 'another skin is the same');
