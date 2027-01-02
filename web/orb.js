@@ -143,7 +143,7 @@ void main(){
   let calm = !!opts.calm;
   const calmNow = () => calm && !LIVE[mode];
   let coreMultiplier = 1;
-  const t0 = performance.now();
+  let t0 = performance.now(); // (moved back when the live orb goes on from a kept frame, below)
   let last = t0, phase = 0;
   /* Battery (0.8.5): the orb used to redraw its shader at the screen's full refresh rate (up to 120 fps)
      for as long as it existed, even sitting idle in a corner or behind another app. Now:
@@ -166,7 +166,7 @@ void main(){
     else if (restingMotion) timer = setTimeout(() => { timer = 0; if (!hidden()) raf = requestAnimationFrame(frame); },
       Math.max(0, 1000 / IDLE_FPS - (performance.now() - now) - 8));
   }
-  function wake() { settleUntil = performance.now() + 1600; if (timer) { clearTimeout(timer); timer = 0; } schedule(performance.now()); }
+  function wake() { if (waiting) { checkLook(); return; } settleUntil = performance.now() + 1600; if (timer) { clearTimeout(timer); timer = 0; } schedule(performance.now()); }
   function frame(now) {
     raf = 0;
     if (hidden()) return;
@@ -193,7 +193,8 @@ void main(){
       gl.uniform1f(U.core, cur.core * coreMultiplier); gl.uniform1f(U.gloss, coreMultiplier); gl.uniform1f(U.sparkle, sparkleTarget()); gl.uniform1f(U.press, press); gl.uniform1f(U.R, opts.R || window.ORB_R || .5);
       gl.uniform3fv(U.cA, cur.a); gl.uniform3fv(U.cB, cur.b); gl.uniform3fv(U.cC, cur.c);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      frames++;
+      frames++; if (stillEl) dropStill();
+      keepStill(now);
     }
     const host = canvas.parentElement;
     host.style.setProperty('--lvl', levelS.toFixed(3));
@@ -224,7 +225,7 @@ void main(){
   function showFallback() {
     ok = false; gl = null; prog = null; U = {};
     cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0;
-    canvas.hidden = true; fallback.hidden = false;
+    canvas.hidden = true; fallback.hidden = false; if (stillEl) dropStill();
   }
   const ATTRS = { premultipliedAlpha: true, alpha: true, antialias: true };
   function startRenderer() {
@@ -270,14 +271,32 @@ void main(){
     c.addEventListener('webglcontextrestored', () => { if (c === canvas && !ok) startRenderer(); });
   }
   listen(canvas);
-  /* A reload that shows the last list at once (core/boot-picture.js, issue 3459): the still of this orb is on screen
-     already, and at rest this orb doesn't move (setRestingMotion(false), app-boot.js), so the live one starts when it has
-     something to show: a mode that moves, a press or a level at once, and otherwise shortly after the first touch. */
-  let waiting = 0;
-  function start() { if (!waiting) return; clearTimeout(waiting); waiting = 0; removeEventListener('pointerdown', soon, true); if (!ok) { tries = 0; startRenderer(); } }
+  /* A reload that shows the last list at once (core/boot-picture.js, wizard-ux issue 3459). At rest this orb doesn't move
+     (setRestingMotion(false), app-boot.js), so its last resting frame as this phone drew it is kept, and the next start
+     shows that same frame in the canvas's own place. The live orb goes on from it, at the same moment of its swirl, when it
+     has something else to show: a mode that moves, a press or a level at once, another skin or app icon when things have
+     settled, and otherwise shortly after the first touch. */
+  const still = canvas.id === 'orb' && window.WizBootPicture?.orb || null;
+  let waiting = 0, stillEl = null, lookTimer = 0, keptAt = 0, keptLook = '';
+  const look = () => [document.documentElement.dataset.skin || '', coreTarget(), sparkleTarget()].join('|');
+  function keepStill(now) {
+    const P = canvas.id === 'orb' && window.WizBootPicture; if (!P?.keepOrb || restingMotion || mode !== 'idle' || busy(now)) return;
+    const l = look() + '|' + canvas.width; if (l === keptLook && now - keptAt < 60e3) return;
+    keptLook = l; keptAt = now; P.keepOrb({ look: look(), t: (now - t0) / 1000, src: canvas.toDataURL('image/png') }); // (in the task that drew it: later the buffer is empty)
+  }
+  function dropStill() { stillEl?.remove(); stillEl = null; }
+  function start() {
+    if (!waiting) return;
+    clearTimeout(waiting); clearTimeout(lookTimer); waiting = 0; removeEventListener('pointerdown', soon, true);
+    if (ok) return;
+    if (still.t < 86400) t0 = performance.now() - still.t * 1000;
+    coreMultiplier = coreTarget(); tries = 0; startRenderer();
+  }
   const soon = () => { if (waiting === -1) waiting = setTimeout(start, 600); };
-  if (canvas.id === 'orb' && window.WizBootPicture?.shown) {
-    canvas.hidden = true; fallback.hidden = false;
+  function checkLook() { clearTimeout(lookTimer); lookTimer = setTimeout(() => { if (!waiting) return; if (window.WizBootPicture.shown) checkLook(); else if (look() !== still.look) start(); }, 400); }
+  if (still) {
+    stillEl = document.createElement('img'); stillEl.className = 'orb orb-kept'; stillEl.alt = ''; stillEl.src = still.src;
+    canvas.after(stillEl); canvas.hidden = true; fallback.hidden = true;
     waiting = -1; addEventListener('pointerdown', soon, true);
   } else startRenderer();
 

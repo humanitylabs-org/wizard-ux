@@ -3,7 +3,7 @@
  * draw the list, so the phone keeps the last list it drew and index.html shows that first, with the bottom bar and the
  * orb, in the very first paint; the shell starts behind it and takes its place in one step.
  *
- * What is kept: the AI Chats list in front (its rows down to the bottom of the screen) and the bottom bar, as drawn.
+ * What is kept: the AI Chats list in front (its rows a good half screen past the bottom, for a first swipe) and the bottom bar, as drawn.
  * Only chats that are already in the stored list (live.js writeSnap) keep their row, so a private agent's chats are
  * never written; no list in front (Home, an open chat, an app): the bar and the orb only. On this device only.
  * It is a picture: nothing in it acts. A tap on a chat in it opens that chat as soon as the shell is up.
@@ -12,13 +12,13 @@
  *   WizBootPicture.done()      the shell drew itself (app.js): take the picture away in the next frame */
 (() => {
   'use strict';
-  const KEY = 'wos.boot-picture.v1', MAX = 250e3, root = document.documentElement;
+  const KEY = 'wos.boot-picture.v1', ORB = 'wos.boot-orb.v1', MAX = 250e3, root = document.documentElement;
   let device = null;
   const phone = () => root.dataset.shell === 'phone' && !window.WizHomeScreenPolicy?.mode;
   const read = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   // The desk the shell will open on (app.js reads the same two).
   const place = () => `${read('wos.idxDesk')}|${read('wos.idx4')}`;
-  let shown = null, tapped = '', top = 0, short = false; const reads = new Map();
+  let shown = null, tapped = '', top = 0, short = false, orb = null; const reads = new Map();
 
   function show() {
     if (!phone() || location.search || location.hash) return; // a link opens something else
@@ -31,9 +31,15 @@
     // What the look's own scripts set on the page a moment later, so the picture is not drawn without it.
     for (const [k, v] of Object.entries(p.root || {})) if (/^data-(?:skin|skin-frame|tweaks|text-size|look)$/.test(k) && !root.hasAttribute(k)) root.setAttribute(k, v);
     for (const [k, v] of p.vars || []) if (/^--[\w-]+$/.test(k) && !root.style.getPropertyValue(k)) root.style.setProperty(k, v);
+    // (the icon on the orb is styled by its id: the shell finds its own, still empty, where it would make it: app-desks.js)
+    if (box.content.querySelector('#orbApp') && !document.getElementById('orbApp')) { const own = document.createElement('span'); own.id = 'orbApp'; own.className = 'orb-app'; own.hidden = true; document.getElementById('orbWrap')?.append(own); }
     // The shell finds its own parts by id: one it has yet to make (the bar's tiles) must not be found in here.
     for (const el of box.content.querySelectorAll('[id]')) if (!document.getElementById(el.id)) el.removeAttribute('id');
-    for (const el of box.content.querySelectorAll('.boot-orb')) el.setAttribute('src', window.WizFileVersions?.add('orb-still.png') || 'orb-still.png');
+    // The orb: its own last resting frame (orb.js). Without one for this skin and width its place stays empty and the live orb
+    // starts right away; a phone that draws no live orb shows the shell's usual picture, as it did.
+    const at = box.content.querySelector('.orb-kept'), kept = at && readOrb();
+    if (kept) { at.setAttribute('src', kept.src); orb = kept; } else at?.remove();
+    for (const el of box.content.querySelectorAll('.orb-fallback')) el.setAttribute('src', window.WizFileVersions?.add('orb-still.png') || 'orb-still.png');
     shown = [...box.content.children];
     for (const el of shown) { el.dataset.bootPicture = ''; el.setAttribute('aria-hidden', 'true'); }
     device.classList.add('boot-picture'); device.append(...shown);
@@ -52,7 +58,29 @@
       const url = window.WizFileVersions?.add(f) || f, p = fetch(url, { cache: /[?&]v=/.test(url) ? 'default' : 'no-cache', signal: AbortSignal.timeout(6000) }).then(r => { if (!r.ok) throw new Error('not read'); return r.json(); });
       p.catch(() => {}); reads.set(url, p);
     }
+    for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, finger, { capture: true, passive: true });
+    device.addEventListener('scroll', finger, true);
     addEventListener('load', () => setTimeout(clear, 1000)); // a shell that never said done()
+  }
+  function readOrb() {
+    try { const o = JSON.parse(read(ORB)); return o.w === innerWidth && Number.isFinite(o.t) && typeof o.look === 'string' && o.skin === (root.dataset.skin || '') && /^data:image\/png;base64,[\w+/=]+$/.test(o.src) ? o : null; } catch (_) { return null; }
+  }
+  function keepOrb({ src, t, look }) {
+    if (!phone() || src.length > MAX) return;
+    try { localStorage.setItem(ORB, JSON.stringify({ src, t, look, w: innerWidth, skin: root.dataset.skin || '' })); } catch (_) {}
+  }
+  /* A swipe on the picture scrolls it. The picture then stays until the finger is off and the list has come to rest (3 s at
+   * most), and the shell's own list goes on from the same place. */
+  let down = false, swiped = false, scrolledAt = -1e9, heldSince = 0;
+  function finger(e) {
+    if (e.type === 'touchstart') down = true;
+    else if (e.type !== 'scroll') down = e.touches?.length > 0;
+    else if (shown?.[0].contains(e.target) && (down || swiped)) { swiped = true; scrolledAt = performance.now(); }
+  }
+  function moving() {
+    if (!down && performance.now() - scrolledAt > 120) return false;
+    heldSince ||= performance.now();
+    return performance.now() - heldSince < 3000;
   }
   function tap(e) {
     if (!shown?.some(el => el.contains(e.target))) return;
@@ -60,8 +88,12 @@
   }
   function clear() {
     if (!shown) return;
+    if (moving()) { requestAnimationFrame(clear); return; }
+    const at = swiped ? shown[0].querySelector('.ch-scroll')?.scrollTop : null;
     for (const el of shown) el.remove();
-    shown = null; device.classList.remove('boot-picture'); device.removeEventListener('click', tap, true);
+    shown = null; device.classList.remove('boot-picture'); device.removeEventListener('click', tap, true); device.removeEventListener('scroll', finger, true);
+    for (const t of ['touchstart', 'touchend', 'touchcancel']) removeEventListener(t, finger, true);
+    const list = at === null ? null : inFront().sc; if (list) list.scrollTop = at;
     const row = tapped ? [...document.querySelectorAll('#desks [data-chopen]')].find(r => r.dataset.chopen === tapped) : null; tapped = '';
     row?.click();
   }
@@ -81,7 +113,7 @@
     if (!sc || list.querySelector('input,textarea,.ch-sheet') || document.querySelector('#device > .sheet.open')) return null;
     const bottom = sc.getBoundingClientRect().bottom, desk = win.closest('.desk'), main = document.getElementById('desks');
     const rows = [...sc.querySelectorAll('.ch-row-wrap')], keep = new Set();
-    rows.forEach((r, i) => { const id = r.querySelector('[data-chopen]')?.dataset.chopen; if (ids.has(id) && r.getBoundingClientRect().top < bottom + 200) keep.add(i); });
+    rows.forEach((r, i) => { const id = r.querySelector('[data-chopen]')?.dataset.chopen; if (ids.has(id) && r.getBoundingClientRect().top < bottom + 600) keep.add(i); });
     if (!keep.size) return null;
     const copy = desk.cloneNode(true), el = copy.querySelector('.ch-list'), body = el.querySelector(':scope > .ch-scroll');
     [...body.querySelectorAll('.ch-row-wrap')].forEach((r, i) => { if (!keep.has(i)) r.remove(); });
@@ -95,9 +127,10 @@
     return { html: outer.outerHTML, top: Math.round(sc.scrollTop) };
   }
   function dockPicture() {
-    const d = document.getElementById('dock').cloneNode(true), orb = d.querySelector('#orb');
-    const still = document.createElement('img'); still.className = 'orb-fallback boot-orb'; still.alt = ''; // (its src comes with show(): set here it would be fetched again)
-    orb?.replaceWith(still); d.querySelector('#orbFallback')?.remove();
+    const d = document.getElementById('dock').cloneNode(true), fallback = d.querySelector('#orbFallback');
+    d.querySelector('.orb-kept')?.remove();
+    const still = document.createElement('img'); still.className = 'orb orb-kept'; still.alt = ''; // (its src comes with show(): set here it would be fetched)
+    if (fallback && !fallback.hidden) d.querySelector('#orb')?.remove(); else { d.querySelector('#orb')?.replaceWith(still); fallback?.remove(); }
     return d.outerHTML;
   }
   function save(ids) {
@@ -112,7 +145,9 @@
       if (text.length < MAX) localStorage.setItem(KEY, text); else localStorage.removeItem(KEY);
     } catch (_) { try { localStorage.removeItem(KEY); } catch (_) {} }
   }
-  window.WizBootPicture = Object.freeze({ save, done, moved: () => kept !== spot(), get shown() { return !!shown; },
+  window.WizBootPicture = Object.freeze({ save, done, moved: () => kept !== spot(), get shown() { return !!shown; }, keepOrb,
+    // This phone's orb as it last rested, while the picture shows it: orb.js goes on from it.
+    get orb() { return shown ? orb : null; },
     // The list is shown from its top: the shell's first drawing behind it needs a screenful of rows, no more.
     // It stays so until he touches or scrolls: growing it at the repaint after the first read was that repaint's largest part.
     get short() { return short; },

@@ -7,8 +7,10 @@
 // changed 5 files (100 ms on every shell request), and what each asks the server for. Then, on the same prepared files,
 // a meeting recording on the phone page and the desktop page: its microphone module is the script's own address, which a
 // script joined with others no longer has (tools/stamp_assets.py OWN_ADDRESS).
+// And how a reload looks (look): the orb in three skins before a reload, in its first picture, 20 s after it untouched and
+// after a touch is the same orb; the bottom bar never fades; a swipe on the first picture moves the real list.
 //
-// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<main>/web] [QA_TOOLS=<main>/tools] [RUNS=3] [CPU=4] [QA_ONLY=warm,deploy,cold,record]
+// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<main>/web] [QA_TOOLS=<main>/tools] [RUNS=3] [CPU=4] [QA_ONLY=warm,deploy,cold,record,look]
 //        [QA_FROM=<the release before>/web (with its tools beside it): also update a phone from that release, drop the
 //        browser's own file cache and start with Wizard out of reach: the chats must still be there]
 //        [QA_PROFILE=file (a CPU profile of the first warm reload)] [QA_TRACE=file] [QA_TASKS=1 (every long task)]
@@ -22,8 +24,8 @@ const { ownerRead } = require('../../tools/qa-desktop-frame-fixture.cjs');
 const repo = path.resolve(__dirname, '../..'), prefix = '/wizard-os-home/';
 const WEB = process.env.QA_WEB || path.join(repo, 'web'), TOOLS = process.env.QA_TOOLS || path.join(WEB, '../tools');
 const RUNS = +process.env.RUNS || 3, CPU = +process.env.CPU || 4, REPORT = process.env.QA_REPORT === '1';
-const ONLY = (process.env.QA_ONLY || 'warm,deploy,cold,record,update').split(','), OUT = process.env.QA_OUT || '', PROFILE = process.env.QA_PROFILE || '';
-const LIMITS = { warmRows: 1200, warmOrb: 1000, taskBeforeRows: 250, warmLastTask: 3000, deployRows: 2500, deployExtra: 15 };
+const ONLY = (process.env.QA_ONLY || 'warm,deploy,cold,record,look,update').split(','), OUT = process.env.QA_OUT || '', PROFILE = process.env.QA_PROFILE || '';
+const LIMITS = { warmRows: 1200, warmOrb: 1000, taskBeforeRows: 250, warmLastTask: 3000, deployRows: 2500, deployExtra: 15, orbApart: 12 };
 // The files the "next release" changes: a small release, as most are (scripts and a stylesheet of the phone page).
 const CHANGED = ['app-pinch.js', 'core/browser-boundary.js', 'core/os-update-flow.js', 'core/os-updates.js', 'core/phone-sections.css'];
 const TYPES = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2' };
@@ -57,6 +59,7 @@ function serve() {
     const rel = decodeURIComponent(p.slice(prefix.length)) || 'index.html', web = state.oldWorker && !u.search && /^(?:sw|core\/offline-(?:sw|session-config))\.js$/.test(rel) ? state.oldWorker : state.web, abs = path.resolve(web, rel);
     state.hits.push(rel + u.search);
     if (state.delay) await nap(state.delay);
+    if (state.hold && rel === state.hold.file) await nap(state.hold.ms);
     if (!abs.startsWith(web + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return send(404, 'text/plain', 'none', 'no-store');
     send(200, TYPES[abs.split('.').pop()] || 'application/octet-stream', fs.readFileSync(abs)); // no ETag, as the Agent Service
   });
@@ -82,7 +85,7 @@ function probe() {
   const seen = el => { const b = el.getBoundingClientRect(); if (b.width < 40 || b.height < 20 || b.top < 0 || b.bottom > innerHeight + 8 || b.left < 0 || b.left >= innerWidth) return false; return el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true; };
   // The orb is drawn when its canvas holds a picture, or a still orb stands in for it.
   const orbDrawn = () => {
-    const still = [...document.querySelectorAll('.orb-fallback,.boot-orb')].some(i => !i.hidden && i.complete && i.naturalWidth && seen(i)); if (still) return true;
+    const still = [...document.querySelectorAll('.orb-fallback,.orb-kept')].some(i => !i.hidden && i.complete && i.naturalWidth && seen(i.closest('#orbWrap') || i)); if (still) return true;
     return !!window.__qaDrew && seen(document.querySelector('#orbWrap'));
   };
   for (const K of ['WebGLRenderingContext', 'WebGL2RenderingContext']) { const P = window[K]?.prototype; if (!P) continue;
@@ -166,6 +169,50 @@ const summary = (name, list) => {
       ok(got.bytes > 16000 && !got.error && !errors.length, `${name}: a meeting records from the prepared files`, JSON.stringify({ ...got, errors })); await ctx.close();
     }
 
+    if (ONLY.includes('look')) {
+      box.state.web = A; box.state.delay = 0;
+      const v = await visit(), { page, cdp } = v;
+      // Two pictures of the same place: how far apart they are (mean difference per colour, 0 to 255), and how wide the bright disc is.
+      const blank = await v.ctx.newPage(); await blank.goto('about:blank');
+      const compare = (a, b) => blank.evaluate(async ([a, b]) => {
+        const px = async s => { const i = await createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: c.getImageData(0, 0, i.width, i.height).data }; };
+        const A = await px(a), B = await px(b); let sum = 0; for (let i = 0; i < A.d.length; i++) sum += Math.abs(A.d[i] - B.d[i]);
+        return sum / (A.w * A.h * 3);
+      }, [a.toString('base64'), b.toString('base64')]);
+      const orbBox = () => page.evaluate(() => { const b = [...document.querySelectorAll('#orbWrap')].at(-1).getBoundingClientRect(); return { x: b.left - 10, y: b.top - 10, width: b.width + 20, height: b.height + 20 }; });
+      // A reload whose first picture stays for a while: the shell's last script has to come from the box again, and takes ms.
+      const heldReload = async ms => {
+        const file = await page.evaluate(async () => { const src = [...document.scripts].find(s => /(^|\/)app\.js/.test(s.getAttribute('src') || '') || (s.dataset.files || '').split(' ').includes('app.js')).src; for (const n of await caches.keys()) await (await caches.open(n)).delete(src); return new URL(src).pathname; });
+        await cdp.send('Network.clearBrowserCache'); box.state.hold = { file: file.slice(prefix.length), ms };
+        await page.reload({ waitUntil: 'commit' }); await page.waitForFunction(() => window.WizBootPicture?.shown, null, { timeout: 20000 }).catch(() => {});
+      };
+      await page.goto(home, { waitUntil: 'commit' }); await ready(page); await settle(page);
+      for (const skin of (process.env.QA_SKINS || 'nebula,obsidian,grove').split(',')) {
+        await page.evaluate(s => WosSkin.set(s), skin); await nap(3000); await reload(v); await page.mouse.click(206, 5); await nap(5000);
+        const clip = await orbBox(), shot = name => page.screenshot({ clip, ...(OUT ? { path: path.join(OUT, `orb-${skin}-${name}.png`) } : {}) });
+        if (OUT) fs.mkdirSync(OUT, { recursive: true });
+        const before = await shot('1-before');
+        // The first picture, held still: the shell's own start waits behind it.
+        await heldReload(4000); await nap(1500);
+        const first = await shot('2-first');
+        await page.waitForFunction(ROWS, null, { timeout: 90000 }); await nap(20000); const rest = await shot('3-untouched');
+        await page.touchscreen.tap(206, 5); await nap(5000); const touched = await shot('4-touched');
+        const far = { first: await compare(before, first), untouched: await compare(before, rest), touched: await compare(before, touched) };
+        ok(Object.values(far).every(x => x < LIMITS.orbApart), `${skin}: the same orb before a reload, in its first picture, 20 s later and after a touch`, JSON.stringify(far));
+      }
+      // The handover, frame by frame, and a swipe made while only the picture is there.
+      await heldReload(3000);
+      await page.evaluate(() => { window.__bar = []; const look = () => { const real = document.querySelector('#dock:not([data-boot-picture])'), pic = document.querySelector('#dock[data-boot-picture]'); __bar.push(pic ? 1 : +getComputedStyle(real).opacity); if (__bar.length < 2000) requestAnimationFrame(look); }; look(); });
+      const at = () => page.evaluate(() => { const s = [...document.querySelectorAll('.ch-list > .ch-scroll')].filter(x => { const b = x.getBoundingClientRect(); return b.width && b.left > -1 && b.left < innerWidth; }); return { pic: !!window.WizBootPicture?.shown, top: Math.round(s.at(-1)?.scrollTop ?? -1) }; });
+      for (let y = 600; y >= 300; y -= 30) { await cdp.send('Input.dispatchTouchEvent', { type: y === 600 ? 'touchStart' : 'touchMove', touchPoints: [{ x: 206, y }] }); await nap(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await nap(400); const swiped = await at(); await page.waitForFunction(() => window.__wos && !window.WizBootPicture?.shown, null, { timeout: 60000 }); await nap(500);
+      const handed = await at(); await page.waitForFunction(ROWS, null, { timeout: 90000 }); await nap(4000); const later = await at();
+      ok(swiped.pic && swiped.top > 100 && Math.abs(handed.top - swiped.top) < 30 && Math.abs(later.top - swiped.top) < 30, 'a swipe on the first picture moves the real list', JSON.stringify({ swiped, handed, later }));
+      const bar = await page.evaluate(() => Math.min(...__bar)); ok(bar === 1, 'the bottom bar never fades while the real list takes over', bar);
+      ok(!v.errors.length, 'look: no page errors', v.errors.slice(0, 3).join(' | ')); await v.ctx.close();
+    }
+
     if (ONLY.includes('update') && process.env.QA_FROM) {
       const from = path.join(tmp, 'from'); release(from, null, process.env.QA_FROM, path.join(process.env.QA_FROM, '../tools'));
       box.state.web = from; const v = await visit(); await v.page.goto(home, { waitUntil: 'commit' }); await ready(v.page); await settle(v.page);
@@ -192,7 +239,7 @@ const summary = (name, list) => {
       await v.ctx.close();
     }
 
-    const cold = [], warm = [], deploy = [], after = [], timed = ONLY.some(x => x !== 'record' && x !== 'update');
+    const cold = [], warm = [], deploy = [], after = [], timed = ONLY.some(x => !['record', 'look', 'update'].includes(x));
     for (let i = 0; timed && i < RUNS; i++) {
       box.state.web = A; box.state.delay = 0; box.state.hits = [];
       const v = await visit();

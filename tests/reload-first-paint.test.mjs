@@ -11,22 +11,23 @@ const read = f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
 
 const PICTURE = { v: 1, w: 412, h: 892, place: 'd1|1', top: 0,
   desks: '<main id="desks"><div id="track"><section class="desk"><div class="ch-list"><div class="ch-scroll"><div class="ch-row-wrap"><button data-chopen="s1">One</button></div></div></div><script>bad()</script><b onclick="bad()" id="secL">x</b></section></div></main>',
-  dock: '<div id="dock"><img class="orb-fallback boot-orb" src="orb-still.png"></div>', root: { 'data-skin-frame': 'borderless', 'data-shell': 'desktop' }, vars: [['--sk-space', '1']] };
-function page({ stored = PICTURE, search = '', hash = '', width = 412, place = ['d1', 1], shell = 'phone', stalled = false } = {}) {
+  dock: '<div id="dock"><div id="orbWrap"><img class="orb orb-kept"><span id="orbApp" class="orb-app"><b></b></span></div></div>', root: { 'data-skin-frame': 'borderless', 'data-shell': 'desktop' }, vars: [['--sk-space', '1']] };
+function page({ stored = PICTURE, search = '', hash = '', width = 412, place = ['d1', 1], orb = null, shell = 'phone', stalled = false } = {}) {
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   document.documentElement.setAttribute('data-shell', shell);
-  document.body.innerHTML = '<div id="device"><main id="desks"><div id="track"></div></main><div id="dock"></div><div id="scrim"></div></div>';
+  document.body.innerHTML = '<div id="device"><main id="desks"><div id="track"></div></main><div id="dock"><div id="orbWrap"></div></div><div id="scrim"></div></div>';
   const make = document.createElement.bind(document); // (the small DOM has no template content)
   document.createElement = tag => { const el = make(tag); if (tag === 'template') Object.defineProperty(el, 'content', { get: () => el }); return el; };
-  const store = new Map(Object.entries({ 'wos.idxDesk': place[0], 'wos.idx4': String(place[1]), ...(stored ? { 'wos.boot-picture.v1': JSON.stringify(stored) } : {}) }));
+  const store = new Map(Object.entries({ 'wos.idxDesk': place[0], 'wos.idx4': String(place[1]), ...(orb ? { 'wos.boot-orb.v1': JSON.stringify(orb) } : {}), ...(stored ? { 'wos.boot-picture.v1': JSON.stringify(stored) } : {}) }));
   const frames = [], asked = [], limits = [], window = {};
-  const ctx = { window, document, location: { search, hash }, innerWidth: width, innerHeight: 892, URL, JSON, Map, Set, Promise,
+  const clock = { now: 1 }, heard = new Map();
+  const ctx = { window, document, performance: { now: () => clock.now }, location: { search, hash }, innerWidth: width, innerHeight: 892, URL, JSON, Map, Set, Promise,
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
     AbortSignal: { timeout: ms => { const c = new AbortController(); limits.push({ ms, end: () => c.abort() }); return c.signal; } },
     fetch: (u, { signal } = {}) => { asked.push(u); return stalled ? new Promise((_, no) => signal?.addEventListener('abort', () => no(new Error('timeout')))) : Promise.resolve({ ok: true, json: async () => ({ from: u }) }); },
-    addEventListener() {}, setTimeout() {}, requestAnimationFrame: f => frames.push(f), MutationObserver: class { observe() {} disconnect() {} } };
+    addEventListener: (t, f) => heard.set(t, f), removeEventListener: t => heard.delete(t), setTimeout() {}, requestAnimationFrame: f => frames.push(f), MutationObserver: class { observe() {} disconnect() {} } };
   vm.runInNewContext(read('core/boot-picture.js'), ctx);
-  return { P: window.WizBootPicture, document, store, asked, limits, frame: () => frames.splice(0).forEach(f => f()), pictures: () => document.querySelectorAll('[data-boot-picture]').length };
+  return { P: window.WizBootPicture, clock, heard, document, store, asked, limits, frame: () => frames.splice(0).forEach(f => f()), pictures: () => document.querySelectorAll('[data-boot-picture]').length };
 }
 
 test('a reload shows the kept list and the orb before the shell runs, and takes them away in one step', () => {
@@ -39,6 +40,20 @@ test('a reload shows the kept list and the orb before the shell runs, and takes 
   p.P.done(); assert.equal(p.pictures(), 2); p.frame();
   assert.equal(p.pictures(), 0); assert.equal(p.P.shown, false);
   assert.equal(p.document.getElementById('device').classList.contains('boot-picture'), false);
+});
+const ORB = { src: 'data:image/png;base64,AAAA', t: 5, look: 'nebula|0|0', w: 412, skin: '' };
+test('the orb in it is the one this phone last drew; for another skin or width there is none, so the live orb starts at once', () => {
+  const p = page({ orb: ORB }), at = p.document.querySelector('[data-boot-picture] .orb-kept');
+  assert.equal(at.getAttribute('src'), ORB.src); assert.equal(p.P.orb.t, 5);
+  const own = p.document.getElementById('orbApp'); assert.equal(own.closest('[data-boot-picture]'), null, 'the shell finds its own icon, and the one in the picture keeps the id its size comes from');
+  assert.ok(p.document.querySelector('[data-boot-picture] #orbApp'));
+  for (const o of [null, { ...ORB, skin: 'grove' }, { ...ORB, w: 360 }, { ...ORB, src: 'https://x.test/a.png' }]) { const q = page({ orb: o }); assert.equal(q.P.orb, null); assert.equal(q.document.querySelectorAll('.orb-kept').length, 0); }
+  p.P.keepOrb({ src: ORB.src, t: 9, look: 'x' }); assert.deepEqual(JSON.parse(p.store.get('wos.boot-orb.v1')), { src: ORB.src, t: 9, look: 'x', w: 412, skin: '' });
+});
+test('a finger on the picture keeps it until the swipe is over, three seconds at most', () => {
+  const p = page(); p.heard.get('touchstart')({ type: 'touchstart' }); p.P.done(); p.frame(); assert.equal(p.pictures(), 2);
+  p.heard.get('touchend')({ type: 'touchend', touches: [] }); p.clock.now = 500; p.frame(); assert.equal(p.pictures(), 0);
+  const q = page(); q.heard.get('touchstart')({ type: 'touchstart' }); q.P.done(); q.frame(); q.clock.now = 3100; q.frame(); assert.equal(q.pictures(), 0);
 });
 test('nothing in the picture runs, and no part the shell has yet to make is found in it', () => {
   const { document } = page();
