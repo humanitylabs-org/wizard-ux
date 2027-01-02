@@ -6,6 +6,8 @@
 // list read after that still gets the previous list. He opens an alert, replies, steps back; the run waits for 1.5 s
 // and then works on with nothing else moving. The chat is a working row in Sent and not in Inbox within 7 s, for the rest of
 // the run; the alert he answered is gone; the finished answer is in Inbox.
+// Other agents' lists (host profile, container, restricted) are read on the same call: a chat of each that waits and works
+// on at the same moments is running there too, not still waiting.
 // Negative control: QA_WEB=<origin/main's web> fails (the chat stays in Inbox until the run ends).
 // Usage: QA_PLAYWRIGHT=<module> [QA_OUT=dir] [QA_SHELLS=phone,classic] node tests/qa-alert-reply-leaves.cjs
 const assert = require('node:assert/strict');
@@ -21,6 +23,7 @@ const WAIT_AT = 4000, WAIT_MS = 1500, WORK_MS = 24000; // the run: works, waits,
 let THREADS, SENT, NOTES, REV, LISTED, WAITERS;
 // The list as the box last built it: a read after a change gets the previous one while the new one is built.
 const listing = () => JSON.parse(JSON.stringify(Object.entries(THREADS).map(([id, s]) => raw(id, s))));
+let RSTATUS, RLISTED; // the routed chats' status, and the one each agent's list was last built with
 const moved = () => { REV++; for (const go of WAITERS.splice(0)) go(); };
 const changes = () => ({ rev: 'r' + REV, parts: { sessions: 's' + REV, inbox: 'i' + REV } });
 const fresh = () => ({
@@ -34,6 +37,8 @@ const raw = (id, s) => ({ id, title: s.title, runtime: 'direct', status: s.statu
   // the run's receipt, as the Agent Service lists it: the outbox's hold releases to it once it settles
   ...(s.run ? { wizard_run_id: s.run.id, wizard_last_run_status: s.status || 'completed', wizard_last_run_idempotency_key: s.run.key } : {}) });
 const alerts = () => [1, 2, 3].map(i => ({ id: 'qa-n-' + i, title: 'Mac release ' + i, message: 'The next release needs your approval.', time: Math.floor(now / 1000) - i * 600, source: 'cron', tags: ['cron'], priority: 4, read: false, archived: false }));
+const ROUTED = ['host-profile', 'container', 'restricted'];
+const AGENTS = ['hermes', ...ROUTED].map(id => ({ id, label: id === 'hermes' ? 'Wizard' : 'QA ' + id, harness: 'hermes', privacy: 'standard', is_default: id === 'hermes', status: 'running', appearance: { glyph: 'a', hue: 260 } }));
 const SEEN = () => ({ state: { initializedAt: 1, threads: Object.fromEntries(Object.entries(THREADS).map(([id, s]) => [id, { updatedAt: iso(s.at), assistantActivityAt: iso(s.at), seenAt: now + 60e3 }])) } });
 const report = { web, cases: [] };
 (async () => {
@@ -42,7 +47,7 @@ const report = { web, cases: [] };
     for (const shell of SHELLS) {
       const phone = shell === 'phone', stem = shell;
       const entry = { stem, errors: [], writes: [] }; report.cases.push(entry);
-      THREADS = fresh(); NOTES = alerts(); REV = 1; WAITERS = []; LISTED = { rev: 1, rows: listing() }; SENT = Object.entries(THREADS).map(([id, s], i) => ({ id: sid(String.fromCharCode(97 + i)), at: s.at - 60e3, source: 'typed', text: s.msgs[0][1], route: 'thread', decided_by: 'owner_words', rules_matched: ['typed'], tags: [], urgent: false, thread_id: id, record_id: null, state: 'done', wants_reply: true, answer: s.msgs[1][1] }));
+      THREADS = fresh(); NOTES = alerts(); REV = 1; RSTATUS = 'completed'; RLISTED = Object.fromEntries(ROUTED.map(a => [a, { rev: 1, status: RSTATUS }])); WAITERS = []; LISTED = { rev: 1, rows: listing() }; SENT = Object.entries(THREADS).map(([id, s], i) => ({ id: sid(String.fromCharCode(97 + i)), at: s.at - 60e3, source: 'typed', text: s.msgs[0][1], route: 'thread', decided_by: 'owner_words', rules_matched: ['typed'], tags: [], urgent: false, thread_id: id, record_id: null, state: 'done', wants_reply: true, answer: s.msgs[1][1] }));
       const context = await browser.newContext({ viewport: phone ? { width: 412, height: 915 } : { width: 1440, height: 960 }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', ...(phone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
         await context.routeWebSocket('**/*', w => w.close());
@@ -55,9 +60,9 @@ const report = { web, cases: [] };
         let runN = 0;
         const startRun = (thread, text, key) => {
           const t = Date.now(), s = THREADS[thread] ||= { title: 'Are you sure this', msgs: [] }, row = { id: sid('9'), at: t, source: 'typed', text, route: 'thread', decided_by: 'owner_words', rules_matched: ['typed'], tags: [], urgent: false, thread_id: thread, record_id: null, state: 'running', wants_reply: true };
-          const to = (ms, status, also) => setTimeout(() => { s.status = status; also?.(); moved(); }, ms);
+          const to = (ms, status, also) => setTimeout(() => { s.status = RSTATUS = status; also?.(); moved(); }, ms);
           Object.assign(s, { status: 'running', at: t, run: { id: 'run-qa-1', key }, msgs: [...s.msgs, ['user', text, 60]] });
-          SENT = [row, ...SENT]; entry.chat = thread; moved();
+          SENT = [row, ...SENT]; entry.chat = thread; RSTATUS = 'running'; moved();
           to(WAIT_AT, 'waiting_for_approval', () => { entry.waitAt = Date.now(); });
           to(WAIT_AT + WAIT_MS, 'running', () => { entry.goesOnAt = Date.now(); });
           to(WORK_MS, 'completed', () => { s.at = Date.now(); s.msgs.push(['assistant', 'Yes, it is ready to go out.', 90]); Object.assign(row, { state: 'done', answer: 'Yes' }); entry.doneAt = Date.now(); });
@@ -100,6 +105,12 @@ const report = { web, cases: [] };
           if (p === '/wizard/v1/channels') return r.fulfill({ json: { schema: 'wizard.channels/1', sort: 'az', channels: [] } });
           if (p === '/wizard/v1/channels/read') return r.fulfill({ json: { at: {} } });
           if (p === '/wizard/hermes/api/sessions' && u.searchParams.has('channel')) return r.fulfill({ json: { object: 'list', data: [], offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: u.searchParams.get('channel'), order: 'recent' } });
+          if (p === '/wizard/v1/agents') return r.fulfill({ json: { agents: AGENTS } });
+          const of = u.searchParams.get('agent');
+          if (p === '/wizard/hermes/api/sessions' && ROUTED.includes(of)) {
+            const was = RLISTED[of]; if (was.rev !== REV) RLISTED[of] = { rev: REV, status: RSTATUS };
+            return r.fulfill({ json: { data: [{ id: 'qa-' + of, agent: of, title: of, status: was.status, ...(was.status === 'completed' ? {} : { wizard_run_id: 'run-' + of, wizard_last_run_status: was.status }), updated_at: iso(now - M), message_count: 1, preview: 'hi' }], has_more: false } });
+          }
           if (p === '/wizard/hermes/api/sessions') { const rows = LISTED.rows; if (LISTED.rev !== REV) LISTED = { rev: REV, rows: listing() }; return r.fulfill({ json: { data: rows, has_more: false } }); }
           const ev = /^\/wizard\/hermes\/v1\/runs\/([^/]+)\/events$/.exec(p);
           if (ev) return r.fulfill({ status: 200, contentType: 'text/event-stream', body: THREADS[entry.chat]?.status !== 'completed' ? ': working\n\n' : 'event: run.completed\ndata: {"status":"completed"}\n\n' });
@@ -142,10 +153,12 @@ const report = { web, cases: [] };
         while (!entry.goesOnAt || Date.now() < entry.goesOnAt + 7000) await nap(100);
         entry.working = [];
         while (!entry.doneAt && Date.now() < entry.goesOnAt + 14000) { entry.working.push(await look()); await nap(500); }
+        entry.routed = await page.evaluate(ids => ids.map(id => (window.WizLive.agentSessions[id] || []).map(s => s.status).join()), ROUTED);
         await shot('2-inbox-working');
         assert.ok(entry.working.length >= 8, 'looked while it worked: ' + entry.working.length);
         assert.deepEqual(entry.working.filter(s => s.sec === 'ready' || s.counted), [], 'the chat is not in Inbox, nor its count, while its run goes');
         assert.ok(entry.working.every(s => !s.alert), 'the alert he answered left Inbox');
+        assert.deepEqual(entry.routed, ['running', 'running', 'running'], 'each other agent\'s chat is running again in its own list');
         if (phone) {
           await vis('[data-chpill="sent"], [data-chtab="sent"]').click(); await nap(700);
           entry.sent = await look(); await shot('3-sent-working');
