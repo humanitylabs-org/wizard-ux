@@ -27,7 +27,8 @@ let offline = false, pagesServed = 0, writes = 0;
   await ctx.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url());
     if (u.hostname !== 'wizard.test') return r.abort();
-    if (!['GET', 'HEAD'].includes(q.method())) { writes++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
+    if (!['GET', 'HEAD'].includes(q.method())) { if (!u.pathname.endsWith('/ui-preferences/seed')) { writes++; console.log('   write', q.method(), u.pathname); } // (the seed: each device's first preferences, every start)
+      return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
     if (u.pathname === '/wizard/hermes/api/sessions') {
       if (offline) return r.abort('internetdisconnected');
       const off = +u.searchParams.get('offset') || 0, lim = +u.searchParams.get('limit') || 100, agent = u.searchParams.get('agent') || '';
@@ -48,9 +49,14 @@ let offline = false, pagesServed = 0, writes = 0;
     }
     return r.fulfill({ status: 404, body: '' });
   });
-  // Every whole-list repaint (a new .ch-list root) after the snapshot is gone: James saw a reload flicker through
-  // page 1, the full walk and other agents' threads in turn (23 Oct 2026). From a snapshot the list changes once.
-  await ctx.addInitScript(() => { window.__qaLive = []; addEventListener('DOMContentLoaded', () => new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList?.contains('ch-list') && !n.classList.contains('agent') && window.WizLive && !WizLive.cached) __qaLive.push({ t: Math.round(performance.now()), full: !!WizLive.fullAt, n: WizLive.unified().length }); }).observe(document.body, { childList: true, subtree: true })); });
+  // Every change of what the list shows (its first rows) after a reload: James saw it flicker through page 1, the full
+  // walk and other agents' threads in turn (23 Oct 2026). From a snapshot the list changes once. (The list is updated in
+  // place, so a new .ch-list root no longer tells; the kept picture of core/boot-picture.js counts as what it shows.)
+  await ctx.addInitScript(() => { window.__qaLive = []; const look = () => {
+    const list = [...document.querySelectorAll('.win.app-chats .ch-list')].filter(l => l.getBoundingClientRect().width && l.querySelector('.ch-row[data-chopen]')).pop(); if (!list) return;
+    const rows = [...list.querySelectorAll('.ch-row[data-chopen]')].slice(0, 12).map(r => r.dataset.chopen + ':' + (r.innerText.match(/(?:Thread \d+|Private thread)(?: renamed live)?/) || [''])[0]).join('|');
+    if (rows !== __qaLive.at(-1)?.rows) __qaLive.push({ t: Math.round(performance.now()), rows });
+  }; addEventListener('DOMContentLoaded', () => { look(); new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true }); }); });
   await ctx.addInitScript(() => { localStorage.setItem('wos.coached', 'true'); localStorage.setItem('wos.tour.v1', 'true'); localStorage.setItem('wos.tour.done', '1'); });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
   const openChats = async () => {
@@ -91,14 +97,14 @@ let offline = false, pagesServed = 0, writes = 0;
   ok(await p.evaluate(n => WizLive.sessions.filter(s => /^s\d+$/.test(s.id)).length === n, N), 'full walk still lists every thread');
   await p.waitForTimeout(1500);
   const swaps = await p.evaluate(() => __qaLive);
-  ok(swaps.length === 1 && swaps[0].full && swaps[0].n === N + 1, 'reload: the snapshot is replaced once, by the full list with every agent (no flicker through partial lists)', swaps);
+  ok(swaps.length === 2 && /^s0:Thread 0\|/.test(swaps[0].rows) && /s0:Thread 0 renamed live/.test(swaps[1].rows), 'reload: the snapshot is replaced once, by the live list with every agent (no flicker through partial lists)', swaps.map(x => `${x.t} ${x.rows.slice(0, 60)}`));
   // ---- 3. Offline reload: stored rows stay, with Can't reach Wizard.
   await p.evaluate(() => { const k = 'wos.chats.snapshot.v1:wizard-account-local'; const v = JSON.parse(localStorage.getItem(k)); return !!v; });
   offline = true;
   await p.reload({ waitUntil: 'load' });
   const wid2 = await openChats(); const sel2 = `[data-chats="${wid2}"]`;
-  await p.waitForFunction(() => WizLive.error, null, { timeout: 15000 }).catch(() => {});
-  await p.waitForTimeout(400);
+  // (the first failed reads stay calm, live.js calmStatus: it says so once it has really failed)
+  await p.waitForFunction(s => /Can.t reach Wizard|Not up to date/.test(document.querySelector(`${s} .ch-sync`)?.innerText || ''), sel2, { timeout: 90000 }).catch(() => {});
   const off = await p.evaluate(s => ({ rows: document.querySelectorAll(`${s} .ch-row[data-chopen]`).length, sync: document.querySelector(`${s} .ch-sync`)?.innerText || '', spin: !!document.querySelector(`${s} .ch-sync .ch-spin`) }), sel2);
   ok(off.rows > 0 && /Can.t reach Wizard|Not up to date/.test(off.sync) && !off.spin, "offline: stored rows stay with \"Can't reach Wizard\", no spinner", off);
   await shotOf(p, 'chats-snapshot-offline');

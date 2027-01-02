@@ -24,7 +24,7 @@ function stamped(t, edit = () => {}) { // (edit: a change to the copy before the
 const inTree = (dir, f) => readFileSync(join(dir, f), 'utf8');
 
 const RE = /^[0-9a-f]{12}$/;
-const tokenOf = h => h.match(/<meta name="wos-release" content="([0-9a-f]+)">/)?.[1];
+const tokenOf = h => h.match(/<meta content="([0-9a-f]+)" name="wos-release">/)?.[1];
 
 // The Dockerfile's own file steps, run in order into a temp image root: each COPY copies, each RUN that only touches
 // files runs in sh with its absolute paths moved under that root (package installs are skipped).

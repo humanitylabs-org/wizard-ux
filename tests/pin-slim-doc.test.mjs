@@ -55,8 +55,8 @@ test("pin-doc.js lists index.html's scripts and stylesheets exactly, in order", 
 test('pin-doc.js runs right after shell-token.js (which must run once, first), before anything else', () => {
   const headSrc = INDEX.slice(0, INDEX.indexOf('</head>'));
   const scripts = [...headSrc.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(scripts.slice(0, 2), ['core/shell-token.js', 'core/pin-doc.js']);
-  assert.equal(page({ search: '' }).FILES.filter(([k]) => k === 'h').map(([, f]) => f).join(), 'core/shell-token.js', 'only what ran above it is marked h');
+  assert.deepEqual(scripts.slice(0, 3), ['core/shell-token.js', 'core/file-versions.js', 'core/pin-doc.js'], 'and core/file-versions.js, which names the version of each file the slim page asks for (issue 3459)');
+  assert.equal(page({ search: '' }).FILES.filter(([k]) => k === 'h').map(([, f]) => f).join(), 'core/shell-token.js,core/file-versions.js', 'only what ran above it is marked h');
   assert.doesNotMatch(read('app-session.html'), /src="core\/pin-doc\.js"/, 'the offline host never runs the slim page');
   assert.doesNotMatch(read('desktop.html'), /pin-doc/);
 });
@@ -70,9 +70,9 @@ test('app-session.html loads every stylesheet and script a pinned app gets in th
   const { FILES } = page({ search: '' });
   // Never the phone/desktop choice (a one-app page is always this page), and never what does nothing in a session.
   const NEVER = new Set(['core/shell.js']);
-  const want = FILES.filter(([k, f]) => 'caexm'.includes(k) && !NEVER.has(f)).map(([, f]) => f);
+  const want = FILES.filter(([k, f]) => ('caexm'.includes(k) || f === 'core/file-versions.js') && !NEVER.has(f)).map(([, f]) => f);
   for (const f of want) assert.ok(loaded.includes(f), `app-session.html must load ${f} (it is in core/pin-doc.js FILES)`);
-  for (const [k, f] of FILES) if (k === 's' || k === 'h' || NEVER.has(f)) assert.ok(!loaded.includes(f), `app-session.html must not load ${f}`);
+  for (const [k, f] of FILES) if (k === 's' || (k === 'h' && f !== 'core/file-versions.js') || NEVER.has(f)) assert.ok(!loaded.includes(f), `app-session.html must not load ${f}`);
   assert.equal(new Set(loaded).size, loaded.length, 'each file once');
   // Scripts in the shell's order, apart from the few the offline host runs first in its head (kept as they were).
   const HEAD = ['core/browser-boundary.js', 'core/home-screen-capabilities.js', 'core/home-screen-policy.js', 'core/offline-session.js', 'core/offline-kit.js', 'core/skin-frame.js', 'core/skins.js'];

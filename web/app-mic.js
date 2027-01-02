@@ -36,7 +36,8 @@ window.WizCore.appParts.mic = function ({ $, cancelVoice, DEV, device, onRecStop
     };
     vv.addEventListener('resize', apply); vv.addEventListener('scroll', apply); addEventListener('resize', apply);
     addEventListener('focusout', () => setTimeout(apply, 350)); addEventListener('orientationchange', () => setTimeout(apply, 350));
-    apply();
+    // (in the first frame, not in the middle of the start: it lays the whole page out, issue 3459)
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(apply); else apply();
   }
   // The microphone never opened for this take (no answer from the browser, or a second tap before it did): end the
   // take, keep nothing (nothing was recorded) and say why where the person is looking (the tour hides toasts).

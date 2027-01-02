@@ -96,6 +96,7 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
     SPACES_KEY = 'wos.chats.spaces.v1';
   let spacesRaw = null, spacesCache = [], spaceThreads = new Map(), spacesStore = null;
   function spaces() {
+    const look = typeof LIVE === 'undefined' ? null : LIVE?.look, kept = look?.get('spaces'); if (kept) return kept; // (asked for every row: read once per repaint, live.js oneLook)
     let raw = null; try { raw = localStorage.getItem(SPACES_KEY); } catch (_) {}
     if (raw !== spacesRaw) {
       spacesRaw = raw;
@@ -105,7 +106,7 @@ window.WizCore.chatsParts.setup = function ({ AGS, attOf, ch, chanStoreMove, cha
     // Channels on the Agent Service store (wizard-ux issue 1261): the store's channels, each with
     // its members, in the shape of a Space; else (switch off, store off, older service) the Spaces as before.
     spacesStore = typeof chanStoreSpaces === 'function' ? chanStoreSpaces(spacesCache) : null;
-    return spacesStore ? spacesStore.list : spacesCache;
+    const all = spacesStore ? spacesStore.list : spacesCache; look?.set('spaces', all); return all;
   }
   const spaceAgent = s => s?.agent || AGS()?.defaultId() || 'hermes';
   const visibleSpaces = () => spaces().filter(s => focusAgents().some(a => a.id === spaceAgent(s)));

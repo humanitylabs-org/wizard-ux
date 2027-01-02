@@ -1191,11 +1191,24 @@
       ],
       "note": "Pinned home-screen app task: one app full screen with its own Back history"
     },
+    "core/boot-picture.js": {
+      "loadedBy": [
+        "phone"
+      ],
+      "note": "The last chat list and the orb in the first paint of a reload (issue 3459)"
+    },
     "core/pin-doc.js": {
       "loadedBy": [
         "phone"
       ],
       "note": "Slim pin page (issue 1584): a pinned app session builds its host from the shell's own files"
+    },
+    "core/file-versions.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "note": "Each shell file's own version (issue 3459), for files loaded by name at runtime"
     },
     "core/poll-clock.js": {
       "loadedBy": [
@@ -1854,6 +1867,11 @@
       "classification": "native",
       "reason": "Android pinned-shortcut app-only task (AppSessionActivity); desktop windows already isolate apps."
     },
+    "core/boot-picture.js": {
+      "shell": "phone",
+      "classification": "adapter",
+      "reason": "Keeps the phone's own markup (desks, dock, orb); the desktop shell draws its windows from its layouts."
+    },
     "core/pin-doc.js": {
       "shell": "phone",
       "classification": "native",
@@ -1997,6 +2015,7 @@
     "core/experience.js",
     "core/external-drive.js",
     "core/features.js",
+    "core/file-versions.js",
     "core/files.js",
     "core/first-run-touches.css",
     "core/first-run-touches.js",

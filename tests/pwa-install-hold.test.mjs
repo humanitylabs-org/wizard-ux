@@ -59,3 +59,16 @@ test('a held banner is not shown, and shows again once released', () => {
   window.WizardPwaInstall.hold(false);
   assert.equal(nodes.length, 1, 'the banner returns after the tour');
 });
+
+test('a page that started on a saved worker asks for the new one later; a first visit does not (wizard-ux issue 3459)', async () => {
+  for (const controller of [{}, null]) {
+    const on = {}, later = []; let asked = 0;
+    const reg = { active: { postMessage() {} }, update: async () => { asked++; } }, window = { addEventListener() {} }; window.top = window.self = window;
+    const serviceWorker = { controller, register: async () => reg, ready: Promise.resolve(reg), addEventListener() {} };
+    vm.runInContext(SRC, vm.createContext({ window, console, Date, URL, navigator: { serviceWorker }, addEventListener: (t, f) => (on[t] = f), setTimeout: f => later.push(f),
+      location: new URL('https://box.example/wizard-os-home/'), localStorage: { getItem: () => null }, document: { currentScript: { dataset: {}, src: 'https://box.example/wizard-os-home/pwa-install.js' }, title: 'Wizard' } }));
+    serviceWorker.controller = {}; // (the first worker claims the page while it loads)
+    await on.load(); assert.equal(asked, 0, 'not while the page starts');
+    for (const f of later) f(); assert.equal(asked, controller ? 1 : 0);
+  }
+});

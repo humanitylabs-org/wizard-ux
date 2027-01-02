@@ -32,6 +32,9 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     if (!el) return;
     if (el.dataset) delete el.dataset.draftFor; // a list holds no thread's box: the next thread paint reads its own draft (issue 1444)
     if (H.renderView?.(w, el, () => renderChatList(w, el), 'list')) return;
+    // A reload's first moments (live.js quietBoot, issue 3459): this same stored list is already drawn; the next repaint brings
+    // everything at once.
+    if (!side && ch(w.id).listRoot && ch(w.id).listRoot === el.firstElementChild && LIVE.quiet?.(true)) return;
     ch(w.id).heldList = false;
     H.threadShown?.(w.id, null); // the list is showing: nothing is bound to this window
     if (typeof actAllAgents === 'function') actAllAgents(w, side); // Activity shows every agent (issue 1336)
@@ -315,7 +318,7 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
     const topRow = topOn && sentTabs && !runView ? topTabs(w, c.inboxN) : ''; // wizard-ux issue 2081
     // The list's top menu: the title bar, then the
     // search field while it is open and the top tabs.
-    const menu = tbTab ? titleBar(tbTab, { n: c.inboxN, tools: (tbTab !== 'sent' || ist) && tbTab !== 'working', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
+    const menu = tbTab ? titleBar(tbTab, { n: LST.cached && !agL && !n && !F && window.WizBootPicture?.count || c.inboxN, tools: (tbTab !== 'sent' || ist) && tbTab !== 'working', searching: tbFind, filtered: !!F, sheet: !!c.sheet, pick: csw && (!pillView || deskShell), tg: tgh, catchup: tgh && tbTab === 'inbox' && !n, archive: tgh && tgArch && !fmOn, once: tbOnce, find: siTb && tgh, field: siTb && tbFind ? `<label class="ch-search ch-tbar-field${filtered ? ' has-chips' : ''}">${searchIn}</label>` : '' }) : '';
     // The urgent alert strip right under the top bar, on Inbox and Sent (wizard-ux issue 2483).
     const istStrip = ist && !agL && (pillView === 'inbox' || pillView === 'sent') ? topTabs.alertStrip() : ''; // (the main agent's alerts: not over another agent's list)
     const html = side ? `<div data-part="list" class="ch-list ch-side${feed ? ' ch-side-feed' : runView ? ' ch-side-run' : chatVars.chanView === 'channels' ? ' ch-side-chan' : ''}">${topRow}${head}<div class="ch-scroll">${body}</div>${feed && !tagList && typeof jumpPillsHtml === 'function' ? jumpPillsHtml() : ''}${feed ? fab : ''}${sentTabs && !topRow ? sentBar(w) : ''}</div>`
@@ -345,13 +348,13 @@ window.WizCore.chatsParts.listpaint = function ({ actAllAgents, rowAgent, activi
       // (typeof: tests run this function cut out of the file, without the document-scroll adapter around it.)
       if (typeof chatVars.docOwner !== 'undefined' && chatVars.docOwner && androidDocument && (chatVars.docOwner === el || chatVars.docOwner.contains(el))) syncDocumentThread();
       restoreSheet(el, keepSheet);
-      if (restoreListPlace(el.querySelector('.ch-scroll'), place)) c.listPending = null;
+      if (restoreListPlace(el.querySelector('.ch-scroll'), place, true)) c.listPending = null;
       // After a reload the rows come from the snapshot or the first read, which can take a few seconds.
       else if (c.listPending !== place) holdListPlace(w, el, place, fresh ? 8000 : 3000);
     }
     PW?.paint(w.id, el);
     window.WizCore?.chatsUndo?.painted?.(w.id, el); // an archive's Undo stays docked above this window's tabs (wizard-ux issue 2625)
-    window.WizCore?.pillBar?.place?.(el); // the AI chats pill bar centred between the left edge and the + (wizard-ux issue 2348)
+    (window.WizCore?.pillBar?.placeSoon || window.WizCore?.pillBar?.place)?.(el); // the AI chats pill bar centred between the left edge and the + (wizard-ux issue 2348)
     if (chanOn && typeof chanHold === 'function') chanHold(w.id); // a channel's feed holds its place (issue 1263)
     bindFocusStrip(el);
     window.WosSkinHost?.rendered('list', el);

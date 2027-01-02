@@ -58,7 +58,9 @@ html:root:root .ch-list .ch-ib-wrap.ch-ti.ch-ti-wos .ch-ib-av.ch-ib-ti > svg.ch-
  * baseline; the ▾ stays centred, and the line stays centred in the 44 px button (align-content on a wrapping line). */
 html:root .ch-tbar-t:has(> .ch-tbar-n),
 html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) { flex-wrap: wrap; align-content: center; align-items: baseline; }
-html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) > :not(span, .ch-tbar-n) { align-self: center; }
+/* The ▾ by its name: a rule ending in `:has(…) > :not(…)` can mean any element, so the browser re-styled the whole
+   page (40 to 85 ms on a phone) at every change anywhere in it (wizard-ux issue 3459). */
+html:root .ch-tbar-t .ch-tbar-pick:has(> .ch-tbar-n) > .ch-tbar-chev { align-self: center; }
 /* An engine without CSS light-dark() (WebKit before Safari 17.5, e.g. the Mac app on an older macOS; wizard-ux issue
  * 2989): the tints, discs and names above are written as light-dark() inside var(), so there they computed to nothing
  * and every glyph and name fell back to the white text colour on no disc. One mix that reads on dark and light skins. */

@@ -64,7 +64,7 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
   addEventListener('wizard:app-counts', () => { renderDots(); paintOrbBadge(); });
   // One place reacts to live changes: reads anywhere, new replies, finished runs.
   if (LIVE) LIVE.onChange(() => {
-    renderMoons(); refreshHome(); markVisibleThreadsSeen(); refreshRecStrips();
+    markVisibleThreadsSeen(); refreshRecStrips();
     if (appVars.sheet === 'inbox') renderInbox(); if (appVars.sheet === 'launcher') renderLauncher($('#search').value, true);
     for (const id of Object.keys(appVars.W)) {
       const w = appVars.W[id]; if (w.app !== 'chats' && !CHATS.isHosted(id)) continue;
@@ -72,8 +72,10 @@ window.WizCore.appParts.deskbar = function ({ $, $$, ago, APP, applyLayout, appV
       if (!w.thread) { if (!el.contains(document.activeElement) && !CHATS.holdList(id)) renderChatList(w, el); }
       else { loadThread(w); CHATS.projectLive?.(w); }
     }
-    appVars.desks.forEach((_, i) => applyLayout(i));
   });
+  // (each on its own, after the lists: a reload's first repaint gives the phone a breath between them, live.js quietEnd)
+  if (LIVE) LIVE.onChange(() => renderMoons());
+  if (LIVE) LIVE.onChange(() => { refreshHome(); appVars.desks.forEach((_, i) => applyLayout(i)); });
   // Open threads poll a little faster than the session list while Archimedes works.
   // On the shell's shared tick, visible only (wizard-ux issue 2331), and on the 30 s beat (core/poll-clock.js, wizard-ux
   // issue 2332): the only time a quiet thread's safety re-read may go out.
