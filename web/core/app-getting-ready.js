@@ -1,5 +1,5 @@
 /* An app's getting-ready page (core/app-getting-ready.html, wizard-ux issue 2656): ?id=<app id>&name=<its name>.
- * The shell watches for the app's page and takes this window there once it answers (desktop/desktop-importer.js): under
+ * The shell watches for the app's page and takes this window there once it answers (core/app-ready.js): under
  * the browser boundary this page is an opaque sandbox that can't read the box. When something is in the way the shell
  * sends the words to show, { source, title, text, action, busy } (wizard-ux issue 3467); a tap on the button goes back
  * as { source, event: 'act' } and the shell does the rest. No title = still getting ready. */

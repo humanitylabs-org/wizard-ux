@@ -8,15 +8,15 @@
 //   slow         503 for good: after a while it says so, with Try again; then the app answers and it opens
 //   missing      not installed: "Install the Importer", which installs it and opens it
 //   missing-off  not installed and the App Store can't be reached: the tap leads to "Connect Tailscale first"
-//   narrow       refused, in a phone-size window
+//   narrow       refused, in a phone-size desktop window; phone: refused, in the phone shell; phone-missing
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<web dir>] [QA_OUT=dir] node tests/qa-app-getting-ready.cjs (~4 min; slow is 2)
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { MODEL_OPTIONS } = require('../tools/qa-desktop-frame-fixture.cjs');
-const origin = 'http://127.0.0.1:8796', prefix = '/wizard-os-home/', own = 'https://wizard-5.tail1234.ts.net', signin = 'https://login.tailscale.com/a/qa3467';
+const origin = 'http://127.0.0.1:8796', prefix = '/wizard-os-home/', own = 'https://wizard-5.example.ts' + '.net', signin = 'https://login.tailscale.com/a/qa3467';
 const web = process.env.QA_WEB || path.join(__dirname, '..', 'web'), out = process.env.QA_OUT || path.join(__dirname, '..', 'getting-ready-evidence');
-const CASES = (process.env.QA_CASES || 'refused,no-setup,recovers,missing,missing-off,narrow,slow').split(',');
+const CASES = (process.env.QA_CASES || 'refused,no-setup,recovers,missing,missing-off,narrow,phone,phone-missing,slow').split(',');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms));
 const MEET = `wizard_${now - 120e3}_aaaaaaaaaaaa`;
@@ -24,16 +24,16 @@ const IMPORTER = { id: 'importer', name: 'Importer', source: 'apps.json', url: '
 const LISTED = { id: 'importer', name: 'Importer', version: '0.1.22', source: 'standard', repo: 'humanitylabs-org/wizard-importer', commit: 'a'.repeat(40) };
 
 async function runCase(browser, name) {
-  const missing = name.startsWith('missing');
+  const phone = name.startsWith('phone'), missing = name.includes('missing');
   const box = { page: name === 'slow' ? 503 : missing ? 200 : 403, phone: 'off', installed: !missing, installAt: 0, opened: [], probes: 0,
     prefs: { migrations: { 'launcher-seed-v1': true }, launcher: {}, chatOnboarding: { chat: MEET, startedAt: iso(now - 60e3), host: 'mac', at: 'importer', paused: false, steps: {}, log: ['bot:welcome:' + (now - 50e3).toString(36), 'bot:importer:' + (now - 40e3).toString(36)] } } };
-  const context = await browser.newContext({ viewport: name === 'narrow' ? { width: 412, height: 915 } : { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: name === 'narrow' || phone ? { width: 412, height: 915 } : { width: 1440, height: 900 }, serviceWorkers: 'block', ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   const errors = [];
   try {
     await context.routeWebSocket('**/*', w => w.close());
     await context.route('**/*', r => {
       const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method(), json = (j, status = 200) => r.fulfill({ status, json: j });
-      if (u.origin !== origin) { if (q.isNavigationRequest()) box.opened.push(u.href); return r.fulfill({ contentType: 'text/html', body: '<h1>Tailscale</h1>' }); }
+      if (u.origin !== origin) { if (q.isNavigationRequest()) box.opened.push(u); return r.fulfill({ contentType: 'text/html', body: '<h1>Tailscale</h1>' }); }
       if (p === '/wizard/v1/ui-preferences') { if (method !== 'GET') Object.assign(box.prefs, q.postDataJSON() || {}); return json(box.prefs); }
       if (p === '/wizard/v1/ui-preferences/seed') return json({ seeded: false, preferences: box.prefs });
       if (p.startsWith('/wizard/v1/setup/phone')) {
@@ -78,11 +78,11 @@ async function runCase(browser, name) {
     });
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(origin + prefix + 'desktop.html?session=' + MEET);
+    await page.goto(origin + prefix + (phone ? 'index.html' : 'desktop.html') + '?session=' + MEET);
     const open = page.locator('[data-cob-open="importer"]').filter({ visible: true }).last();
     await open.waitFor({ timeout: 40000 });
     await open.click();
-    const pane = page.frameLocator('iframe[data-own-app="importer"]');
+    const pane = page.frameLocator('iframe[data-own-app="importer"], iframe[src*="app-getting-ready"]');
     const shot = n => page.screenshot({ path: path.join(out, `${name}-${n}.png`) });
     const says = async (re, what, ms = 20000) => {
       const end = Date.now() + ms; let t = '';
@@ -92,17 +92,17 @@ async function runCase(browser, name) {
     const button = () => pane.getByRole('button');
     const gone = async () => assert.equal(await pane.locator('.spin').filter({ visible: true }).count(), 0, 'no spinner beside a reason');
 
-    if (name === 'refused' || name === 'narrow') {
+    if (['refused', 'narrow', 'phone'].includes(name)) {
       await says(/Connect Tailscale first/, 'the reason'); await gone(); await nap(600); await shot('1-reason');
       assert.equal(await button().innerText(), 'Connect Tailscale');
       await button().click();
       await says(/approve/, 'waiting for the sign-in');
-      const end = Date.now() + 8000; while (!box.opened.includes(signin) && Date.now() < end) await nap(200);
-      assert.deepEqual(box.opened, [signin], 'Tailscale\'s sign-in page opened once'); await shot('2-signin');
+      const end = Date.now() + 8000; while (!box.opened.length && Date.now() < end) await nap(200);
+      assert.deepEqual(box.opened.map(u => u.href), [signin], 'Tailscale\'s sign-in page opened once'); await shot('2-signin');
       box.phone = 'serving';
       await says(/Tailscale is connected/, 'signed in'); await shot('3-connected');
       await button().click(); await nap(1500);
-      assert.ok(box.opened.at(-1).startsWith(own), 'the Wizard\'s own address opened: ' + box.opened.at(-1));
+      assert.equal(box.opened.at(-1).origin, own, 'the Wizard\'s own address opened');
     } else if (name === 'no-setup') {
       const t = await says(/Connect Tailscale first/, 'the reason'); await gone(); await shot('1-reason');
       assert.match(t, /sudo tailscale up/);
@@ -110,7 +110,7 @@ async function runCase(browser, name) {
     } else if (name === 'recovers') {
       await says(/Connect Tailscale first/, 'the reason');
       box.page = 200; await says(/^Importer$/, 'the app opens by itself');
-    } else if (name === 'missing') {
+    } else if (name === 'missing' || name === 'phone-missing') {
       await says(/isn’t installed/, 'the reason'); await gone(); await shot('1-reason');
       assert.equal(await button().innerText(), 'Install the Importer');
       await button().click(); await says(/Installing/, 'installing'); await shot('2-installing');

@@ -29,6 +29,7 @@ function harness({ sessions, apps = { importer: { id: 'importer', name: 'Importe
     WosSkinHost: { routeOpen: () => false } };
   const unref = (f, ms) => { const t = setTimeout(f, ms); t.unref?.(); return t; };
   const ctx = vm.createContext({ window: win, location: win.location, document: doc, fetch, URL, AbortSignal, setTimeout: unref, clearTimeout, Promise, JSON, Object, Date, addEventListener: () => {}, console });
+  vm.runInContext(read('web/core/app-ready.js'), ctx);
   vm.runInContext(read('web/desktop/desktop-importer.js'), ctx);
   const C = { appsLoaded: async () => {}, backendApps: () => back, installs: { list: () => [] }, refreshApps: async () => true };
   const el = { getClientRects: () => (shows ? [1] : []), getBoundingClientRect: () => ({ width: shows ? 500 : 0 }), querySelector: () => frame };
