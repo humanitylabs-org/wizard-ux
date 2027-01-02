@@ -4,15 +4,15 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { withShellParts } from './shell-parts.mjs';
 
-export function fixture({ autoApply = true } = {}) {
+export function fixture({ autoApply = true, safe = false } = {}) {
   const intervals = new Map(), timeouts = [], docEvents = new Map(), session = new Map(); let id = 0, now = 1_000_000;
   const f = { busy: false, revision: 'a'.repeat(40), plan: { ok: true, blocking: [], capture: { safe: true } }, reloads: 0, saved: 0 };
   const element = () => ({ dataset: {}, classList: { toggle() {} }, setAttribute() {}, addEventListener() {}, remove() {}, innerHTML: '' });
-  const body = { appended: [], appendChild(n) { body.appended.push(n); }, prepend() {} };
+  const body = { appended: [], appendChild(n) { body.appended.push(n); }, prepend(n) { body.line = n; } };
   const document = { currentScript: { src: 'https://synthetic.invalid/wizard-os-home/core/web-update.js' }, body, hidden: false, activeElement: null,
     querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, createElement: element,
     addEventListener(n, fn) { (docEvents.get(n) || docEvents.set(n, []).get(n)).push(fn); } };
-  const window = { WizAppServices: { update: { announce() {}, reloadPlan: () => f.plan } }, WizAppCapture: { staleTakes: () => [] }, WizCore: { apps: () => ({ APPS: [] }) } };
+  const window = { WIZ_SAFE: safe, WizAppServices: { update: { announce() {}, reloadPlan: () => f.plan } }, WizAppCapture: { staleTakes: () => [] }, WizCore: { apps: () => ({ APPS: [] }) } };
   const FakeDate = class extends Date { static now() { return now; } };
   const context = { window, document, URL, JSON, String, Promise, Date: FakeDate, navigator: { onLine: true },
     sessionStorage: { getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)) },
