@@ -96,9 +96,11 @@ window.WizCore.liveParts.seen = function ({  }) {
     const one = (x, n) => (typeof x === 'string' ? x : '').replace(/\s+/g, ' ').trim().slice(0, n);
     return { code: v.code, provider: one(v.provider, 60), message: one(v.message, 200) };
   }
+  // The model a failed run was made on: its card names that one, whatever the thread is on now (claude-connection issue 51).
+  const failedModelOf = v => typeof v?.model === 'string' && v.model ? { model: v.model, provider: typeof v.provider === 'string' ? v.provider : '' } : null;
   function normalize(item) {
     if (item.listVersion === 1) {
-      const s = { safeError:'', reconnect:null, runError:null, critical:false, waitingOn:'', helperStatus:null, attention:null, ...item, runError: runErrorOf(item.runError), status: globalThis.WizChatsListModel.executionStatus(item.status, item.runId, item.lastRunStatus), runtime: 'direct', request: '', renames: [], detailNeeded: true };
+      const s = { safeError:'', reconnect:null, runError:null, critical:false, waitingOn:'', helperStatus:null, attention:null, ...item, runError: runErrorOf(item.runError), failedModel: failedModelOf(item.failedModel), status: globalThis.WizChatsListModel.executionStatus(item.status, item.runId, item.lastRunStatus), runtime: 'direct', request: '', renames: [], detailNeeded: true };
       // Chats channels (wizard-ux issue 1261): the row's channel id and first owner request, checked after the spread.
       if (!(typeof s.channel === 'string' && /^[a-z0-9-]{1,48}$/.test(s.channel))) delete s.channel;
       // Tags (wizard-agent-service issue 608, on for everyone): every channel the chat carries, primary first.
@@ -140,6 +142,7 @@ window.WizCore.liveParts.seen = function ({  }) {
       // The AI provider's sign-in expired (Agent Service provider-reconnect.mjs): the connection app that fixes it.
       reconnect: reconnectOf(item.wizard_reconnect),
       runError: runErrorOf(item.wizard_last_run_error),
+      failedModel: failedModelOf(item.wizard_failed_model),
       archived: !!item.archived, hidden: !!item.hidden,
       // A Chat view thread (humanitylabs-org/wizard-ux#3113): the box's own mark, so every device knows it
       // (wizard-agent-service#1000 keeps the `wizard_chat` its runs carry on the session).
