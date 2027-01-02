@@ -102,7 +102,7 @@ final class ReachPolicy {
     /** A page that painted and then stops answering input for this long is ended and rebuilt (it would never come back). */
     static final long HUNG_AFTER_PAINT_MS = 10_000L;
     /** Said once when the safe-mode shell has painted. */
-    static final String SAFE_MODE_NOTE = "Opened in safe mode. Reopen Wizard to start normally."; // a toast shows two lines
+    static final String SAFE_MODE_NOTE = "Opened in safe mode. Tap Start normally to leave it."; // a toast shows two lines
     /** Recoveries in a row with nothing painted before the app stops ending page processes and only waits. */
     static final int MAX_RECOVERIES = 4;
 

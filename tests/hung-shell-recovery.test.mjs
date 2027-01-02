@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { fixture } from './fixtures/web-update-harness.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -47,4 +48,16 @@ test('safe mode is one load: the address loses safe=1 (and nothing else) as the 
   assert.deepEqual(shellStart('?open=wizard-music&safe=1', { hash: '#x', state: { wos: 'guard' } }), { at: [[{ wos: 'guard' }, '/wizard-os-home/?open=wizard-music#x']], safe: true });
   for (const normal of ['', '?open=wizard-music', '?safe=0', '?unsafe=1']) assert.deepEqual(shellStart(normal), { at: [], safe: false }, normal);
   const moved = shellStart('?safe=1&shell=desktop').at; assert.equal(moved.length, 1); assert.match(moved[0], /^moved .*desktop\.html\?safe=1$/, 'the other shell still opens in safe mode');
+});
+
+test('the shell says it is in safe mode, with Start normally, until the reload that leaves it; a normal page shows nothing (wizard-ux issue 3463)', async () => {
+  assert.equal(fixture().body.line, undefined, 'a normal page has no such line');
+  const f = fixture({ safe: true });
+  assert.match(f.body.line.innerHTML, /Safe mode<\/span><button data-web="go">Start normally</);
+  assert.doesNotMatch(f.body.line.innerHTML, /data-web="x"/, 'it stays for as long as safe mode does');
+  await f.update(); f.web.render();
+  assert.match(f.body.line.innerHTML, /Safe mode<\/span><button data-web="go">Start normally</, 'also with a new build waiting: the same reload loads it');
+  f.plan = { ok: false, blocking: [{ kind: 'capture', appId: 'recorder' }], capture: { safe: true, waitForEnd: true }, recording: true };
+  f.web.reload('tap', true); assert.equal(f.reloads, 0, 'a recording that a reload would end is waited for');
+  assert.match(f.body.line.innerHTML, /Starts after your recording/);
 });

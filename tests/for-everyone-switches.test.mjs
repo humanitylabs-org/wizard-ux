@@ -159,3 +159,9 @@ test('os-updates stores the channel before it broadcasts it, so a deferred exper
   assert.equal(b.E.state.locked, true);
 });
 
+
+test('Try new features says why nothing runs in safe mode, and nothing about it otherwise (wizard-ux issue 3463)', () => {
+  const draw = safe => vm.runInContext("tweakRows({}, 'try')", settingsSlice('  function tweakRows(', { tweaks: TWEAKS, channel: 'latest', shell: 'phone', safe }));
+  assert.match(draw(true), /data-try-safe>Wizard opened in safe mode[^<]*Start normally/);
+  assert.doesNotMatch(draw(false), /safe mode/i);
+});

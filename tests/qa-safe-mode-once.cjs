@@ -59,6 +59,10 @@ const WINDOWS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, he
       await page.goto(origin + prefix + file + '?safe=1&keep=1#x'); await ready();
       assert.deepEqual(await worn(), [], name + ': the safe page wears none of the owner’s switches');
       assert.equal(await page.evaluate(() => location.search + location.hash), '?keep=1#x', name + ': the safe page’s address is a normal one, the rest of it kept');
+      const sign = page.locator('#dvWeb').filter({ visible: true }), go = sign.getByRole('button', { name: 'Start normally' });
+      await go.waitFor({ timeout: 5000 }); assert.match(await sign.innerText(), /Safe mode/, name + ': the shell says it is in safe mode');
+      const box = await sign.boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= viewport.width && box.height <= 60, name + ': one slim line on screen ' + JSON.stringify(box));
+      if (out) await page.screenshot({ path: path.join(out, `${name}-sign.png`) });
       assert.match(await note('safe'), /safe mode/i, name + ': Try new features says why the switches do nothing');
       // Back, at Home and beyond, never lands on an address that opens safe mode again.
       for (let i = 0; i < 4; i++) { await page.mouse.click(viewport.width / 2, 4); await page.evaluate(() => history.back()); await page.waitForTimeout(150); assert.doesNotMatch(page.url(), /safe=1/, name + ': Back'); }
@@ -67,6 +71,11 @@ const WINDOWS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, he
       await ready(); await wornAll();
       assert.ok(opened.length && opened.every(u => !/safe=1/.test(u)), name + ': the reload asked for the normal shell: ' + opened);
       assert.doesNotMatch(await note('after-reload'), /safe mode/i, name + ': the normal page says nothing about safe mode');
+      assert.equal(await page.locator('#dvWeb').count(), 0, name + ': a normal page has no sign');
+      await page.goto(origin + prefix + file + '?safe=1'); await ready(); opened.length = 0;
+      await Promise.all([page.waitForEvent('load'), go.click()]); await ready(); await wornAll();
+      assert.deepEqual(opened, [prefix + file], name + ': Start normally opens the normal shell');
+      assert.equal(await page.locator('#dvWeb').count(), 0, name + ': and the sign is gone');
       assert.deepEqual(errors, [], name + ': no page errors');
       console.log('ok', name); await context.close();
     }
