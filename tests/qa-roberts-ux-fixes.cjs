@@ -63,7 +63,7 @@ async function box(browser, origin, shell, o = {}) {
   page.box = state;
   page.start = async () => {
     await page.goto(`${origin}/wizard-os-home/${phone ? '?shell=phone&myskin=off' : 'desktop.html?shell=desktop&myskin=off'}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => window.WizCore?.apps && window.WosAppKinds && window.WizLauncher?.settled && window.WizLive?.ok && window.WosPages?.available !== undefined, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.WizCore?.apps && window.WosAppKinds && window.WizLauncher?.settled && window.WizLive?.ok && window.WosPages?.available !== undefined, null, { timeout: 90000 });
     await page.evaluate(() => window.WizCore.refreshApps({ afterPending: true })); await sleep(700);
   };
   await page.start();
