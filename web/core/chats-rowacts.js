@@ -7,7 +7,7 @@
  * body below keeps chats.js's indentation so `git log -L` and patches port over. */
 window.WizCore = window.WizCore || {};
 window.WizCore.chatsParts = window.WizCore.chatsParts || {};
-window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRecSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, vib, W }) {
+window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf, BOOM, ch, CH, chatVars, closeRowSheet, followUpActive, H, keepThreadOpen, leaveFinishedThread, LIVE, markDone, notifAct, openChannelSheet, openRecSheet, openRowSheet, owner, paintListsNow, rowOf, sentSends, sentSheet, threadBack, toast, track, vib, W }) {
   let renderChats; // late-bound: chats.js declares these after the call, see bindLate
   // Esc and Back close it like Cancel: one owner in the shared Back registry (chats-bind registerBack 'archive-ask').
   (window.WizCore = window.WizCore || {}).archiveAsk = { sheet: () => (askSheet?.open ? askSheet : null), close: () => { try { askSheet?.close(); } catch (_) {} } };
@@ -124,7 +124,7 @@ window.WizCore.chatsParts.rowacts = function ({ ACT, actRestore, actUndo, attOf,
   }
   // A channel line opens the channel sheet; every other row its thread or alert sheet.
   // A thread row in Sent (wizard-ux issue 1880) opens the thread's own sheet plus its sends.
-  const rowMenu = (wid, row) => row?.dataset.chibrecrow ? openRecSheet?.(wid, row.dataset.chibrecrow, row) : row?.dataset.chchan ? openChannelSheet(wid, row.dataset.chchan, row) : row?.dataset.chsent ? sentSheet?.(wid, row.dataset.chsent) : (openRowSheet(wid, row?.dataset.chopen, row?.dataset.chnotif), row?.dataset.chsentthread ? sentSends?.(wid, row.dataset.chsentthread) : undefined);
+  const rowMenu = (wid, row) => row?.dataset.chibrecrow ? openRecSheet?.(wid, row.dataset.chibrecrow, row) : row?.dataset.chchan ? openChannelSheet(wid, row.dataset.chchan, row) : row?.dataset.chsent ? sentSheet?.(wid, row.dataset.chsent) : (threadSheet(wid, row), row?.dataset.chsentthread ? sentSends?.(wid, row.dataset.chsentthread) : undefined);
   const NOTE_ACT = { done: ACT.done, snooze: { ...ACT.snooze, label: 'Snooze' }, unread: ACT.unread };
   // On a folded row (several from one app) every action covers the whole fold.
   async function noteRowAct(nid, a, ids) {
