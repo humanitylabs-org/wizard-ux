@@ -724,11 +724,13 @@
   const mainPrivate = () => { const A = AG(), d = A?.defaultId?.(); return !!d && !!A.isPrivate?.(A.get?.(d)); };
   /* The picture of the list a reload opens on (core/boot-picture.js, issue 3459): only the chats these two stored lists
    * keep. Drawn when the phone has a moment; at once when the page is about to go (leaving). */
-  let pictureDue = 0;
+  let pictureDue = 0, pictured = ''; // (pictured: what the last drawing was of; leaving with the same draws nothing, or every reload starts with it, issue 3459)
   function writePicture(store, leaving) {
     const P = typeof window === 'undefined' ? null : window.WizBootPicture; if (!P) return;
-    const draw = () => { pictureDue = 0; P.save(mainPrivate() ? null : new Set([...(readSnap()?.sessions || []), ...Object.values(readAgentSnap()?.lists || {}).flatMap(l => l?.rows || [])].map(s => s?.id).filter(Boolean))); };
-    if (leaving || mainPrivate()) return draw();
+    const of = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`;
+    const draw = () => { pictureDue = 0; pictured = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`; P.save(mainPrivate() ? null : new Set([...(readSnap()?.sessions || []), ...Object.values(readAgentSnap()?.lists || {}).flatMap(l => l?.rows || [])].map(s => s?.id).filter(Boolean))); };
+    if (mainPrivate()) return draw();
+    if (leaving) { if (pictured !== of || P.moved?.()) draw(); return; }
     if (!pictureDue) pictureDue = (window.requestIdleCallback || (f => setTimeout(f, 2000)))(draw, { timeout: 10000 });
   }
   let bootQuiet = null; // LIVE.quietBoot
@@ -916,14 +918,13 @@
       for (const t of ['pointerdown', 'keydown']) removeEventListener(t, q.end, true);
       removeEventListener('wos:experience', q.look);
       for (const fn of q.later) setTimeout(fn, 0);
-      const orb = () => setTimeout(() => window.Orb?.start?.(), 300); // (it waited as its still, orb.js)
-      if (!q.due) { orb(); return; }
+      if (!q.due) return;
       // The same repaint as emit(), a listener at a time, so a tap never waits for all of them; what was worked out is
       // shared between them. Anything that emits meanwhile paints everything itself.
       this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); this.quietTicks = this.ticks;
       const at = this.ticks, look = new Map(), todo = [...this.listeners];
       const next = () => {
-        if (this.ticks !== at || !todo.length) { orb(); return; }
+        if (this.ticks !== at || !todo.length) return;
         this.look = look; try { todo.shift()(this); } catch (e) { console.error(e); } finally { this.look = null; }
         setTimeout(next, 0);
       };
@@ -2066,6 +2067,7 @@
   async function preload() {
     if (pfBusy) { pfAgain = true; return; }
     if (document.hidden || !L.ok || L.cached || L.error || saving()) return;
+    if (L.quiet?.(() => setTimeout(preload, 1200))) return; // (after a reload's one repaint, quietBoot)
     pfBusy = true;
     try {
       await tcReady;

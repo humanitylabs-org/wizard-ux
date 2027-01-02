@@ -271,18 +271,18 @@ void main(){
   }
   listen(canvas);
   /* A reload that shows the last list at once (core/boot-picture.js, issue 3459): the still of this orb is on screen
-     already, so the live one starts after the list's repaint (live.js quietEnd says when), not in the middle of the
-     start. Sooner when it is needed: a touch, or a mode that moves. */
+     already, and at rest this orb doesn't move (setRestingMotion(false), app-boot.js), so the live one starts when it has
+     something to show: a mode that moves, a press or a level at once, and otherwise shortly after the first touch. */
   let waiting = 0;
-  function start() { if (!waiting) return; clearTimeout(waiting); waiting = 0; removeEventListener('pointerdown', start, true); if (!ok) { tries = 0; startRenderer(); } }
+  function start() { if (!waiting) return; clearTimeout(waiting); waiting = 0; removeEventListener('pointerdown', soon, true); if (!ok) { tries = 0; startRenderer(); } }
+  const soon = () => { if (waiting === -1) waiting = setTimeout(start, 600); };
   if (canvas.id === 'orb' && window.WizBootPicture?.shown) {
     canvas.hidden = true; fallback.hidden = false;
-    waiting = setTimeout(start, 6000); addEventListener('pointerdown', start, true);
+    waiting = -1; addEventListener('pointerdown', soon, true);
   } else startRenderer();
 
   const api = {
     get webgl() { return ok; },
-    start, // (live.js quietEnd)
     setMode(m) {
       // The mode it already shows: nothing to repaint, no wake (wizard-ux issue 2331).
       if (m === mode && canvas.parentElement.dataset.mode === m) return;
@@ -297,8 +297,8 @@ void main(){
     get mode() { return mode; },
     setRestingMotion(on) { restingMotion = !!on; wake(); },
     setCalm(on) { calm = !!on; wake(); },
-    setLevel(v) { const l = Math.max(0, Math.min(1, v)); if (l !== level) { level = l; if (!raf) schedule(performance.now()); } },
-    press(on) { pressT = on ? 1 : 0; wake(); },
+    setLevel(v) { if (v > 0) start(); const l = Math.max(0, Math.min(1, v)); if (l !== level) { level = l; if (!raf) schedule(performance.now()); } },
+    press(on) { if (on) start(); pressT = on ? 1 : 0; wake(); },
     /** Native hosts call sleep(true) when the orb's window is off screen or the display is off. */
     sleep(on) { asleep = !!on; if (asleep) { cancelAnimationFrame(raf); raf = 0; clearTimeout(timer); timer = 0; } else { last = performance.now(); revive(true); wake(); } },
     /** The canvas it draws on now: a fresh copy replaces the old one when that one's GPU context stays lost. */

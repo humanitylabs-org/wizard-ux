@@ -291,7 +291,7 @@ function inboxWants(s, { needs = () => false, unread = () => false, quiet = () =
   if (!s || s.archived || s.hidden) return false;
   if (needs(s) || inboxFailed(s)) return true;
   if (quiet(s)) return false;
-  return !!(unread(s) || inboxReplied(s) || replied(s));
+  return !!(inboxReplied(s) || replied(s) || unread(s)); // (the cheapest first: asked of every chat at every repaint)
 }
 /* Inbox or Sent (wizard-ux issue 1829; James, 25 Nov 2026: "why is it displaying in my sent box, but also in my inbox?
  * That shouldn't happen. Things should be in one or the other."). Keeping things out of Inbox is the triage, and that

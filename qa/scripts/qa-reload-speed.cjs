@@ -101,7 +101,7 @@ async function measure(page, quiet = 4000) {
   });
 }
 const summary = (name, list) => {
-  const row = {}; for (const k of ['paint', 'orb', 'rows', 'lastTask', 'maxBefore', 'busyAfter', 'requests']) row[k] = median(list.map(x => x[k]));
+  const row = {}; for (const k of ['paint', 'orb', 'rows', 'lastTask', 'maxBefore', 'busyAfter', 'cpu', 'requests']) row[k] = median(list.map(x => x[k]));
   console.log(name.padEnd(28), Object.entries(row).map(([k, v]) => `${k} ${v}`).join('  '), ' all rows:', list.map(x => x.rows).join('/'), 'last:', list.map(x => x.lastTask).join('/'));
   if (process.env.QA_TASKS) for (const x of list) console.log('   tasks', x.tasks.map(t => t.join('+')).join(' '));
   return row;
@@ -120,7 +120,7 @@ const summary = (name, list) => {
         userAgent: 'Mozilla/5.0 (Linux; Android 16; SM-S938B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/145.0.0.0 Mobile Safari/537.36' });
       await ctx.addInitScript(probe);
       const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(String(e)));
-      const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+      const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); await cdp.send('Performance.enable', { timeDomain: 'threadTicks' });
       return { ctx, page, cdp, errors };
     };
     const openChats = page => page.evaluate(() => { if (![...document.querySelectorAll('.ch-row')].some(r => { const b = r.getBoundingClientRect(); return b.width && b.left >= 0 && b.left < innerWidth; })) __wos.openApp(WizCore.apps('mobile').APPS.find(a => a.id === 'wizard')); });
@@ -128,7 +128,23 @@ const summary = (name, list) => {
       let last = -1; for (let still = 0, i = 0; i < 90 && still < 4; i++) { await nap(1000); const n = await page.evaluate(async () => { const c = await caches.open('wos-shell-v1'); return (await c.keys()).length + (await c.match(location.origin + location.pathname) ? 1000 : 0); }); still = n === last && n > 1000 ? still + 1 : 0; last = n; }
     };
     const ready = async page => { await page.waitForFunction(() => window.__wos && window.WizCore?.apps, null, { timeout: 90000 }); await openChats(page); await page.waitForFunction(ROWS, null, { timeout: 90000 }); };
-    const reload = async (v) => { box.state.hits = []; await v.page.reload({ waitUntil: 'commit' }); const m = await measure(v.page); m.requests = box.state.hits.length; m.files = [...box.state.hits]; return m; };
+    // The page's own processor time up to now (main thread, before the 4x): what other work on the machine can't change.
+    const cpuOf = async v => { const { metrics } = await v.cdp.send('Performance.getMetrics'); return Math.round(metrics.find(x => x.name === 'TaskDuration').value * 1000); };
+    const reload = async (v) => { box.state.hits = []; await v.page.reload({ waitUntil: 'commit' }); const m = await measure(v.page); m.requests = box.state.hits.length; m.cpu = await cpuOf(v); m.files = [...box.state.hits]; return m; };
+
+    // How fast this machine is right now: a fixed piece of work in the slowed page. Other work on the machine makes the
+    // page slower than 4x; a warm reload measured then (over 1.3 times the best seen) is measured again, up to 6 times, and the
+    // fewest-disturbed one counts. Every sample is printed, so a pass by luck can be seen.
+    let best = Infinity; const pace = async v => { const ms = await v.page.evaluate(() => { let best = 1e9, x = 0; for (let k = 0; k < 3; k++) { const t = performance.now(); for (let i = 0; i < 4e6; i++) x = (x + i * 7) % 1000003; best = Math.min(best, performance.now() - t); } return window.__pace = best + x * 0; }); best = Math.min(best, ms); return ms; };
+    const calmReload = async v => {
+      const tried = [];
+      for (let k = 0; k < 6; k++) {
+        const before = await pace(v), m = await reload(v), took = Math.max(before, await pace(v)); m.pace = Math.round(took); tried.push(m);
+        if (took <= best * 1.3) break; await nap(1500);
+      }
+      tried.sort((a, b) => a.pace - b.pace); console.log(`   warm samples (fixed work ms: last long task ms) ${tried.map(x => `${x.pace}: ${x.lastTask} cpu ${x.cpu}`).join(', ')}; best ${Math.round(best)}`);
+      return tried[0];
+    };
 
     const cold = [], warm = [], deploy = [], after = [];
     for (let i = 0; i < RUNS; i++) {
@@ -141,8 +157,8 @@ const summary = (name, list) => {
       if (ONLY.includes('warm')) { await reload(v); await nap(1500);
         if (PROFILE && !i) { await v.cdp.send('Profiler.enable'); await v.cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await v.cdp.send('Performance.enable'); await v.cdp.send('Profiler.start'); }
         const traced = !i && process.env.QA_TRACE;
-        if (traced) await browser.startTracing(v.page, { path: traced, categories: ['devtools.timeline', 'blink.user_timing', 'loading', 'toplevel', 'cc', 'viz', 'gpu', 'blink', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.invalidationTracking'] });
-        const m = await reload(v); warm.push(m);
+        if (traced) await browser.startTracing(v.page, { path: traced, categories: ['devtools.timeline', 'blink.user_timing', 'loading', 'toplevel', 'cc', 'viz', 'gpu', 'blink', 'disabled-by-default-devtools.timeline'] });
+        const m = PROFILE || traced ? await reload(v) : await calmReload(v); warm.push(m);
         if (traced) await browser.stopTracing();
         if (PROFILE && !i) { const { profile } = await v.cdp.send('Profiler.stop'), { metrics } = await v.cdp.send('Performance.getMetrics');
           fs.writeFileSync(PROFILE, JSON.stringify({ profile, nav: metrics.find(x => x.name === 'NavigationStart').value * 1e6, m })); }

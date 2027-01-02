@@ -18,7 +18,7 @@
   const read = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   // The desk the shell will open on (app.js reads the same two).
   const place = () => `${read('wos.idxDesk')}|${read('wos.idx4')}`;
-  let shown = null, tapped = '', top = 0; const reads = new Map();
+  let shown = null, tapped = '', top = 0, short = false; const reads = new Map();
 
   function show() {
     if (!phone() || location.search || location.hash) return; // a link opens something else
@@ -38,6 +38,13 @@
     for (const el of shown) { el.dataset.bootPicture = ''; el.setAttribute('aria-hidden', 'true'); }
     device.classList.add('boot-picture'); device.append(...shown);
     const sc = shown[0].querySelector('.ch-scroll'); top = p.top || 0; if (sc && top) sc.scrollTop = top;
+    if (!top && shown[0].querySelector('.ch-list')) {
+      short = true; let due = 0;
+      const on = { pointerdown: () => soon(), keydown: () => soon(), wheel: () => soon(), scroll: e => { if (e.target?.scrollTop > 0) grow(); } };
+      const grow = () => { if (!short) return; clearTimeout(due); short = false; for (const t in on) removeEventListener(t, on[t], true); dispatchEvent(new Event('wos:list-whole')); };
+      const soon = () => { due ||= setTimeout(grow, 250); }; // (a tap's own work first)
+      for (const t in on) addEventListener(t, on[t], true);
+    }
     device.addEventListener('click', tap, true);
     // Read by every start, one after the other, once all scripts have run (core/experience.js): asked for now.
     for (const f of ['tweaks/catalog.json', 'core/core-features.json', 'core/slots.json']) {
@@ -60,9 +67,15 @@
   const done = () => { if (shown) requestAnimationFrame(clear); };
 
   /* ---- keeping it ---- */
-  function listPicture(ids) {
+  const inFront = () => {
     const win = [...document.querySelectorAll('#desks:not([data-boot-picture]) .win.app-chats.solo')].find(w => { const b = w.getBoundingClientRect(); return b.width && b.left > -1 && b.right < innerWidth + 1; });
-    const list = win?.querySelector('.chats > .ch-list'), sc = list?.querySelector(':scope > .ch-scroll');
+    const list = win?.querySelector('.chats > .ch-list'); return { win, list, sc: list?.querySelector(':scope > .ch-scroll') };
+  };
+  // Where the owner is, as far as the picture shows it: the desk, and how far the list is scrolled (-1: no list in front).
+  let kept = '';
+  const spot = () => `${place()}|${Math.round(inFront().sc?.scrollTop ?? -1)}`;
+  function listPicture(ids) {
+    const { win, list, sc } = inFront();
     // A sheet, a search or a selection in progress is not what a reload opens on.
     if (!sc || list.querySelector('input,textarea,.ch-sheet') || document.querySelector('#device > .sheet.open')) return null;
     const bottom = sc.getBoundingClientRect().bottom, desk = win.closest('.desk'), main = document.getElementById('desks');
@@ -94,12 +107,14 @@
       for (const a of root.attributes) if (a.name.startsWith('data-')) looks[a.name] = a.value;
       const text = JSON.stringify({ v: 1, w: innerWidth, h: innerHeight, place: place(), desks: list?.html || '', top: list?.top || 0, dock: dockPicture(), root: looks,
         vars: [...style].filter(k => k.startsWith('--')).map(k => [k, style.getPropertyValue(k)]) });
+      kept = spot();
       if (text.length < MAX) localStorage.setItem(KEY, text); else localStorage.removeItem(KEY);
     } catch (_) { try { localStorage.removeItem(KEY); } catch (_) {} }
   }
-  window.WizBootPicture = Object.freeze({ save, done, get shown() { return !!shown; },
+  window.WizBootPicture = Object.freeze({ save, done, moved: () => kept !== spot(), get shown() { return !!shown; },
     // The list is shown from its top: the shell's first drawing behind it needs a screenful of rows, no more.
-    get short() { return !!shown && !top && !!shown[0].querySelector('.ch-list'); },
+    // It stays so until he touches or scrolls: growing it at the repaint after the first read was that repaint's largest part.
+    get short() { return short; },
     // A file this page asked for at its very start, once (core/experience.js).
     take(url) { const p = reads.get(url); reads.delete(url); return p || null; } });
   // As soon as the page's own #device is there, before its first paint: the parser hands over between two scripts.

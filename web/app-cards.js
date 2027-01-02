@@ -51,6 +51,8 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
   // ux#1646: a fresh app list redraws the New desk, so an app that gained its page leaves Agent apps for Apps.
   window.addEventListener('wizard:apps', () => { try { repaintNewDesks(true); } catch (_) {} });
   let lastUnsentSig = '';
+  const paintLists = () => { for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if (w.app === 'chats' && !w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el && el.querySelector('.ch-list')) CHATS.renderChatList(w, el); } } };
+  window.addEventListener?.('wos:list-whole', paintLists); // a reload's first screenful grows to the usual page (core/boot-picture.js)
   function onUnsentChange() {
     // A reload's first moments (live.js quietBoot, issue 3459): the lists, Home and the moons come with its one repaint.
     if (LIVE?.quiet?.(true)) { LIVE.quiet(unsentRest); return; }
@@ -59,7 +61,7 @@ window.WizCore.appParts.cards = function ({ $, $$, APP, applyLayout, APPS, appTi
     if (appVars.sheet === 'inbox') renderInbox();
     refreshHome(); renderMoons();
     unsentThreads();
-    for (const id of Object.keys(appVars.W)) { const w = appVars.W[id]; if (w.app === 'chats' && !w.thread) { const el = track.querySelector(`[data-chats="${id}"]`); if (el && el.querySelector('.ch-list')) CHATS.renderChatList(w, el); } }
+    paintLists();
     tellUnsent();
   }
   const unsentRest = () => { readNativeUnsent(); unsentThreads(); tellUnsent(); };
