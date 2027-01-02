@@ -254,7 +254,7 @@ void main(){
     retryTimer = setTimeout(() => { retryTimer = 0; revive(false); }, 250 * Math.pow(4, tries));
   }
   function revive(fresh) {
-    if (ok) return;
+    if (ok || waiting) return;
     if (fresh) tries = 0;
     if (hidden() || tries >= MAX_TRIES) return;
     tries++;
@@ -270,18 +270,27 @@ void main(){
     c.addEventListener('webglcontextrestored', () => { if (c === canvas && !ok) startRenderer(); });
   }
   listen(canvas);
-  startRenderer();
+  /* A reload that shows the last list at once (core/boot-picture.js, issue 3459): the still of this orb is on screen
+     already, so the live one starts after the list's repaint (live.js quietEnd says when), not in the middle of the
+     start. Sooner when it is needed: a touch, or a mode that moves. */
+  let waiting = 0;
+  function start() { if (!waiting) return; clearTimeout(waiting); waiting = 0; removeEventListener('pointerdown', start, true); if (!ok) { tries = 0; startRenderer(); } }
+  if (canvas.id === 'orb' && window.WizBootPicture?.shown) {
+    canvas.hidden = true; fallback.hidden = false;
+    waiting = setTimeout(start, 6000); addEventListener('pointerdown', start, true);
+  } else startRenderer();
 
   const api = {
     get webgl() { return ok; },
+    start, // (live.js quietEnd)
     setMode(m) {
       // The mode it already shows: nothing to repaint, no wake (wizard-ux issue 2331).
       if (m === mode && canvas.parentElement.dataset.mode === m) return;
-      mode = m; target = MODES[m] || MODES.idle;
+      mode = m; target = MODES[m] || MODES.idle; if (LIVE[m]) start();
       // Next to the page's own picture, so a page in a subfolder (web/assist/) keeps a picture that exists.
       // Issue 2351: at rest the picture is a still of this orb's own resting frame (tools/render-orb-still.cjs).
       const pic = (m === 'idle' || m === 'type') ? 'orb-still.png' : 'robert-listening-galaxy.png';
-      try { fallback.src = new URL(pic, fallback.getAttribute('src') ? fallback.src : document.baseURI).href; } catch (_) { fallback.src = pic; }
+      try { const at = new URL(pic, fallback.getAttribute('src') ? fallback.src : document.baseURI).href, src = window.WizFileVersions?.add(at) || at; if (fallback.src !== src) fallback.src = src; } catch (_) { fallback.src = pic; }
       canvas.parentElement.dataset.mode = m;
       wake();
     },

@@ -47,7 +47,8 @@ test('a layered hotfix restamps an already-stamped tree with one new release tok
   for (const page of ['index.html', 'desktop.html']) {
     const html = inTree(d, page);
     assert.equal(tokenOf(html), after, `${page} carries the new release meta`);
-    assert.doesNotMatch(html, new RegExp(`\\?v=${before}(?:["'])`), `${page} has no previous release URL`);
+    assert.equal(html.split(' core/agents.js').length, 2, `${page} names the changed file once`);
   }
-  assert.match(inTree(d, 'core/thread-swipe-back.js'), new RegExp(`from './swipe-intent\\.js\\?v=${after}'`));
+  const fresh = stamped(t, d => writeFileSync(join(d, 'core/agents.js'), inTree(d, 'core/agents.js') + '\n// layered hotfix\n'));
+  assert.equal(execFileSync('diff', ['-r', d, fresh], { encoding: 'utf8' }), '', 'the same tree as stamping the changed files afresh');
 });

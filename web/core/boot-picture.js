@@ -27,12 +27,13 @@
     const box = document.createElement('template');
     box.innerHTML = (p.place === place() && p.h === innerHeight ? p.desks || '' : '') + p.dock;
     for (const el of box.content.querySelectorAll('script,iframe,object,embed,link,style,base,form')) el.remove();
-    for (const el of box.content.querySelectorAll('*')) for (const a of [...el.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
+    for (const el of box.content.querySelectorAll('*')) for (const a of el.getAttributeNames()) if (/^on/i.test(a) || /^\s*javascript:/i.test(el.getAttribute(a))) el.removeAttribute(a);
     // What the look's own scripts set on the page a moment later, so the picture is not drawn without it.
     for (const [k, v] of Object.entries(p.root || {})) if (/^data-(?:skin|skin-frame|tweaks|text-size|look)$/.test(k) && !root.hasAttribute(k)) root.setAttribute(k, v);
     for (const [k, v] of p.vars || []) if (/^--[\w-]+$/.test(k) && !root.style.getPropertyValue(k)) root.style.setProperty(k, v);
     // The shell finds its own parts by id: one it has yet to make (the bar's tiles) must not be found in here.
     for (const el of box.content.querySelectorAll('[id]')) if (!document.getElementById(el.id)) el.removeAttribute('id');
+    for (const el of box.content.querySelectorAll('.boot-orb')) el.setAttribute('src', window.WizFileVersions?.add('orb-still.png') || 'orb-still.png');
     shown = [...box.content.children];
     for (const el of shown) { el.dataset.bootPicture = ''; el.setAttribute('aria-hidden', 'true'); }
     device.classList.add('boot-picture'); device.append(...shown);
@@ -81,7 +82,7 @@
   }
   function dockPicture() {
     const d = document.getElementById('dock').cloneNode(true), orb = d.querySelector('#orb');
-    const still = document.createElement('img'); still.className = 'orb-fallback boot-orb'; still.alt = ''; still.src = 'orb-still.png';
+    const still = document.createElement('img'); still.className = 'orb-fallback boot-orb'; still.alt = ''; // (its src comes with show(): set here it would be fetched again)
     orb?.replaceWith(still); d.querySelector('#orbFallback')?.remove();
     return d.outerHTML;
   }

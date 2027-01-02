@@ -128,7 +128,7 @@ const summary = (name, list) => {
       let last = -1; for (let still = 0, i = 0; i < 90 && still < 4; i++) { await nap(1000); const n = await page.evaluate(async () => { const c = await caches.open('wos-shell-v1'); return (await c.keys()).length + (await c.match(location.origin + location.pathname) ? 1000 : 0); }); still = n === last && n > 1000 ? still + 1 : 0; last = n; }
     };
     const ready = async page => { await page.waitForFunction(() => window.__wos && window.WizCore?.apps, null, { timeout: 90000 }); await openChats(page); await page.waitForFunction(ROWS, null, { timeout: 90000 }); };
-    const reload = async (v) => { box.state.hits = []; await v.page.reload({ waitUntil: 'commit' }); const m = await measure(v.page); m.requests = box.state.hits.length; return m; };
+    const reload = async (v) => { box.state.hits = []; await v.page.reload({ waitUntil: 'commit' }); const m = await measure(v.page); m.requests = box.state.hits.length; m.files = [...box.state.hits]; return m; };
 
     const cold = [], warm = [], deploy = [], after = [];
     for (let i = 0; i < RUNS; i++) {
@@ -168,7 +168,7 @@ const summary = (name, list) => {
     }
     if (deploy.length) {
       const d = report.deploy = summary('first reload after a deploy', deploy); report.after = summary('the reload after that', after);
-      ok(d.requests <= CHANGED.length + LIMITS.deployExtra, `after a deploy of ${CHANGED.length} files: at most ${CHANGED.length + LIMITS.deployExtra} requests`, d.requests);
+      ok(d.requests <= CHANGED.length + LIMITS.deployExtra, `after a deploy of ${CHANGED.length} files: at most ${CHANGED.length + LIMITS.deployExtra} requests`, `${d.requests}: ${deploy[0].files.join(' ')}`);
       ok(d.rows <= LIMITS.deployRows, `after a deploy: chat rows within ${LIMITS.deployRows} ms`, d.rows);
     }
     if (OUT) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ cpu: CPU, runs: RUNS, ...report, cold, warm, deploy, after }, null, 2)); }

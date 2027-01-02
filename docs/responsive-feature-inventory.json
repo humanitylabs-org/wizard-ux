@@ -1997,6 +1997,7 @@
     "core/experience.js",
     "core/external-drive.js",
     "core/features.js",
+    "core/file-versions.js",
     "core/files.js",
     "core/first-run-touches.css",
     "core/first-run-touches.js",

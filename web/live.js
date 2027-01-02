@@ -78,7 +78,7 @@
   const listSignal = () => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(LIST_DEADLINE) } : {};
   /* The first page, asked for while the rest of the shell is still loading (issue 3459): a reload's first read then finds it
    * waiting. Used once, by the first full read; a read that begins later than that asks anew. */
-  let early = null;
+  let early = null, walked = 0;
   const readPage = q => req(`/wizard/hermes/api/sessions?${q}`, listSignal()).then(r => r.json());
   const firstPage = (agent = '') => `view=list&window=archive-50&overrides=${encodeURIComponent(overridesFor(agent))}&limit=100&offset=0&include_children=false${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
   function readEarly() { const q = firstPage(), p = readPage(q); p.catch(() => {}); early = { q, p, at: Date.now() }; }
@@ -87,14 +87,14 @@
     const read = ++titleRead;
     const out = []; let snapshot = '', meta = null, resets = 0, refused = 0, build = '';
     let overrides = overridesFor(agent);
-    // A long list is several pages, one answer after the other: the next ones are asked for together (issue 3459). They
-    // are pages of the same snapshot, so the same rows; one past the end is empty and never used.
-    const AHEAD = 8, ahead = new Map();
+    // A long list is several pages, one answer after the other. How long the main one was last time is known (kept with
+    // the stored list), so that many are asked for together (issue 3459): pages of one snapshot, the same rows either way.
+    const ahead = new Map();
     for (let offset = 0; offset < 100000; ) {
       const slim = LIST_SUPPORT.get(agent) !== false;
       const qAt = at => `${slim ? `view=list&window=archive-50&overrides=${encodeURIComponent(overrides)}&` : ''}limit=100&offset=${at}&include_children=false${snapshot ? `&snapshot=${encodeURIComponent(snapshot)}` : ''}${agent ? `&agent=${encodeURIComponent(agent)}` : ''}`;
       const q = qAt(offset);
-      if (full && snapshot && offset) for (let k = 0; k < AHEAD; k++) { const next = qAt(offset + k * 100); if (!ahead.has(next)) { const p = readPage(next); p.catch(() => {}); ahead.set(next, p); } }
+      if (full && !agent && snapshot && offset) for (let at = offset; at < Math.min(walked, offset + 1000); at += 100) { const next = qAt(at); if (!ahead.has(next)) { const p = readPage(next); p.catch(() => {}); ahead.set(next, p); } }
       let p;
       // A read that hangs must not leave Chats looking current: give up after LIST_DEADLINE and say so (offline).
       try { p = await (ahead.get(q) || (!agent && takeEarly(q)) || readPage(q)); }
@@ -118,7 +118,7 @@
       out.push(...rows.map(normalize).filter(Boolean));
       offset += rows.length;
       const more = typeof p.has_more === 'boolean' ? p.has_more : typeof p.pagination?.has_more === 'boolean' ? p.pagination.has_more : rows.length >= 100;
-      if (!more) return { sessions:out, complete:true, meta, titleRead:read };
+      if (!more) { if (!agent) walked = offset; return { sessions:out, complete:true, meta, titleRead:read }; }
       if (!rows.length) throw new Error('Incomplete session window');
       if (!full) return { sessions:out, complete:false, meta, titleRead:read };
       if (onFirst && offset === rows.length) await onFirst({ sessions:out.slice(), complete:false, meta, titleRead:read });
@@ -740,7 +740,7 @@
       const act = s => Date.parse(s.activityAt || s.updatedAt || '') || 0;
       const rows = store.sessions.filter(s => s && s.id && !s.optimistic && !s.synthetic && !s.hidden && !(s.agent && otherAgent(s.agent)) && !strayRow(s.id))
         .sort((a, b) => act(b) - act(a)).slice(0, SNAP_N).map(s => clipDeep(s.listVersion === 1 ? { ...s, request:'', renames:[], detailNeeded:true } : s));
-      localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {} }));
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ schema: 1, at: store.at || Date.now(), sessions: rows, deferred: store.deferred || {}, ...(walked ? { walked } : {}) }));
       store.snapAt = Date.now();
       writePicture(store, leaving);
     } catch (e) { try { localStorage.removeItem(SNAP_KEY); } catch (_) {} }
@@ -916,13 +916,14 @@
       for (const t of ['pointerdown', 'keydown']) removeEventListener(t, q.end, true);
       removeEventListener('wos:experience', q.look);
       for (const fn of q.later) setTimeout(fn, 0);
-      if (!q.due) return;
+      const orb = () => setTimeout(() => window.Orb?.start?.(), 300); // (it waited as its still, orb.js)
+      if (!q.due) { orb(); return; }
       // The same repaint as emit(), a listener at a time, so a tap never waits for all of them; what was worked out is
       // shared between them. Anything that emits meanwhile paints everything itself.
       this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3); this.quietTicks = this.ticks;
       const at = this.ticks, look = new Map(), todo = [...this.listeners];
       const next = () => {
-        if (this.ticks !== at || !todo.length) return;
+        if (this.ticks !== at || !todo.length) { orb(); return; }
         this.look = look; try { todo.shift()(this); } catch (e) { console.error(e); } finally { this.look = null; }
         setTimeout(next, 0);
       };
@@ -1810,7 +1811,7 @@
   // Wizard (in its desk, or another tab) writes the same key when a chat is opened.
   addEventListener('storage', e => { if (e.key === SEEN_KEY || e.key === SEEN_BASE) { L.seen = merge(L.seen, readLocal()); L.emit(); } });
   // Open on the last snapshot (see SNAP_KEY). at stays 0, so the connection banner never counts it as a live read.
-  { const snap = readSnap(); if (snap && snap.sessions.length) { L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
+  { const snap = readSnap(); if (snap && snap.sessions.length) { walked = Number(snap.walked) || 0; L.sessions = snap.sessions; L.deferred = snap.deferred || {}; for (const s of L.sessions) { STORED_ROWS.add(s); applyLocal(s); } L.ok = true; L.cached = true; L.cachedAt = snap.at; } }
   if (L.cached && typeof window !== 'undefined' && window.WizBootPicture?.shown) readEarly();
   // ...and the other standard agents' lists (issue 3360), with the agent records they need until the live list is read.
   { const snap = readAgentSnap(), A = AG();

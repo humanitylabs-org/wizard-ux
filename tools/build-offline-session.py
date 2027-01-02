@@ -25,7 +25,7 @@ class Dependencies(HTMLParser):
         if tag == 'link' and attrs.get('rel') == 'stylesheet': self.urls.append(attrs['href'])
 
 def worker():
-    shell = {'app-session.html', 'core/offline-sw.js'}
+    shell = {'app-session.html'} # (never offline-sw.js: the browser keeps the worker's own scripts itself)
     html = Dependencies(); html.feed((ROOT / 'app-session.html').read_text())
     shell.update(html.urls)
     pending = list(shell)
@@ -41,7 +41,7 @@ def worker():
             if dep not in shell: shell.add(dep); pending.append(dep)
     shell = sorted(shell)
     h = hashlib.sha256()
-    for name in shell:
+    for name in [*shell, 'core/offline-sw.js']: # (a changed worker is a new version too)
         h.update(name.encode()); h.update(b'\0'); h.update((ROOT / name).read_bytes())
     config = {'prefix': 'wizard-os-home-', 'version': h.hexdigest()[:20], 'shell': shell,
               'navigation': {'paths': [BASE, BASE + 'index.html'], 'parameter': 'app-session',

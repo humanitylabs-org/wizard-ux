@@ -25,13 +25,14 @@ class Element {
   get nextElementSibling() { const s = this.parentNode?.children || []; return s[s.indexOf(this) + 1] || null; }
   get nextSibling() { const s = this.parentNode?.childNodes || []; const i = s.indexOf(this); return i < 0 ? null : s[i + 1] || null; }
   get previousSibling() { const s = this.parentNode?.childNodes || []; const i = s.indexOf(this); return i < 1 ? null : s[i - 1]; }
-  get content() { return this.localName === 'meta' ? this.getAttribute('content') : undefined; }
+  get content() { return this.localName === 'meta' ? this.getAttribute('content') : this.localName === 'template' ? this : undefined; } // (a template's own fragment: itself here)
   get previousElementSibling() { const s = this.parentNode?.children || []; return s[s.indexOf(this) - 1] || null; }
   get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === this.ownerDocument?.documentElement || n === this.ownerDocument; }
   getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
   setAttribute(k, v) { this.attrs.set(k, String(v)); }
   removeAttribute(k) { this.attrs.delete(k); }
   hasAttribute(k) { return this.attrs.has(k); }
+  getAttributeNames() { return [...this.attrs.keys()]; }
   toggleAttribute(k, on) { on = on ?? !this.attrs.has(k); if (on) this.attrs.set(k, ''); else this.attrs.delete(k); return on; }
   get id() { return this.getAttribute('id') || ''; }
   set id(v) { this.setAttribute('id', v); }

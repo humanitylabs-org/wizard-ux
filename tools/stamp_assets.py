@@ -5,7 +5,7 @@ Run through tools/stamp-assets.sh at image build time on the copied web/ tree (s
 A phone can never start one release's shell against another release's cached modules (Robert's iPhone, 24 Oct 2026),
 and a release that changes three files asks a phone for three files, not for all of them (wizard-ux#3459).
 
-  - every local <script src> / <link href> .js/.css in each HTML page,
+  - every local <script src> / <link href> .js/.css in each HTML page, and the orb's still picture,
   - every relative static or literal dynamic ES module import in each .js file (import ... from './x.js'),
   - every relative CSS @import in each .css file (wizard-ux#1583),
   - core/file-versions.js, the same versions for the files the shell loads by name at runtime,
@@ -33,11 +33,12 @@ RUNTIME = ('data.js', 'summaries.js')
 SHELL = '/wizard-os-home/'
 V = r'(?:\?v=[0-9a-f]{12})?'
 META = re.compile(r'<meta name="wos-release" content="[0-9a-f]+">')
-LINK = re.compile(r'((?:src|href)=")((?:/wizard-os-home/)?[A-Za-z0-9._][A-Za-z0-9._/-]*\.(?:js|css))' + V + '"')
+LINK = re.compile(r'((?:src|href)=")((?:/wizard-os-home/)?[A-Za-z0-9._][A-Za-z0-9._/-]*\.(?:js|css)|(?:\.\./)?orb-still\.png)' + V + '"')
 IMPORT = re.compile(r"((?:from|import)\s*\(?\s*(['\"]))(\.\.?/[A-Za-z0-9._/-]+\.js)" + V + r"(?=\2)")
 CSS_IMPORT = re.compile(r"(@import\s+(?:url\()?\s*(['\"]))((?:\.\.?/)?[A-Za-z0-9._][A-Za-z0-9._/-]*\.css)" + V + r"(?=\2)")
 VERSIONS = re.compile(r'/\*versions\*/\{.*?\}/\*end\*/', re.S)
 MAPPED = {'.js', '.mjs', '.css', '.json'}
+PICTURES = ('orb-still.png', 'robert-listening-galaxy.png') # the orb's, shown at every start: asked for five times without a version
 PAGES = ('index.html', 'desktop.html')
 # Alone in the page: a pinned app's page stops at pin-doc.js (nothing under it may have run), and the look's own
 # stylesheets go in right after the core/skins.css link (core/skin-host-boot.js).
@@ -126,7 +127,7 @@ def main(root):
         if posixpath.basename(path) in RUNTIME: return ref
         return ref + '?v=' + (version(path) if path in files else release)
 
-    mapped = [n for n in files if Path(n).suffix in MAPPED and n not in ('sw.js', FILE_MAP, WORKER_MAP)]
+    mapped = [n for n in files if (Path(n).suffix in MAPPED or n in PICTURES) and n not in ('sw.js', FILE_MAP, WORKER_MAP)]
     table = {n: version(n) for n in mapped}
     def fill(name, rows):
         if name in text: text[name] = VERSIONS.sub(lambda _: '/*versions*/' + json.dumps(rows, separators=(',', ':'), sort_keys=True) + '/*end*/', text[name])

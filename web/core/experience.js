@@ -543,7 +543,7 @@
         try { desktopMigration.materializedLayout = localStorage.getItem('wos.layout'); localStorage.setItem(DESKTOP_SEED, JSON.stringify(desktopMigration)); } catch (_) {}
       }
       const who = wornOwner();
-      await Promise.all([(async () => { catalog ||= await read('tweaks/catalog.json'); })(), readCore(), (async () => { slots ||= await read('core/slots.json'); })()]); migrateDefaults(); migratePromoted();
+      catalog ||= await read('tweaks/catalog.json'); await readCore(); slots ||= await read('core/slots.json'); migrateDefaults(); migratePromoted();
       // A preset pick uses the profile the installed list already warmed; other refreshes re-read it for news.
       const next = who ? await (warm === true && profileReads.has(who) ? profileReads.get(who) : read(`tweaks/${who}/profile.json`)) : null;
       if (seq !== generation) return;
