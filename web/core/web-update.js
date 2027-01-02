@@ -11,18 +11,40 @@
  * thread, when a reload is unsafe, what to save first. Layout lives in each shell's CSS (#dvWeb):
  * phone = slim pill under the status bar, desktop = the same pill in the top bar. Reloads when tapped; a tap
  * made while a recording would be lost waits for that recording to end (see reload()). The desktop also reloads by
- * itself once its window is hidden or quiet (see quietReady()). */
+ * itself once its window is hidden or quiet (see quietReady()).
+ * In safe mode the same line is the sign for it: "Safe mode" · Start normally (wizard-ux#3469, see readSafe()). */
 (() => {
   'use strict';
   const BASE = new URL('../', document.currentScript.src);
   const url = p => new URL(p, BASE).href;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let H = null; // host
-  function burst() {
+  /* Safe mode's sign (wizard-ux#3469, switch wizard/safe-mode-sign, off by default). Safe mode (core/shell.js WIZ_SAFE)
+   * runs no switch code, so the owner's saved choice is read here. The sign has no ×: it stays as long as safe mode does.
+   * Start normally is the guarded reload below (drafts, recordings and unsaved work are treated as for Update), and it
+   * brings a waiting update too, so there is one line, never two. */
+  const SAFE_SIGN = 'wizard/safe-mode-sign';
+  let safeSign = false;
+  function readSafe() {
+    const on = window.WIZ_SAFE === true && !!window.WosExperience?.state.tweaks.some(t => t.id === SAFE_SIGN && t.on);
+    if (on === safeSign) return;
+    safeSign = on; if (on || pending) render(); else gone();
+  }
+  const shows = () => pending || safeSign;
+  const WORDS = {
+    update: { ready: 'Update ready', go: 'Update', busy: 'Updating', recording: 'Updates after your recording', saving: 'Updates once saved', cancelled: 'Update cancelled',
+      failed: 'Couldn’t update. Try again.', waiting: 'The update is still waiting. ', again: 'Save your work, then tap Update again.', paused: 'Update paused: a recorder started. Stop and save it first. Nothing was discarded.',
+      saved: 'Update once saved', anyway: 'Update anyway' },
+    safe: { ready: 'Safe mode', go: 'Start normally', busy: 'Starting', recording: 'Starts after your recording', saving: 'Starts once saved', cancelled: 'Start cancelled',
+      failed: 'Couldn’t start normally. Try again.', waiting: 'Wizard is still waiting to start normally. ', again: 'Save your work, then tap Start normally again.', paused: 'Not started yet: a recorder started. Stop and save it first. Nothing was discarded.',
+      saved: 'Start normally once saved', anyway: 'Start anyway' },
+  };
+  const words = () => WORDS[safeSign ? 'safe' : 'update'];
+  function burst(word = 'Updating') {
     if (document.querySelector('.wos-burst')) return;
     const el = document.createElement('div'); el.className = 'wos-burst'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     const sparks = Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * 360 + (i * 7 % 5), d = 45 + (i * 37 % 40), w = 2 + (i % 4), h = 22 + (i * 13 % 40); return `<i style="--a:${a}deg;--d:${d}vmax;--t:${(i * 53 % 9) * 18}ms;--w:${w}px;--h:${h}px"></i>`; }).join('');
-    el.innerHTML = `<b class="wb-flash"></b><b class="wb-ring"></b><b class="wb-ring two"></b><b class="wb-ring three"></b><span class="wb-sparks">${sparks}</span><span class="wb-core"></span><span class="wb-text">Updating<em>.</em><em>.</em><em>.</em></span>`;
+    el.innerHTML = `<b class="wb-flash"></b><b class="wb-ring"></b><b class="wb-ring two"></b><b class="wb-ring three"></b><span class="wb-sparks">${sparks}</span><span class="wb-core"></span><span class="wb-text">${word}<em>.</em><em>.</em><em>.</em></span>`;
     document.body.appendChild(el);
   }
   const log = (...a) => { try { H?.log?.(...a); } catch (_) {} };
@@ -216,7 +238,7 @@
   const reasonKey = s => JSON.stringify([s.reason, s.take?.id, s.hostWaiting, s.rescuing, s.discardId, s.checking, s.going, s.armed, s.openApp, s.choices]);
   function watchReason(s) {
     reasonSnapshot = reasonKey(s);
-    if (!pending || !s.reason || going) {
+    if (!shows() || !s.reason || going) {
       clearInterval(reasonTimer); reasonTimer = 0; return;
     }
     if (!reasonTimer) reasonTimer = setInterval(() => {
@@ -224,16 +246,17 @@
       if (reasonKey(reloadStatus()) !== reasonSnapshot) repaint();
     }, 1000);
   }
-  function refreshReason() { if (pending) repaint(); }
+  function refreshReason() { if (shows()) repaint(); }
   function rescueHtml(namespace = 'web') {
     const s = reloadStatus();
     const attr = namespace === 'osu' ? 'data-osu' : 'data-web-rescue';
     const prefix = namespace === 'osu' ? 'rescue-' : '';
+    const w = namespace === 'osu' ? WORDS.update : words();
     // In the notice these are its outlined buttons (.later, as Details is): skins colour a filled notice button's words
     // for the fill, so a see-through button without it can end up unreadable (wizard-ux#3301).
     const cls = namespace === 'osu' ? '' : ' class="later"';
     const open = s.openApp ? `<div class="wos-reload-rescue wos-reload-open"><button type="button" ${attr}="${prefix}open"${cls} aria-label="Open ${esc(appName(s.openApp))} to see what it holds">Open ${esc(appName(s.openApp))}</button></div>` : '';
-    const choices = s.choices ? `<div class="wos-reload-rescue wos-reload-choices"><button type="button" ${attr}="${prefix}wait"${cls} aria-label="Update once saved">Once saved</button><button type="button" ${attr}="${prefix}anyway"${cls} title="What isn’t saved is lost">Update anyway</button></div>` : '';
+    const choices = s.choices ? `<div class="wos-reload-rescue wos-reload-choices"><button type="button" ${attr}="${prefix}wait"${cls} aria-label="${w.saved}">Once saved</button><button type="button" ${attr}="${prefix}anyway"${cls} title="What isn’t saved is lost">${w.anyway}</button></div>` : '';
     if (!s.take) return open + choices;
     return open + `<div class="wos-reload-rescue"><button type="button" ${attr}="${prefix}save" ${s.rescuing ? 'disabled' : ''}>Save to Files and clear</button><button type="button" ${attr}="${prefix}discard" ${s.rescuing ? 'disabled' : ''}>${s.discardId === s.take.id ? 'Confirm discard' : 'Discard'}</button></div>`;
   }
@@ -283,7 +306,7 @@
   function arm(p, work = false) {
     armed = { at: Date.now(), recording: p.recording, work, savedAt: 0 };
     log('web:reload-armed', p.recording ? 'recording' : 'saving'); asked = false;
-    say(p.recording ? 'Updates after your recording' : 'Updates once saved', 2200);
+    say(p.recording ? words().recording : words().saving, 2200);
     clearInterval(armTimer); armTimer = setInterval(maybeFire, 1000); // host busy (voice, uploads) has no event
     render();
   }
@@ -293,7 +316,7 @@
   function maybeFire() {
     if (!armed || going) return;
     const p = plan();
-    if (!armed.work && Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked('The update is still waiting. ' + (reloadStatus().reason || 'Save your work, then tap Update again.')); return; }
+    if (!armed.work && Date.now() - armed.at >= 110000) { disarm('wait expired'); blocked(words().waiting + (reloadStatus().reason || words().again)); return; }
     if (loan(p) || (p.capture?.safe !== true && p.capture?.waitForEnd !== true)) { disarm('custody changed'); return; }
     if (p.host || !p.ok) { armed.savedAt = 0; if (!!p.recording !== armed.recording) { armed.recording = !!p.recording; render(); } return; }
     // An app that saves between keystrokes lets go for a moment while someone still types: only a lasting save counts.
@@ -377,11 +400,11 @@
     try {
     // A tapped reload bursts across the screen and says "Reloading..." until the new build paints, so the
     // tap visibly worked instead of the banner looking frozen (every skin).
-    if (why === 'tap') { burst(); await new Promise(r => setTimeout(r, 900)); }
+    if (why === 'tap') { burst(words().busy); await new Promise(r => setTimeout(r, 900)); }
     const current = plan();
     if (!allowed(current)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); say(reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
+      blocked(''); say(reloadStatus().reason || words().failed, 2500); return false;
     }
     const sameKept = p => !!current.keeps === !!p.keeps && ['appId','id','meetingId'].every(k => current.keeps?.[k] === p.keeps?.[k]);
     if (current.keeps) {
@@ -397,7 +420,7 @@
     const final = plan();
     if (!allowed(final) || !sameKept(final)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); say(reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
+      blocked(''); say(reloadStatus().reason || words().failed, 2500); return false;
     }
     try { H?.beforeReload?.(); } catch (_) {}
     window.WizAppReadingPosition?.flush();
@@ -405,23 +428,23 @@
     const committed = plan();
     if (!allowed(committed) || !sameKept(committed)) {
       going = false; document.querySelector('.wos-burst')?.remove(); render();
-      blocked(''); say(reloadStatus().reason || 'Couldn’t update. Try again.', 2500); return false;
+      blocked(''); say(reloadStatus().reason || words().failed, 2500); return false;
     }
     if (audioFreeReload(committed) && window.WizAppCapture?.cancelReloadRecovery?.() !== true) {
       going = false; document.querySelector('.wos-burst')?.remove();
-      blocked('Update paused: a recorder started. Stop and save it first. Nothing was discarded.'); return false;
+      blocked(words().paused); return false;
     }
     window.WizAppServices?.update.commitReload?.(committed, anyway || []);
     log('web:reload', why); window.__wosReloading = why; location.reload();
-    setTimeout(() => { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_NAVIGATION'); blocked('Couldn’t update. Try again.'); }, 4500);
+    setTimeout(() => { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_NAVIGATION'); blocked(words().failed); }, 4500);
     return true;
-    } catch (_) { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_FAILED'); blocked('Couldn’t update. Try again.'); return false; }
+    } catch (_) { going = false; document.querySelector('.wos-burst')?.remove(); log('web:reload-blocked', 'RELOAD_FAILED'); blocked(words().failed); return false; }
   }
   function deadline(work, ms) { let t; return Promise.race([work, new Promise((_, reject) => { t = setTimeout(() => reject(Error('Timed out')), ms); })]).finally(() => clearTimeout(t)); }
   function reload(why, checked = false, draftsChecked = false) {
     if (going || checking || rescuing) return false;
     notice = ''; discardId = ''; asked = false; listOpen = false; // the reason and the Details list never open together
-    if (armed && why === 'tap') { disarm('tap'); H?.toast?.('◌', 'Update cancelled', 1400); return false; }
+    if (armed && why === 'tap') { disarm('tap'); H?.toast?.('◌', words().cancelled, 1400); return false; }
     const p = plan();
     if (!draftsChecked && why === 'tap' && p.blocking?.some(b => b.keepable) && window.WizAppServices?.update.keepDrafts) {
       checking = true; repaint();
@@ -479,12 +502,14 @@
    * Back/Esc closes the list. No change list: no Details. Armed: "Updates after your recording" · [Cancel].
    * A tap that has to wait adds the reason and the choices under it (wizard-ux#3301). */
   function render() {
-    if (!pending || !H) return;
+    if (!shows() || !H) return;
     const status = reloadStatus(); if (!status.reason) asked = false;
     watchReason(status);
     // WizardOS itself is updating: this build is part of it, so nothing to tap until it ends (wizard-ux#3391).
     if (window.WosUpdates?.osBusy) { gone(); return; }
     // The Home update pop-up (core/os-updates.js) carries this reload while it shows, and after its ×: one, not two.
+    // Never safe mode's sign: it is about this page, not the build.
+    if (!safeSign)
     if (window.WosUpdates?.ownsReload?.() || hiddenBuild === printNow) { gone(); return; }
     let el = document.getElementById('dvWeb');
     if (!el) {
@@ -503,17 +528,17 @@
     const linked = changes.filter(c => c.thread), names = changes.map(rowName);
     // One line, with or without a change list; the thread's own title stays in Details. Armed = Update was tapped and
     // waits for a recording or a save to end: say it in place (desktop has no toast near the pill).
-    const msg = armed ? (armed.recording ? 'Updates after your recording' : 'Updates once saved') : 'Update ready';
+    const msg = armed ? (armed.recording ? words().recording : words().saving) : words().ready;
     // While armed the wait message needs the room; Details comes back with Update (wizard-ux#2283: fits at 360 px).
-    const sec = !linked.length || armed ? '' : changes.length === 1
+    const sec = !linked.length || armed || safeSign ? '' : changes.length === 1
       ? `<button class="later dv-wt" data-web-thread="${esc(linked[0].thread)}" aria-label="Open the thread: ${esc(names[0])}" title="Open the thread that made this update">Details</button>`
       : `<button class="later dv-wt" data-web="list" aria-expanded="${listOpen}" aria-label="Show the ${changes.length} threads in this update">Details</button>`;
-    const list = listOpen && !armed && changes.length > 1 ? `<div class="dv-wl" role="list">${changes.map(c => c.thread
+    const list = listOpen && !armed && !safeSign && changes.length > 1 ? `<div class="dv-wl" role="list">${changes.map(c => c.thread
       ? `<button class="dv-wr" role="listitem" data-web-thread="${esc(c.thread)}"><b>${esc(rowName(c))}</b>${c.title && c.what ? `<small>${esc(c.what)}</small>` : ''}<span class="dv-wgo">›</span></button>`
       : `<div class="dv-wr static" role="listitem"><b>${esc(rowName(c))}</b><small>No thread</small></div>`).join('')}</div>` : '';
     el.classList.toggle('open', !!list);
-    const go = checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? '<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>' : '<button data-web="go">Update</button>';
-    const x = checking || armed || rescuing ? '' : '<button type="button" class="later dv-x" data-web="x" aria-label="Dismiss" title="Hide until the next update">×</button>';
+    const go = checking ? '<button data-web="go" disabled aria-busy="true">Getting ready…</button>' : armed ? '<button data-web="go" class="armed" aria-pressed="true" title="Tap to cancel the wait">Cancel</button>' : `<button data-web="go">${words().go}</button>`;
+    const x = checking || armed || rescuing || safeSign ? '' : '<button type="button" class="later dv-x" data-web="x" aria-label="Dismiss" title="Hide until the next update">×</button>';
     // While it waits (armed, checking) the line itself says so; the reason stands in only where that line has no room
     // (update-pill-fit.js "tight": the button alone).
     const quiet = !!armed || checking;
@@ -528,7 +553,7 @@
   let polling = false;
   function init(host) {
     H = host || {};
-    if (pending) render();
+    readSafe(); if (shows()) render();
     if (polling) return;
     polling = true;
     setTimeout(() => check(true), 1500);
@@ -552,10 +577,11 @@
       addEventListener('wos-native-resume', back);
       document.addEventListener('visibilitychange', back);
     }
+    addEventListener('wos:experience', readSafe);
     addEventListener('wizard-voice-state', refreshReason);
     window.WosOutbox?.onChange?.(() => { Promise.resolve().then(refreshReason); });
-    addEventListener('wizard:app-holds', () => { if (armed) maybeFire(); if (pending) render(); });
-    addEventListener('wizard-app-capture-state', () => { if (armed) maybeFire(); if (pending) repaint(); });
+    addEventListener('wizard:app-holds', () => { if (armed) maybeFire(); if (shows()) render(); });
+    addEventListener('wizard-app-capture-state', () => { if (armed) maybeFire(); if (shows()) repaint(); });
   }
   window.WizWebUpdate = Object.freeze({
     init, check, back, reload, busy, render, plan, reloadStatus, rescue, rescueHtml,

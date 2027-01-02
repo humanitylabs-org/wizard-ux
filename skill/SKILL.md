@@ -71,7 +71,7 @@ Storage & backups: disk space and backups, from their apps. (only when an instal
 
 ### Appearance
 Appearance: the skin (look), colors, mode, background, desktop view, window opacity, and Try new features.
-- Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is a look only, never features. Some add Mode (Dark/Light) and Background.
+- Skins: every color plus your own skins; + New skin makes your own (name, base skin, color), which the agent can change ('change my <name> skin so…'). A skin is only a look. Some add Mode (Dark/Light) and Background.
   - Skins: every color and your own skins; + New skin adds one
   - Mode: Dark or Light, for skins that have both
   - Background: Plain, pictures, or (some skins) your own image with Choose image
@@ -103,7 +103,7 @@ Chats & app screens: how Chats behaves and looks, which Chats app is the default
 - Temporary chats › Offer Incognito: lets you start text-only chats that are never saved, on a private agent that supports them. Off by default. (only when a private agent supports Incognito).
 - Names the chat, opens it on tap.
 - Your app screens: apps whose screen you (or the agent) changed; Use original goes back to the app's own screen and keeps your version's files. (only when an app has your own screen).
-- Workspace sync › Same workspaces on every device: the same desks and apps on all your devices (layout and current desk stay per device), plus Recently closed desks with Reopen. (when the box supports it).
+- Workspace sync › Same workspaces on every device: same desks and apps (layout and current desk stay per device), plus Recently closed desks with Reopen. (when the box supports it).
 
 ### Notifications
 Notifications: per app, Badge (a count on its icon) or Chats (its alerts arrive as threads in Chats). Saved on this device.
@@ -133,7 +133,7 @@ Connections: the agents on this Wizard, what each one may use, how apps are link
 
 ### Unsent & recovered
 Unsent & recovered: messages that weren't sent and voice recordings that were cancelled or kept, with Retry, Play, Save and Delete. Its count shows next to the page name.
-- Unsent & retained: messages and recordings this device couldn't send: Retry, Edit, Play or Save audio, Transcribe only, Copy transcript, Open thread, Delete; Retry all if several.
+- Unsent & retained: messages and recordings this device couldn't send: Retry, Edit, Play or Save audio, Transcribe only, Copy transcript, Open thread, Delete.
 - Recovered & cancelled recordings: voice recordings you cancelled or that were saved after a problem, to play, send or delete.
 
 ### Resources
@@ -194,6 +194,7 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Pick an AI per kind of work**: One AI for each.
 - **Projects**: They come first.
 - **Reply while offline**: Sends on reconnect.
+- **Safe mode sign**: Says safe mode is on.
 - **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
 - **Secure credential cards**: Keys by card.
 - **Send chat files in fewer taps**: Share on file cards; Messages + too.
