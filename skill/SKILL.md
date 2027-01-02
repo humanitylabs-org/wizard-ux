@@ -195,13 +195,14 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Reply to any message**: All chats.
 - **Reply while offline**: Sends later.
 - **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
-- **Send chat files in fewer taps**: Share on file cards; Messages + too.
+- **Send chat files in fewer taps**: Share on file cards.
+- **Separate chat rows**: Nebula Inbox.
 - **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
-Switches that are ordinary settings or views, not tester switches:
+Switches that are ordinary settings or views:
 - **Notifications in Chats**: Alerts as threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Three columns. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.

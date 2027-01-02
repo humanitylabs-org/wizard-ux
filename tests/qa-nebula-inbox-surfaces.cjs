@@ -39,19 +39,20 @@ const SEEN = { initializedAt: 1, threads: Object.fromEntries(Object.entries(T).f
 // three unread alerts from one agent: one group row
 const ALERTS = ['Backup finished late', 'Calendar restarted twice', 'Two new sign-ins'].map((title, i) => ({ id: 'qa-a' + i, title, message: title + '.', time: Math.floor(now / 1000) - 3600 * (i + 1), source: 'agent', priority: 3, read: false, archived: false }));
 const SENT = [{ id: 'sent_' + 'b'.repeat(24), at: now - 300 * M, source: 'orb', text: 'Fix voice search', route: 'thread', decided_by: 'owner_words', rules_matched: [], tags: [], urgent: false, thread_id: 't8', record_id: null, state: 'running', wants_reply: false, quiet: true }];
+const ROUTED = {}; // another agent's chats by agent id (tests/qa-separate-chat-rows.cjs fills it)
 const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-async function open(browser, { shell, W, H, skin, look, alerts, view = 'ai-apps', mix, first = 't6' }) {
+async function open(browser, { shell, W, H, skin, look, alerts, view = 'ai-apps', mix, first = 't6', pins = [], scale = 1 }) {
   const phone = shell === 'phone';
-  const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: phone, hasTouch: phone, deviceScaleFactor: scale, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await context.routeWebSocket('**/*', w => w.close());
   await context.addInitScript(({ skin, phone, now, view, mix }) => {
     if (window !== top || sessionStorage.getItem('qa.seeded')) return; sessionStorage.setItem('qa.seeded', '1');
     for (const [k, v] of Object.entries({ 'wos.shell': phone ? 'phone' : 'desktop', 'wux.shell': phone ? 'phone' : 'desktop', 'wos.desktop-view.v1': view, ...(mix ? { 'wos.skin-tweaks.v1': JSON.stringify({ version: 1, preset: 'none', off: {}, mix }) } : {}), 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done', 'wos.voiceTipSeen': 'true', 'wos.skin': skin,
       'wos.chat.drafts.v1': JSON.stringify({ 'new:qa3146': { text: 'Ideas for the next review', files: [], at: now } }) })) localStorage.setItem(k, v);
   }, { skin, phone, now, view, mix });
-  const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: [] };
+  const prefs = { migrations: { 'launcher-seed-v1': true, 'launcher.v1': true }, spaces: [], pinnedChats: pins };
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
     if (u.origin !== origin) return r.abort();
@@ -88,7 +89,7 @@ async function open(browser, { shell, W, H, skin, look, alerts, view = 'ai-apps'
       const id = u.searchParams.get('channel'), data = Object.entries(T).filter(([, s]) => s.tags.includes(id)).map(([k, s]) => ({ ...raw(k, s), listVersion: 1, agent: '', createdAt: iso(s.at) }));
       return r.fulfill({ json: { object: 'list', data, offset: 0, limit: 100, has_more: false, snapshot: 'snap', window: 'channel', channel: id, order: 'oldest', channel_total: data.length, view: 'list', list_version: 1 } });
     }
-    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') ? [] : Object.entries(T).map(([k, s]) => raw(k, s)), has_more: false } });
+    if (p === '/wizard/hermes/api/sessions') return r.fulfill({ json: { data: u.searchParams.get('agent') ? Object.entries(ROUTED[u.searchParams.get('agent')] || {}).map(([k, s]) => raw(k, s)) : Object.entries(T).map(([k, s]) => raw(k, s)), has_more: false } });
     const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
     if (m) { const id = decodeURIComponent(m[1]), s = T[id]; if (!s) return r.fulfill({ status: 404, json: {} });
       return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Ask', timestamp: s.at / 1000 - 60 }, { role: 'assistant', content: 'Done.', timestamp: s.at / 1000 }] } : { session: raw(id, s) } }); }
@@ -100,7 +101,7 @@ async function open(browser, { shell, W, H, skin, look, alerts, view = 'ai-apps'
   await page.waitForFunction(() => window.WizLive?.ok && WizLive.sessions.length >= 5, null, { timeout: 15000 });
   if (phone) await page.evaluate(() => __wos.openSheet('inbox'));
   else if (view === 'classic') await page.evaluate(() => __wux.openChatsList());
-  await page.waitForFunction(id => document.querySelector(`.ch-list [data-chopen="${id}"]`), first, { timeout: 15000 });
+  if (first) await page.waitForFunction(id => document.querySelector(`.ch-list [data-chopen="${id}"]`), first, { timeout: 15000 });
   await page.evaluate(() => document.fonts.ready); await nap(1200);
   await page.mouse.move(W - 4, H / 2); await nap(300);
   return { context, page, errors };
@@ -238,7 +239,8 @@ async function openChatPart(browser) {
 const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];
 const ROLES = ['#100b21', '#201a34'];
 
-(async () => {
+module.exports = { open, pixels, tapAt, toFolder, hex, dist, contrast, T, SEEN, AGENTS, ROUTED, out, iso, now };
+if (require.main === module) (async () => {
   const browser = await chromium.launch(), report = [];
   if (process.env.QA_PART === 'open-chat') {
     const rows = await openChatPart(browser).finally(() => browser.close()); fs.writeFileSync(path.join(out, 'open-chat.json'), JSON.stringify(rows, null, 2));
