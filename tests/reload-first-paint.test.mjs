@@ -16,6 +16,8 @@ function page({ stored = PICTURE, search = '', hash = '', width = 412, place = [
   const document = createDocument({ url: 'https://box.test/wizard-os-home/' });
   document.documentElement.setAttribute('data-shell', shell);
   document.body.innerHTML = '<div id="device"><main id="desks"><div id="track"></div></main><div id="dock"></div><div id="scrim"></div></div>';
+  const make = document.createElement.bind(document); // (the small DOM has no template content)
+  document.createElement = tag => { const el = make(tag); if (tag === 'template') Object.defineProperty(el, 'content', { get: () => el }); return el; };
   const store = new Map(Object.entries({ 'wos.idxDesk': place[0], 'wos.idx4': String(place[1]), ...(stored ? { 'wos.boot-picture.v1': JSON.stringify(stored) } : {}) }));
   const frames = [], asked = [], window = {};
   const ctx = { window, document, location: { search, hash }, innerWidth: width, innerHeight: 892, URL, JSON, Map, Set, Promise,
