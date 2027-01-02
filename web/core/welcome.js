@@ -520,10 +520,10 @@
       // provider sign-in alone). A box that is not fresh never gets a default private agent recorded (wizard-agent-service
       // server/private-first.mjs), so a sign-in seen for PF_GRACE polls without one goes on; an older Agent Service
       // (no answer) keeps the sign-in rule.
-      const priv = privateFirst() && chosen === PRIVATE;
+      const priv = privateFirst() && chosen === PRIVATE; let own = false; // own: the private agent is there
       if (priv && el === mine) {
         const s = await pfRead();
-        if (s?.private_agent) ok = true;
+        if (s?.private_agent) ok = own = true;
         else if (s && ok === true) { pfSeen++; ok = pfSeen >= PF_GRACE ? true : null; }
       }
       if (!el || el !== mine || step !== at || provider !== chosen) return;
@@ -534,11 +534,11 @@
         // Reconnect: this Wizard is set up already, so connected is the end; it closes by itself a moment later.
         if (reconnect) { connected = true; write('done'); log('reconnected'); paint(false); setTimeout(() => { if (el === mine && step === 'ai' && provider === chosen) close(); }, 1200); return; }
         // Access levels: the AI just picked becomes the assistant's before the Welcome goes on; when the box refuses, the
-        // question is back with why. A private agent of its own (private first) stays as it is.
-        const L = at === 'ai' && !priv ? levels() : null;
+        // question is back with why. A private agent of its own (private first) stays as it is. A box without levels goes on.
+        const L = at === 'ai' && !own ? levels() : null;
         if (L) {
           connected = true; paint(false);
-          let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); } catch (e) { failed = e || {}; }
+          let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); } catch (e) { failed = L.absent(e) ? null : e || {}; }
           if (!el || el !== mine || step !== at || provider !== chosen) return;
           log('assistant:' + (failed ? failed.code || 'failed' : chosen));
           if (failed) { connected = false; provider = null; installError = L.why(failed); paint(); return; }

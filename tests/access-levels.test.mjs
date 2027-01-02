@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { fakeBox, device } from './fixtures/welcome-harness.mjs';
 
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const wait = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
@@ -77,6 +78,18 @@ test('an answer asked for before a pick never undoes it', async () => {
   late[0](); await wait(); assert.deepEqual(picked(s.feature.html()), ['app-access:chatgpt']);
 });
 
+test('a pick with no clear answer: the box is asked which AI it is, never said to be as it was', async () => {
+  let made = true, down = false;
+  const s = shell({ answer: r => down ? null : r.method === 'POST' ? { status: 502, body: null }
+    : { body: state({ levels: state().levels.map(l => made && s?.asked.some(a => a.method === 'POST') && l.level === 'app-access' ? { ...l, ai: GPT } : l) }) } });
+  await s.page(); await s.tap('app-access:chatgpt');
+  let h = s.feature.html(); assert.deepEqual(picked(h), ['app-access:chatgpt'], 'it was made'); assert.doesNotMatch(h, /role="alert"/);
+  made = false; await s.tap('app-access:tinfoil'); h = s.feature.html();
+  assert.deepEqual(picked(h), ['app-access:claude']); assert.match(row(h, 'app-access'), /role="alert">No clear answer/); assert.doesNotMatch(h, /as it was/);
+  down = true; await s.tap('app-access:chatgpt'); h = s.feature.html();
+  assert.match(h, /isn’t answering/); assert.deepEqual(picked(h), [], 'no AI is named while the box is silent');
+});
+
 test('an older box, and one that does not answer, say so', async () => {
   assert.match(await shell({ answer: () => ({ body: { on: false } }) }).page(), /Update this Wizard/);
   assert.match(await shell({ answer: () => null }).page(), /isn’t answering/);
@@ -97,6 +110,51 @@ test('a repair waits for Approve, answers once and shows what came out', async (
   await tap('rp-yes'); await tap('rp-yes');
   assert.deepEqual(s.asked.filter(a => a.method === 'POST').map(a => a.body), [{ approve: true }]);
   assert.match(card(), /✓ Done[\s\S]*token &lt;ok&gt;/);
+});
+
+test('a repair read before Approve never brings the question back', async () => {
+  let doc = { id: REPAIR, command: 'restart', app: 'wizard-mail', status: 'waiting' }, slow = false; const late = [];
+  const s = shell({ answer: r => { if (r.method === 'POST') doc = { ...doc, status: 'done' }; return { body: doc }; } });
+  const real = s.ctx.fetch; s.ctx.fetch = async (url, init = {}) => { const r = await real(url, init); if (slow && !init.method) await new Promise(go => late.push(go)); return r; };
+  const card = () => s.ctx.WosActionCards.html([`repair/${REPAIR}`]);
+  card(); await wait(); slow = true; vm.runInContext('const was = Date.now; Date.now = () => was() + 60000', s.ctx);
+  card(); await wait(); assert.equal(late.length, 1, 'a refresh is under way');
+  s.ctx.WosActionCards.tap({ dataset: { act: 'rp-yes' }, closest: () => ({ dataset: { actionCard: `repair/${REPAIR}` } }) }, () => {}); await wait();
+  assert.match(card(), /✓ Done/); late[0](); await wait(); assert.match(card(), /✓ Done/);
+});
+
+// The Welcome, run against the fake box: signing in to Claude or Tinfoil, then what the levels' answer does.
+const welcome = async ({ answer, pf } = {}) => {
+  const picks = [], box = fakeBox(pf ? { pf } : {}), d = device(box, { apps: { 'wizard-claude': { id: 'wizard-claude', url: '/wizard-claude/' }, 'wizard-tinfoil': { id: 'wizard-tinfoil', url: '/wizard-tinfoil/' } } });
+  const real = box.fetch; box.fetch = async (u, i = {}) => { if (!String(u).endsWith('/wizard/v1/access-levels')) return real(u, i);
+    if (i.method === 'POST') picks.push(JSON.parse(i.body)); const r = answer(i.method || 'GET'); return { ok: r.status < 400, status: r.status, json: async () => r.body }; };
+  Object.assign(d.ctx, { WosSettings: { register() {}, refresh() {} } }); d.doc.documentElement.dataset = { tweaks: 'wizard/access-levels' };
+  vm.runInContext(read('web/core/access-levels.js'), d.ctx); await d.boot();
+  return { d, picks, title: () => /<h2[^>]*>([^<]*)/.exec(d.html())?.[1], order: () => [...d.html().matchAll(/data-wl="provider" data-app="([^"]+)"/g)].map(m => m[1]),
+    sign: async (app, slug) => { d.press('provider', { app }); await d.advance(0); box.providers.push({ slug, authenticated: true }); await d.advance(60000); } };
+};
+
+test('the Welcome asks for the assistant’s AI only, a private one first, and makes the pick', async () => {
+  const w = await welcome({ answer: () => ({ status: 200, body: state() }) });
+  assert.equal(w.title(), 'Which AI should be your assistant?'); assert.deepEqual(w.order(), ['wizard-tinfoil', 'wizard-claude', 'wizard-chatgpt']);
+  await w.sign('wizard-claude', 'anthropic'); assert.deepEqual(w.picks, [{ level: 'app-access', ai: 'claude' }]); assert.notEqual(w.title(), 'Which AI should be your assistant?');
+});
+
+test('the Welcome: a refusal keeps the question with why; a box without levels goes on', async () => {
+  const no = await welcome({ answer: () => ({ status: 409, body: { error: 'ai_set_in_hermes' } }) });
+  await no.sign('wizard-claude', 'anthropic'); assert.equal(no.title(), 'Which AI should be your assistant?'); assert.match(no.d.html(), /set in Hermes/);
+  for (const [status, error] of [[404, 'not_found'], [409, 'access_levels_off']]) {
+    const old = await welcome({ answer: () => ({ status, body: { error } }) });
+    await old.sign('wizard-claude', 'anthropic'); assert.equal(old.picks.length, 1); assert.notEqual(old.title(), 'Which AI should be your assistant?', error);
+  }
+});
+
+test('the Welcome with private first: Tinfoil becomes the assistant’s unless the box has a private agent', async () => {
+  const pf = own => ({ schema: 'wizard.private-first/1', on: true, standard_agent: 'hermes', private_agent: own ? 'private' : null, standard_on: true, offer: null });
+  for (const own of [true, false]) {
+    const w = await welcome({ answer: () => ({ status: 200, body: state() }), pf: pf(own) });
+    await w.sign('wizard-tinfoil', 'wizard-tinfoil'); assert.deepEqual(w.picks, own ? [] : [{ level: 'app-access', ai: 'tinfoil' }]); assert.notEqual(w.title(), 'Which AI should be your assistant?');
+  }
 });
 
 test('a card for an id the box does not know draws nothing', async () => {

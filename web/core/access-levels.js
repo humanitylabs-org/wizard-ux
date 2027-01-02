@@ -51,11 +51,22 @@
     clearTimeout(S.timer); S.timer = 0;
     if (S.down || S.doc?.levels?.some(l => l.status === 'starting')) S.timer = setTimeout(() => { if (on() && shown()) void read(true); }, LIVE_MS);
   }
-  const WHY = { ai_set_in_hermes: 'Your assistant uses an AI address set in Hermes. Change it there first.', ai_not_connected: 'That AI isn’t connected any more.', runtime_unavailable: 'This Wizard can’t start another agent yet. Update it, then try again.' };
+  const WHY = { ai_set_in_hermes: 'Your assistant uses an AI address set in Hermes. Change it there first.', ai_not_connected: 'That AI isn’t connected any more.', runtime_unavailable: 'This Wizard can’t start another agent yet. Update it, then try again.',
+    unclear: 'No clear answer from your Wizard. Look which AI is picked, then try again if it’s the wrong one.' };
   const why = e => WHY[e?.code] || 'That didn’t work. Your AI is as it was. Try again.';
+  // The box has no levels (an older Agent Service, or its switch is off there): nothing was refused.
+  const absent = e => e?.status === 404 || e?.code === 'access_levels_off';
+  // A pick without a clear answer (a timeout, a proxy's 502) may have been made: the box says which AI it is now.
+  async function unclear(e, level, ai) {
+    if (e.code || absent(e)) throw e;
+    const now = await ask(STATE).catch(() => null);
+    if (now?.levels?.find(l => l.level === level)?.ai?.id === ai) return now;
+    S.doc = now; S.down = !now; S.at = Date.now();
+    throw Object.assign(e, { code: 'unclear' });
+  }
   async function pick(level, ai) {
     S.turn++;
-    const d = await ask(STATE, { level, ai }, WAIT_MS).finally(() => { S.turn++; });
+    const d = await ask(STATE, { level, ai }, WAIT_MS).catch(e => unclear(e, level, ai)).finally(() => { S.turn++; });
     S.doc = d; S.at = Date.now(); S.down = false;
     // The chat's model list and the agents list were read before this.
     try { void window.WosModels?.load?.(true)?.then?.(() => window.dispatchEvent(new Event('wos:models')))?.catch?.(() => {}); void window.WosAgents?.load?.(true)?.catch?.(() => {}); } catch (_) {}
@@ -97,8 +108,8 @@
   }
 
   /* ---- the card of one repair ---- */
-  const cards = new Map(); // id -> { doc, at, reading, gone, busy, err, timer }
-  const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, gone: false, busy: false, err: '', timer: 0 }); return c; };
+  const cards = new Map(); // id -> { doc, at, reading, gone, busy, err, timer, turn }; turn: as in S
+  const cardOf = id => { let c = cards.get(id); if (!c) cards.set(id, c = { doc: null, at: 0, reading: null, gone: false, busy: false, err: '', timer: 0, turn: 0 }); return c; };
   const OPEN = ['waiting', 'running'];
   const paint = () => window.WosActionCards?.paint?.();
   const onScreen = id => { try { return document.visibilityState === 'visible' && !!document.querySelector(`[data-action-card="repair/${id}"]`); } catch (_) { return false; } };
@@ -106,7 +117,8 @@
     const c = cardOf(id);
     if (c.reading || c.busy || c.gone || (c.doc && !OPEN.includes(c.doc.status)) || (!force && c.at && Date.now() - c.at < (c.doc ? FRESH_MS : LIVE_MS))) return;
     c.at = Date.now();
-    c.reading = ask(REPAIRS + id).then(d => { if (!c.busy) c.doc = d; }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); followCard(id); paint(); });
+    const turn = c.turn;
+    c.reading = ask(REPAIRS + id).then(d => { if (c.turn === turn) c.doc = d; }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); followCard(id); paint(); });
   }
   function followCard(id) {
     const c = cardOf(id); clearTimeout(c.timer); c.timer = 0;
@@ -131,9 +143,9 @@
   }
   async function answer(id, approve) {
     const c = cardOf(id); if (c.busy || c.doc?.status !== 'waiting') return;
-    c.busy = true; c.err = ''; paint();
+    c.busy = true; c.err = ''; c.turn++; paint();
     try { c.doc = await ask(REPAIRS + id, { approve }); } catch (e) { c.err = e.status === 409 ? '' : 'No answer from your Wizard. Look again before you try once more.'; c.at = 0; }
-    c.busy = false; paint(); followCard(id);
+    c.busy = false; c.turn++; paint(); followCard(id);
     if (!c.at) readCard(id, true);
   }
   const card = Object.freeze({ APP: 'repair', label: 'Repair', on, rows, tap: (act, id) => { if (act === 'rp-yes' || act === 'rp-no') void answer(id, act === 'rp-yes'); } });
@@ -143,5 +155,5 @@
     document.addEventListener('visibilitychange', () => { if (!on()) return; if (shown()) void read(true); for (const id of cards.keys()) if (onScreen(id)) readCard(id, true); });
     addEventListener('wos:tweak-choice', () => setTimeout(() => { repaint(); paint(); }, 0));
   } catch (e) { console.error(e); }
-  window.WosAccessLevels = Object.freeze({ on, sees, pick, why, html, card, get state() { return S.doc; } });
+  window.WosAccessLevels = Object.freeze({ on, sees, pick, why, absent, card });
 })();
