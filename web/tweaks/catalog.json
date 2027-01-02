@@ -39,7 +39,8 @@
     "wizard/chat-secret-requests",
     "wizard/access-levels",
     "wizard/usb-phone",
-    "wizard/box-status"
+    "wizard/box-status",
+    "wizard/safe-mode-sign"
   ],
   "defaults": [],
   "promotedDefaults": [],

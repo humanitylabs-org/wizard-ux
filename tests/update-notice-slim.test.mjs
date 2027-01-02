@@ -14,24 +14,24 @@ const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const FREE = { ok: true, blocking: [], capture: { safe: true } };
 const work = (...apps) => ({ ok: false, capture: { safe: true }, blocking: apps.map(a => ({ source: 'frame', appId: a, kind: 'work', reason: 'Draft' })) });
 
-async function page({ shell = 'phone', plan = FREE, visible = [], takes = [] } = {}) {
+async function page({ shell = 'phone', plan = FREE, visible = [], takes = [], safe = false, tweaks = [], deploy = true } = {}) {
   const doc = createDocument({ url: 'https://synthetic.invalid/wizard-os-home/' });
   doc.documentElement.setAttribute('data-shell', shell);
   doc.body.innerHTML = '<div id="device" class="device"></div>';
   doc.currentScript = { src: 'https://synthetic.invalid/wizard-os-home/core/web-update.js' };
-  const f = { plan, visible, reloads: 0, toasts: [], commits: [], timers: [], ticks: [], opened: [], rev: 'a'.repeat(40), doc, late: 0, changes: [] };
-  const window = { WizAppCapture: { staleTakes: () => takes }, WizOpenApp: id => { f.opened.push(id); }, WizCanOpen: () => true,
+  const f = { plan, visible, reloads: 0, toasts: [], commits: [], timers: [], ticks: [], opened: [], rev: 'a'.repeat(40), doc, late: 0, changes: [], tweaks, heard: {}, fire: name => (f.heard[name] || []).forEach(fn => fn()) };
+  const window = { WIZ_SAFE: safe, WosExperience: { get state() { return { tweaks: f.tweaks }; } }, WizAppCapture: { staleTakes: () => takes }, WizOpenApp: id => { f.opened.push(id); }, WizCanOpen: () => true,
     WizCore: { apps: () => ({ APPS: [{ id: 'notes', name: 'Notes' }, { id: 'wisdom', name: 'Wisdom' }] }) },
     WizAppServices: { update: { announce() {}, reloadPlan: () => f.plan, commitReload: (p, anyway) => f.commits.push([...anyway]),
       frames: () => ['notes', 'wisdom'].map(appId => ({ appId, visible: f.visible.includes(appId) })) } } };
   vm.runInNewContext(read('web/core/web-update.js'), { window, document: doc, URL, Date: class extends Date { static now() { return super.now() + f.late; } }, navigator: { onLine: true }, sessionStorage: { getItem: () => null, setItem() {} },
     location: { href: 'https://synthetic.invalid/wizard-os-home/index.html', pathname: '/wizard-os-home/index.html', reload() { f.reloads++; } },
     fetch: async () => ({ ok: true, text: async () => f.rev, json: async () => ({ updates: f.changes }) }),
-    setInterval: (fn, ms) => { f.ticks.push({ fn, ms }); return f.ticks.length; }, clearInterval() {}, setTimeout: (fn, ms) => { f.timers.push({ fn, ms }); return f.timers.length; }, clearTimeout() {}, addEventListener() {} });
+    setInterval: (fn, ms) => { f.ticks.push({ fn, ms }); return f.ticks.length; }, clearInterval() {}, setTimeout: (fn, ms) => { f.timers.push({ fn, ms }); return f.timers.length; }, clearTimeout() {}, addEventListener: (name, fn) => { (f.heard[name] ||= []).push(fn); } });
   f.web = window.WizWebUpdate;
   f.web.init({ shell, mount: () => doc.getElementById('device'), busy: () => !!f.busy, toast: (...a) => f.toasts.push(a) });
   f.deploy = async c => { f.rev = c.repeat(40); await f.web.check(true); };
-  await f.web.check(true); await f.deploy('b');
+  await f.web.check(true); if (deploy) await f.deploy('b');
   f.el = () => doc.getElementById('dvWeb');
   f.labels = () => (f.el()?.querySelectorAll('button') || []).map(b => b.textContent);
   f.reason = () => f.el()?.querySelector('.wos-reload-reason')?.textContent || '';
@@ -154,4 +154,39 @@ test('the phone makes room: the notice\'s height joins the inset every surface s
   assert.match(cascade(root, css)['--upd-top']?.value || '', /--nat-t/);
   f.tap('[data-web="x"]');
   assert.equal(root.style.getPropertyValue('--upd-h'), ''); assert.equal(root.dataset.updRow, undefined);
+});
+
+// Safe mode's sign (wizard-ux issue 3469, switch wizard/safe-mode-sign): the same line, with its own words.
+const SIGN = [{ id: 'wizard/safe-mode-sign', on: true }];
+const text = f => f.el()?.querySelector('.dv-um')?.textContent;
+
+test('safe mode with the switch on: a lasting line with Start normally, no × and never a second line for an update', async () => {
+  for (const shell of ['phone', 'desktop']) {
+    const f = await page({ shell, safe: true, tweaks: SIGN, deploy: false });
+    assert.equal(f.web.pending, false); assert.equal(text(f), 'Safe mode'); assert.deepEqual(f.labels(), ['Start normally']);
+    f.changes = [{ before: 'a'.repeat(40), changes: [{ thread: '1', title: 'One' }] }]; await f.deploy('b');
+    assert.equal(f.web.pending, true); assert.equal(f.doc.querySelectorAll('#dvWeb').length, 1);
+    assert.equal(text(f), 'Safe mode'); assert.deepEqual(f.labels(), ['Start normally']);
+    f.tap('[data-web="go"]'); assert.match(f.doc.querySelector('.wb-text').textContent, /^Starting/);
+    await f.burst(); assert.equal(f.reloads, 1);
+  }
+});
+
+test('Start normally loses nothing: it waits for unsaved work and for a recording, in its own words', async () => {
+  const f = await page({ safe: true, tweaks: SIGN, deploy: false, plan: work('notes'), visible: ['notes'] });
+  f.tap('[data-web="go"]'); assert.equal(f.reloads, 0);
+  assert.equal(f.reason(), 'Notes has unsaved work.'); assert.deepEqual(f.labels(), ['Start normally', 'Once saved', 'Start anyway']);
+  f.plan = FREE; await f.second(); assert.equal(f.reason(), '', 'saved: the reason goes by itself, with no update waiting');
+  const r = await page({ safe: true, tweaks: SIGN, deploy: false, plan: { ok: false, recording: true, capture: { safe: false, waitForEnd: true }, blocking: [{ source: 'capture', kind: 'capture', appId: 'notes', reason: 'recording' }] } });
+  r.tap('[data-web="go"]'); assert.equal(text(r), 'Starts after your recording'); assert.deepEqual(r.labels(), ['Cancel']);
+  r.tap('[data-web="go"]'); assert.equal(text(r), 'Safe mode'); assert.equal(r.reloads, 0);
+});
+
+test('no sign with the switch off, or on a normal page; it follows the switch', async () => {
+  assert.equal((await page({ safe: true, tweaks: [{ ...SIGN[0], on: false }], deploy: false })).el(), null);
+  assert.equal((await page({ safe: false, tweaks: SIGN, deploy: false })).el(), null);
+  const off = await page({ safe: true }); assert.equal(text(off), 'Update ready'); assert.deepEqual(off.labels(), ['Update', '×']);
+  const f = await page({ safe: true, tweaks: [], deploy: false }); assert.equal(f.el(), null);
+  f.tweaks = SIGN; f.fire('wos:experience'); assert.equal(text(f), 'Safe mode');
+  f.tweaks = []; f.fire('wos:experience'); assert.equal(f.el(), null);
 });

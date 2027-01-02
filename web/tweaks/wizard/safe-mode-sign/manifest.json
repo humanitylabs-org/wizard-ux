@@ -1,0 +1,17 @@
+{
+  "id": "wizard/safe-mode-sign",
+  "name": "Safe mode sign",
+  "version": "1.0.0",
+  "author": "wizard",
+  "reason": "experimental",
+  "apiVersion": 1,
+  "capabilities": [
+    "layout"
+  ],
+  "area": "settings",
+  "issues": [
+    "humanitylabs-org/wizard-ux#3469"
+  ],
+  "filed_by": "James",
+  "description": "When Wizard opens in safe mode after a problem, a small line at the top says so for as long as it lasts. Start normally on it opens Wizard with your features on again and keeps what you were typing."
+}

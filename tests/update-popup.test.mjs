@@ -125,7 +125,7 @@ test('words: the interface never says WizardOS; WizardOS says overnight (Automat
   assert.ok(!shown.length, 'no interface notice string names WizardOS: ' + shown.join(', '));
   // the reload burst the interface draws (real web-update.js burst()) says Updating
   const doc = createDocument();
-  runRecording(`${block(web, '  function burst() {')}\nburst();`, { document: doc, Array, Math });
+  runRecording(`${block(web, "  function burst(word = 'Updating') {")}\nburst();`, { document: doc, Array, Math });
   assert.match(doc.querySelector('.wos-burst .wb-text')?.textContent || '', /^Updating/);
   // the real cards (core/os-updates.js card()) in each state
   const cardOf = async (status, web) => (await boot({ status, web })).U.card();
