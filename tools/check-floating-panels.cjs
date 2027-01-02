@@ -30,7 +30,7 @@ const ALLOW = {
   '.wl-overlay': 'dims the shell behind the welcome card (.wl-card)',
   'html[data-shell="desktop"][data-layout="ai-apps"] .aad-shade': 'AI apps sidebar dimmer',
   'html[data-shell="desktop"][data-layout="ai-apps"]:root .aad-chan .ch-list .ch-ib-wrap + .ch-ib-wrap.ch-ib-slim:not(#_)::before': 'the 1 px hairline between desktop chat rows (wizard-ux issue 3040), no text',
-  'html:root:root[data-tweaks~="wizard/separate-chat-rows"][data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)).ch-pills > .ch-pdock:not(#_):not(#_):not(#_):not(#_)': 'the fade of the Inbox behind its tabs (wizard-ux issue 3477), no text; the tab bar on it is solid',
+  'html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)).ch-pills > .ch-pdock:not(#_):not(#_):not(#_):not(#_)': 'the fade of the Inbox behind its tabs (wizard-ux issue 3477), no text; the tab bar on it is solid',
   '.rec-scrim': 'dims and softens the phone thread behind the paused take\'s Cancel / Resume / Attach fan (no text; the fan is opaque)'
 };
 

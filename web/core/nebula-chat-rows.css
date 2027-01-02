@@ -1,0 +1,60 @@
+/* Separate chat rows in Nebula (humanitylabs-org/wizard-ux#3477; on for everyone, switch wizard/separate-chat-rows
+ * removed): with no Look worn, over the rows, tabs and + that core/chats.css, core/phone-sections.css,
+ * core/inbox-sent-tabs.css and layouts/ai-apps/desktop.css draw. Rows: the Inbox (its pill on) and a folder's list, the
+ * same place as the header and window surfaces in core/chats.css (wizard-ux#3146); Sent's, Archived's and drafts' rows
+ * are not touched. An unread row (ch-ib-cu, the Inbox count's own rule, so also an unread Needs you chat or alert) wears
+ * the unread fill and keeps its status dot. The row button keeps its own translucent hover and pressed washes on top. */
+
+/* ---------- 1. rows: a 12 px card each, 1 px of the page between two; each colour named here is the row's top ---------- */
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) {
+  --scr-read: linear-gradient(color(srgb 0.0706 0.0471 0.1490), color(srgb 0.0588 0.0392 0.1255));
+  --scr-unread: linear-gradient(color(srgb 0.1059 0.0824 0.2000), color(srgb 0.0902 0.0706 0.1725));
+}
+html:root:root:root[data-skin="nebula"]:not([data-look])[data-shell="desktop"] .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) {
+  --scr-unread: linear-gradient(color(srgb 0.1216 0.0980 0.2235), color(srgb 0.1059 0.0863 0.2000));
+  --scr-open: linear-gradient(color(srgb 0.1569 0.1176 0.2588), color(srgb 0.1412 0.1059 0.2353));
+}
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b:not(#_):not(#_):not(#_):not(#_) { border-radius: 0; background: none; }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap:not(#_):not(#_):not(#_):not(#_) { border-radius: 12px; background: var(--scr-read); box-shadow: none; }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap.ch-ib-cu:not(#_):not(#_):not(#_):not(#_) { background: var(--scr-unread); }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap + .ch-ib-wrap:not(#_):not(#_):not(#_):not(#_) { margin-top: 1px; }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap:not(#_):not(#_):not(#_):not(#_)::before { content: none; }
+/* the button's own hover and press washes, and its focus ring, keep the card's shape */
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap > .ch-row.ch-ib-row:not(#_):not(#_):not(#_):not(#_) { border-radius: 12px; }
+/* open on the desktop: its own fill under the bar of core/chats.css */
+html:root:root:root[data-skin="nebula"]:not([data-look])[data-shell="desktop"] .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap.cur > .ch-row.ch-ib-row:not(#_):not(#_):not(#_):not(#_) { background: var(--scr-open); }
+
+/* ---------- 2. the circle and its symbol: 48 -> 44 px on the phone, 40 -> 37 px on the desktop, the text where it was ---------- */
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap:not(#_):not(#_):not(#_):not(#_) { --scr-was: 48px; --scr-av: 44px; }
+html:root:root:root[data-skin="nebula"]:not([data-look])[data-shell="desktop"] .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap:not(#_):not(#_):not(#_):not(#_) { --scr-av: 37px; }
+/* (the AI apps pane beside the chat drew 40 px; a folder open in the wide area, like the phone, 48) */
+html:root:root:root[data-skin="nebula"]:not([data-look])[data-shell="desktop"][data-layout="ai-apps"] .aad-chan .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap:not(#_):not(#_):not(#_):not(#_) { --scr-was: 40px; }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap .ch-ib-av:not(#_):not(#_):not(#_):not(#_) {
+  width: var(--scr-av); height: var(--scr-av); margin-inline: calc((var(--scr-was) - var(--scr-av)) / 2); font-size: calc(var(--scr-av) / 2);
+}
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap .ch-ib-av > :is(svg, .ag-sig):not(.ch-ti-ic):not(#_):not(#_):not(#_):not(#_) { width: calc(var(--scr-av) * .63); height: calc(var(--scr-av) * .63); font-size: calc(var(--scr-av) * .25); }
+/* the discs: a little of the symbol's tint, and the fine inner rim the AI apps pane's own already have (a pile of alerts keeps its stacked edge) */
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)) .ch-sec.ch-ib:not(.ch-ib-archived) > .ch-sec-b .ch-ib-wrap .ch-ib-av:is(.ch-ib-ti, .ch-ib-subj):not(.aad-chan *, .ch-acard-pile *):not(#_):not(#_):not(#_):not(#_) {
+  --scr-tint: var(--ch-ib-tint, var(--ch-ti));
+  background: color-mix(in srgb, var(--scr-tint) 10%, var(--ch-ib-disc, var(--ch-ti-disc)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--scr-tint) 26%, transparent);
+}
+
+/* ---------- 3. the tabs: one look on every AI Chats list, so nothing jumps between Inbox and Sent ---------- */
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list.ch-pills > .ch-pdock > .ch-pbar:not(#_):not(#_):not(#_):not(#_) {
+  background: color(srgb 0.0902 0.0824 0.1176); box-shadow: inset 0 0 0 1px color(srgb 0.2275 0.2118 0.2706), 0 4px 14px color-mix(in srgb, black 24%, transparent);
+}
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list.ch-pills > .ch-pdock > .ch-pbar > .ch-ppill:not(#_):not(#_):not(#_):not(#_) { color: color(srgb 0.7059 0.6902 0.7686); }
+html:root:root:root[data-skin="nebula"]:not([data-look])[data-shell="desktop"] .ch-list.ch-pills > .ch-pdock > .ch-pbar > .ch-ppill:not(.on):hover:not(#_):not(#_):not(#_):not(#_) { color: var(--wz-text); }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list.ch-pills > .ch-pdock > .ch-pbar > .ch-ppill.on:not(#_):not(#_):not(#_):not(#_) { background-color: color(srgb 0.4000 0.3804 0.4549); color: white; }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list.ch-pills > .ch-pdock > .ch-pbar > .ch-ppill > .ch-pbadge:not(#_):not(#_):not(#_):not(#_) { background: color(srgb 0.1608 0.1451 0.2039); color: color(srgb 0.9608 0.9490 0.9922); }
+/* the phone's tabs and + sit 2 px lower in every layout (bar, corner orb, hidden navigation); the + keeps its press scale */
+html:root:root:root[data-skin="nebula"]:not([data-look]):not([data-shell="desktop"]) .ch-list.ch-pills > .ch-pdock > .ch-pbar:not(#_):not(#_):not(#_):not(#_), html:root:root:root[data-skin="nebula"]:not([data-look]):not([data-shell="desktop"]) .ch-list.ch-pills > .ch-fab:not(#_):not(#_):not(#_):not(#_) { translate: 0 2px; }
+
+/* ---------- 4. the Inbox fades out gradually behind them: still there, dimmer, under the tabs ---------- */
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)).ch-pills > .ch-pdock:not(#_):not(#_):not(#_):not(#_) { --scr-up: 44px; background: none; }
+html:root:root:root[data-skin="nebula"]:not([data-look])[data-shell="desktop"] .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)).ch-pills > .ch-pdock:not(#_):not(#_):not(#_):not(#_) { --scr-up: 58px; }
+html:root:root:root[data-skin="nebula"]:not([data-look]) .ch-list:is(:has(.ch-ppill.on[data-chpill="inbox"]), :has(.ch-sec.ch-ib-tag)).ch-pills > .ch-pdock:not(#_):not(#_):not(#_):not(#_)::before {
+  content: ""; position: absolute; inset: calc(0px - var(--scr-up)) 0 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0, color(srgb 0.0196 0.0118 0.0471 / .1) 16px, color(srgb 0.0196 0.0118 0.0471 / .3) 42px, color(srgb 0.0196 0.0118 0.0471 / .5) 66px, color(srgb 0.0196 0.0118 0.0471 / .62) 90px, color(srgb 0.0196 0.0118 0.0471 / .74) 120px, color(srgb 0.0196 0.0118 0.0471 / .86) 100%);
+}

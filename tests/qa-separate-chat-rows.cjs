@@ -1,7 +1,8 @@
 'use strict';
-// Separate chat rows in Nebula (humanitylabs-org/wizard-ux#3477, switch wizard/separate-chat-rows) in the real shells on
+// Separate chat rows in Nebula (humanitylabs-org/wizard-ux#3477; on for everyone) in the real shells on
 // synthetic chats (the box of tests/qa-nebula-inbox-surfaces.cjs; no box is reached): the phone at 393 and 320 px and the
-// desktop at 1440x900 and 900x800. Each screen is opened with the switch off and on and measured as painted:
+// desktop at 1440x900 and 900x800. Each screen is measured as painted, against the same screen
+// with core/nebula-chat-rows.css turned off:
 //   rows    60 px high, 12 px corners, exactly 1 px of page between two, no divider; text where it was; the colours of the
 //           issue at the row's top, a little darker at its bottom; chats of other agents (host-profile, container,
 //           restricted) drawn the same;
@@ -13,7 +14,7 @@
 const assert = require('node:assert/strict'), path = require('node:path');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { open, pixels, tapAt, toFolder, hex, dist, contrast, T, SEEN, AGENTS, ROUTED, out, iso, now } = require('./qa-nebula-inbox-surfaces.cjs');
-const ID = 'wizard/separate-chat-rows', M = 6e4, nap = ms => new Promise(r => setTimeout(r, ms));
+const M = 6e4, nap = ms => new Promise(r => setTimeout(r, ms));
 const rgb = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
 const chat = (into, id, title, min, more = {}) => {
   const { key = 'direct:' + id, ...s } = more; into[id] = { title, at: now - min * M, tags: [], ...s };
@@ -47,7 +48,7 @@ const SIZES = [['phone', 393, 852], ['phone', 320, 700], ['desktop', 1440, 900],
   const run = async (stem, fn) => {
     if (process.env.QA_ONLY && !stem.includes(process.env.QA_ONLY)) return;
     const e = { stem }, pages = []; report.push(e);
-    const go = async (opts, on) => { const o = await open(browser, { skin: 'nebula', pins: ['t2'], ...opts, mix: { ...opts.mix, [ID]: on } }); pages.push(o); return o.page; };
+    const go = async (opts, on) => { const o = await open(browser, { skin: 'nebula', pins: ['t2'], ...opts }); pages.push(o); if (!on) { await o.page.evaluate(() => { document.querySelector('link[href$="core/nebula-chat-rows.css"]').disabled = true; }); await nap(300); } return o.page; };
     try { await fn(go, e); for (const o of pages) assert.deepEqual(o.errors, [], 'no page errors'); e.pass = true; } catch (err) { e.fail = String(err && err.stack || err); await pages.at(-1)?.page.screenshot({ path: path.join(out, stem + '-failure.png') }).catch(() => {}); }
     for (const o of pages) await o.context.close();
   };

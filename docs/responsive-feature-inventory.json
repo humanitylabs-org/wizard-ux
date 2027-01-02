@@ -2041,6 +2041,7 @@
     "core/mic.js",
     "core/model-guidance.css",
     "core/my-skin.js",
+    "core/nebula-chat-rows.css",
     "core/notif-bell.js",
     "core/notify.css",
     "core/notify.js",
