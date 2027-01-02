@@ -137,6 +137,10 @@ html[data-tweaks~="wizard/projects"] .ch-pjr b, html[data-tweaks~="wizard/projec
 html[data-tweaks~="wizard/projects"] .ch-pjr b { font-size: .9375rem; font-weight: 600; line-height: 1.4; }
 html[data-tweaks~="wizard/projects"] .ch-pjr small, html[data-tweaks~="wizard/projects"] .ch-pjr time { color: var(--wz-text-secondary); font-size: .8125rem; line-height: 1.4; }
 html[data-tweaks~="wizard/projects"] .ch-pjr time { flex: none; margin-top: 2px; }
+/* Smart inbox on: Done and Snoozed are one quiet line each, in line with the rows (wizard-ux issue 3443) */
+html[data-tweaks~="wizard/projects"] .ch-pjf > .ch-pjo-h { padding: 0 8px 0 0; font-size: .8125rem; font-weight: 500; }
+html[data-tweaks~="wizard/projects"] .ch-list :is([data-sec="otherDone"], [data-sec="otherSnoozed"]) > .ch-sec-h:not(#_) { min-height: 44px; color: var(--wz-text-secondary); font-size: .8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html[data-tweaks~="wizard/projects"] .ch-pjf.open > .ch-pjo-h i { transform: rotate(135deg); }
 html[data-tweaks~="wizard/projects"] .ch-pjt .ch-pj-teach { margin-left: 0; font-size: .875rem; }
 
 /* ---------- a new chat's project, the sheets ---------- */

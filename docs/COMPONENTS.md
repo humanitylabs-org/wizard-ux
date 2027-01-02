@@ -59,7 +59,7 @@ Back: `WizEscapeBack`,`WosBack`,`WizEdgeBack` (iOS); `WizChatsHost.registerBack`
 | Chat state | `WizLive`: `cardAt`,rename/read fence,`chanStore`/`chanDaily`/`agentInbox`/`peekSession`/chatIds,`listOverrides`,`savedMessages`(owned); `WizCore.chats` dispose |
 | Group by day | `WizCore.chats`/`WizLive.groups`: `--wos-chats-group-switch` hook |
 | Chats/Ready | `WizChatsHost`/`WizAppExtensions` (`chats-view.js`): surface/(views.)mount, placement, `replyRecorder`, draft admission; host `keepNewOpen(id)` keeps docked New open on send (`WosSkinHost.routeShows`); pills: `workspaceNav.chatsCount/refreshChats`; counts: `WizChatsListModel.unreadCount/.unreadThreads` |
-| Projects | `WizCore.projectNote` (`chats-projects.js`) |
+| Projects | `WizCore.projectNote`, `projectOrder` (`chats-projects.js`) |
 | Linked tasks | `WizCore.taskLinks` (`chats-tasklinks.js`) |
 | List pill bar | `WizCore.pillBar` (`chats-sent.js`): phone+desk; place() centres, placeLike() app tabs; Sent Archived fold |
 | Bound-view handle (3 glows) | `WosSkinHost` built-in (`edge-peek.js`), host storage |

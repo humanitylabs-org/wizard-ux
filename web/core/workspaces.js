@@ -545,14 +545,37 @@
   // The phone switcher sheet (wizard-ux#2690, on for everyone): rises from the bottom, every Wizard
   // with a check on the current one (a tap switches, as in the menu), then Add a Wizard: in the Android app it opens
   // the camera at once and a scanned Wizard opens straight away; elsewhere it is the usual Add a Wizard sheet.
+  // Under its button (wizard-ux issue 3434, on for everyone): in the phone's AI Chats
+  // header the same picker is a menu right below the button (.is-drop), in the Apps menu's panel (.ap-panel, its look and
+  // its pointer from phoneBar.point). Home's button keeps the sheet.
+  const DROP_ICONS = { add: ['M12 5v14M5 12h14'], scan: ['M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8'],
+    typed: ['M4 20l1-4L16 5l3 3L8 19l-4 1Z'], manage: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5v4M9 15v4'] };
+  const dropsFrom = anchor => !!anchor?.classList?.contains?.('in-chats');
+  function dropIcon(kind) {
+    const tile = el('i', 'wz-workspaces-avatar'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); tile.setAttribute('aria-hidden', 'true');
+    for (const d of DROP_ICONS[kind]) { const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d); svg.append(path); }
+    tile.append(svg); return tile;
+  }
+  // Where the button is now; a turned phone moves it, and the menu follows.
+  function dropPlace(panel, anchor) {
+    const r = anchor.getBoundingClientRect(); if (!r.width) { close(); return false; }
+    panel.style.setProperty('--drop-x', r.left + 'px'); panel.style.setProperty('--drop-y', r.bottom + 'px');
+    window.WizCore?.phoneBar?.point?.(panel, anchor); return true;
+  }
   const initial = name => (text(name).match(/[\p{L}\p{N}]/u)?.[0] || 'W').toUpperCase();
   function openPicker(anchor, refresh = false) {
     if (!refresh && overlay?.anchor === anchor) { close(); return; }
     if (!refresh) fresh();
     if (!refresh) { foldOpen = false; check(); }
-    const panel = layer(anchor, 'Wizards', true); overlay.picker = true; overlay.signature = JSON.stringify(state);
-    overlay.root.classList.add('is-picker'); panel.classList.add('is-picker');
-    panel.append(el('h2', 'wz-workspaces-title', 'Wizards'));
+    const drop = dropsFrom(anchor), scrolled = (refresh && overlay?.body?.scrollTop) || 0;
+    const shown = layer(anchor, 'Wizards', true); overlay.picker = true; overlay.signature = JSON.stringify(state);
+    overlay.root.classList.add('is-picker'); shown.classList.add('is-picker');
+    shown.append(el('h2', 'wz-workspaces-title', 'Wizards'));
+    const panel = drop ? overlay.body = el('div', 'ap-body') : shown; // the rows' box: under its button only they scroll
+    if (drop) {
+      overlay.root.classList.add('is-drop'); shown.className = 'wz-workspaces-panel is-picker is-drop ap-panel' + (refresh ? ' is-still' : '');
+      shown.append(panel);
+    }
     const error = el('p', 'wz-workspaces-error'); error.setAttribute('role', 'alert');
     const rows = split(), row = v => {
       const b = el('button', 'wz-workspaces-item'); b.type = 'button'; b.dataset.workspaceId = v.id;
@@ -571,7 +594,7 @@
     fold(panel, rows.gone, row);
     const cam = scanner(), add = el('button', 'wz-workspaces-scan wz-workspaces-pickadd'); add.type = 'button'; add.dataset.workspacesPickAdd = '';
     const words = el('span', 'wz-workspaces-words'); words.append(el('b', '', 'Add a Wizard'), el('small', '', cam ? 'Scan its QR code: on that computer, open Setup › Use Wizard on your phone' : 'Connect to a Wizard on another computer'));
-    add.append(el('i', 'wz-workspaces-scan-icon', cam ? '▦' : '+'), words); panel.append(add);
+    add.append(drop ? dropIcon(cam ? 'scan' : 'add') : el('i', 'wz-workspaces-scan-icon', cam ? '▦' : '+'), words); panel.append(add);
     add.addEventListener('click', () => {
       error.textContent = '';
       if (!cam) { close(); void addWizard().catch(e => toast(e.message)); return; }
@@ -580,14 +603,20 @@
     });
     if (cam) {
       const typed = el('button', 'wz-workspaces-add wz-workspaces-typed', 'Enter an address instead'); typed.type = 'button';
+      if (drop) typed.prepend(dropIcon('typed'));
       typed.addEventListener('click', () => { close(); typedSheet(); }); panel.append(typed);
       window.addEventListener('wos-wizard-scan', e => { void scanned(e.detail, error, true).catch(x => { error.textContent = x.message; }); }, { signal: overlay.abort.signal });
     }
     if (state.items.length >= 2) {
       const man = el('button', 'wz-workspaces-add wz-workspaces-manage', 'Manage Wizards'); man.type = 'button';
+      if (drop) man.prepend(dropIcon('manage'));
       man.addEventListener('click', manage); panel.append(man);
     }
-    panel.append(error);
+    shown.append(error);
+    if (drop) {
+      const { signal } = overlay.abort; if (!dropPlace(shown, anchor)) return; // (the button is gone: closed)
+      panel.scrollTop = scrolled; window.addEventListener('resize', () => dropPlace(shown, anchor), { signal });
+    }
     (panel.querySelector('[aria-checked="true"]') || add).focus?.({ preventScroll: true });
   }
   // One small form sheet for Add a Wizard, Rename and Change address: the same layer, fields, error line and footer.
