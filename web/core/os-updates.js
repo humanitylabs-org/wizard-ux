@@ -707,8 +707,19 @@
     }
     return null;
   }
+  // The App Manager has had no answer for hours about what the agent is doing (`check_stuck`: {since, what, why}), so
+  // no update starts by itself (wizard-app-manager#2034). Older App Managers don't send it.
+  function holdLine() {
+    const since = Number(st?.check_stuck?.since), h = Math.floor((Date.now() / 1000 - since) / 3600);
+    const ago = !(since > 0) || h < 1 ? '' : h < 48 ? ` for ${h} hour${h === 1 ? '' : 's'}` : ` for ${Math.floor(h / 24)} days`;
+    return `${OS()} couldn’t check what your agent is doing${ago}, so updates wait`;
+  }
   // WizardOS itself, whatever the interface has waiting.
   function osCard() {
+    const c = osCardNow();
+    return c && st?.check_stuck && ['behind', 'tonight', 'waiting'].includes(c.state) ? { ...c, line: holdLine(), hold: true } : c;
+  }
+  function osCardNow() {
     if (!st || (issue && !osBusy())) return null;   // an update restarts the App Manager: its card stays meanwhile
     if (mac()) return window.WosUpdateFlow?.card?.() ?? null;
     const auto = isAuto();
@@ -789,6 +800,7 @@
     const go = main => c.action ? rowBtn(`data-osu="${c.action}"`, c.label, { main, disabled: c.disabled }) : '';
     if (c.state === 'building') return row({ key: 'os', icon: 'ring', tone: 'busy', title: c.title, sub: [have], note: c.line, body: about, attrs });
     if (c.state === 'failed') return row({ key: 'os', icon: 'warn', tone: 'warn', title: c.title, sub: [have], note: c.line, acts: go(true), body: about, attrs });
+    if (c.hold) return row({ key: 'os', icon: 'warn', tone: 'warn', title: `${name} is on hold`, sub: [have], note: c.line, acts: go(true), body: lines(st.check_stuck.why && `Reason: ${st.check_stuck.why}`) + about, attrs });
     if (c.state === 'waiting') return row({ key: 'os', icon: 'clock', title: c.title, sub: [have], note: c.line, acts: go(false), body: about, attrs });
     const takes = mac() ? '' : st.quick === true ? 'Takes about 2 minutes.' : 'Takes 10–20 minutes. Apps restart; Wizard reconnects by itself.';
     // Already going to install by itself (Automatic, or Tonight chosen on Ask me): nothing to do, so the button is under Details.
