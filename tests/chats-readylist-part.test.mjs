@@ -31,7 +31,7 @@ test('the list skips only the first unchanged read of the bell, and redraws with
     let items = [{ id: 'n1' }], tell = null, drawn = 0; const out = [];
     const window = { addEventListener() {}, WosSkinHost: { inboxList: true }, WosBell: { items: () => items, watch: fn => { tell = fn; return () => {}; } },
       WizCore: { chatsParts: Object.fromEntries(['events', 'notes', 'drafts', 'tracker'].map(n => [n, part(n)])) } };
-    window.WizCore.chatsParts.notes = () => ({ fold: a => a });
+    window.WizCore.chatsParts.notes = () => ({ fold: a => a, bindLate() {} });
     vm.runInNewContext(src, { window, localStorage: { getItem: () => null }, clearTimeout() {}, setTimeout: fn => fn() });
     const list = window.WizCore.chatsParts.readylist(new Proxy({ CH: { w1: {} }, W: { w1: { id: 'w1' } } }, { get: (t, k) => t[k] || (() => {}) }));
     list.bindLate({ holdList: () => false, renderChats: () => { drawn++; } });
