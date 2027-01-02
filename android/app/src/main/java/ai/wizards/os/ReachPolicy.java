@@ -262,11 +262,16 @@ final class ReachPolicy {
     }
 
     /** Is this address a safe-mode load? */
-    static boolean isSafeUrl(String url) { return url != null && url.matches("[^#]*[?&]safe=1([&#].*)?"); }
+    static boolean isSafeUrl(String url) { return url != null && !url.equals(withoutSafe(url)); }
 
     /** The same address opening the normal shell: safe mode lasts for one load (wizard-ux issue 3463). */
     static String withoutSafe(String url) {
-        return isSafeUrl(url) ? url.replaceFirst("([?&])safe=1(&|(?=#|$))", "$1").replaceFirst("[?&](?=#|$)", "") : url;
+        if (url == null) return null;
+        int hash = url.indexOf('#'), end = hash < 0 ? url.length() : hash, q = url.indexOf('?');
+        if (q < 0 || q > end) return url;
+        StringBuilder kept = new StringBuilder();
+        for (String p : url.substring(q + 1, end).split("&", -1)) if (!p.equals("safe=1")) kept.append(kept.length() == 0 ? "?" : "&").append(p);
+        return url.substring(0, q) + kept + url.substring(end);
     }
 
     /* ---- Wizard-ux issue 2313: the owner never has to leave Wizard to fix Wizard ----
