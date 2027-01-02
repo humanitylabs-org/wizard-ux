@@ -275,7 +275,7 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
   }
   // Thread tracker: every message carries its row id and time so a tracker row or a quote can find it again.
   // Every agent's bubbles carry them (humanitylabs-org/tasks#9: an app opens any agent's chat at one reply); Reply on a
-  // message (quoteBtn) stays the main agent's: turnHtml passes tt (onFor the thread's agent).
+  // message (quoteBtn) stays the main agent's unless wizard/reply-any-message is on (issue 3475): turnHtml passes tt.
   // Issue 1331: Needs you in the thread makes Reply standard (turnHtml's tt: main agent) and retires the tracker itself.
   const msgIds = (m, at) => (m ? `${m.id != null ? ` data-mid="${esc(String(m.id))}"` : ''}${isFinite(at ?? m.at) ? ` data-mat="${at ?? m.at}"` : ''}` : '');
   const quoteBtn = (tt = true) => (tt ? '<button type="button" data-mquote aria-label="Reply to this message" title="Reply"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>Reply</button>' : '');
@@ -303,13 +303,17 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
     // the message ids so going to that message (a quote's header, a tracker row) still lands on it.
     // The owner's reply-button taps (wizard-ux issue 1889, core/action-cards.js): a quiet machine line, never his words.
     const RB = globalThis.WosActionCards?.replyHtml ? globalThis.WosActionCards : null;
+    // Reply on any message (issue 3475, switch wizard/reply-any-message): the messages drawn outside the turn's own
+    // bubble get Reply too: one sent while the agent works, and words that went with reply-button taps.
+    const anyMsg = typeof KIT !== 'undefined' && !!KIT.reply?.any?.();
+    const midReply = anyMsg ? () => quoteBtn(tt) : () => '', midIds = anyMsg ? msgIds : () => '', midCard = anyMsg ? replyCard : () => '';
     const tapsIn = u => (RB && u ? u.taps || KIT.tapsOf?.(u.text)?.taps || [] : []); // a local copy still carries the raw text
     const taps = unsent ? [] : tapsIn(tn.u);
     if (taps.length) {
       h += `<div class="ch-renamed ch-taps" data-rb-taps${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u)}>${RB.tapLinesHtml(taps)}${isFinite(tn.u.at) ? `<span class="ch-rb-at">${esc(KIT.time.stamp(tn.u.at))}</span>` : ''}</div>`;
       // Words typed while the picks waited went in the same message (issue 2334): they show as his own bubble.
       const words = KIT.tapWords ? KIT.tapWords(tn.u.text) : '';
-      if (words || tn.u.files?.length || tn.u.images?.length) h += `<div class="msg u" data-rb-words${isFinite(tn.u.at) ? ` data-morph-key="uw${tn.u.at}"` : ''}><div class="bub">${userMedia(c, tn.u.files, tn.u.images)}${words ? md(words) : ''}</div><div class="mmeta">${timeTag(tn.u.at)}${ownBtns(words)}</div></div>`;
+      if (words || tn.u.files?.length || tn.u.images?.length) h += `<div class="msg u" data-rb-words${isFinite(tn.u.at) ? ` data-morph-key="uw${tn.u.at}"` : ''}${midIds(tn.u)}><div class="bub">${userMedia(c, tn.u.files, tn.u.images)}${words ? md(words) : ''}</div><div class="mmeta">${timeTag(tn.u.at)}${ownBtns(words)}${midReply()}</div></div>`;
     }
     else if (tn.u?.again && !unsent) h += `<div class="ch-renamed ch-again"${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u)}><span>Sent again${isFinite(tn.u.at) ? ` · ${esc(KIT.time.stamp(tn.u.at))}` : ''}</span></div>`;
     else if (tn.u) h += `<div class="msg u${tn.u.reply ? ' has-rq' : ''}${unsent ? ' unsent' : ''}"${isFinite(tn.u.at) ? ` data-morph-key="u${tn.u.at}"` : ''}${msgIds(tn.u)}><div class="bub">${replyCard(tn.u.reply)}${userMedia(c, tn.u.files, tn.u.images)}${tn.u.text ? md(tn.u.text) : ''}</div><div class="mmeta">${unsent ? `<span class="pst fail" data-unsent>Not sent · message saved</span>${unsentRetry}` : ''}${timeTag(tn.u.at)}${ownBtns(tn.u.text)}${quoteBtn(tt)}</div></div>`;
@@ -319,7 +323,7 @@ window.WizCore.chatsParts.attach = function ({ CH, ch, CHEV_SVG, clip, COG_SVG, 
     const live = last && working && !c.restartHeld;
     // "Read by" only once Hermes has the steer in the thread; until then it is delivered and waits (issue 3461).
     const steerRcpt = st => `<span class="srcpt">${CHECK_SVG}${st.waiting ? 'Delivered' : `Read by ${esc(window.WizConfig.agent())}`}</span>`;
-    const steersHtml = (tn.steers || []).map(st => st.note ? noteHtml(st) : tapsIn(st).length ? `<div class="ch-renamed ch-taps steer" data-rb-taps>${RB.tapLinesHtml(tapsIn(st))}</div>${KIT.tapWords?.(st.text) ? `<div class="msg u steer" data-steer data-rb-words><div class="bub">${md(KIT.tapWords(st.text))}</div><div class="mmeta">${steerRcpt(st)}${timeTag(st.at)}${ownBtns(KIT.tapWords(st.text))}</div></div>` : ''}` : `<div class="msg u steer" data-steer><div class="bub">${userMedia(c, st.files || [], [])}${md(st.text)}</div><div class="mmeta">${steerRcpt(st)}${timeTag(st.at)}${ownBtns(st.text)}</div></div>`).join('');
+    const steersHtml = (tn.steers || []).map(st => st.note ? noteHtml(st) : tapsIn(st).length ? `<div class="ch-renamed ch-taps steer" data-rb-taps>${RB.tapLinesHtml(tapsIn(st))}</div>${KIT.tapWords?.(st.text) ? `<div class="msg u steer" data-steer data-rb-words${midIds(st)}><div class="bub">${md(KIT.tapWords(st.text))}</div><div class="mmeta">${steerRcpt(st)}${timeTag(st.at)}${ownBtns(KIT.tapWords(st.text))}${midReply()}</div></div>` : ''}` : `<div class="msg u steer" data-steer${midIds(st)}><div class="bub">${midCard(st.reply)}${userMedia(c, st.files || [], [])}${md(st.text)}</div><div class="mmeta">${steerRcpt(st)}${timeTag(st.at)}${ownBtns(st.text)}${midReply()}</div></div>`).join('');
     const wk = PW ? PW.workHtml(c, tn, live, helperStatus) : null; // the work receipt (chat-work.js #17)
     if (wk != null) h += wk;
     else if (tn.steps || tn.notes.length || live) {

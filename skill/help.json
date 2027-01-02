@@ -390,7 +390,7 @@
       "where": "Settings › Chats & app screens › Replies"
     },
     "wizard/update-bug-reports": {
-      "help": "Files update bugs.",
+      "help": "Files bugs.",
       "where": "Settings › About & updates › Updates › Tell the team about failed updates"
     },
     "wizard/unified-inbox": {
@@ -411,8 +411,12 @@
       "where": "Settings › AI › Setup"
     },
     "wizard/offline-replies": {
-      "help": "Sends on reconnect.",
+      "help": "Sends later.",
       "where": "Settings › Try new features › Reply while offline"
+    },
+    "wizard/reply-any-message": {
+      "help": "All chats.",
+      "where": "Settings › Try new features › Reply to any message"
     },
     "wizard/lookup-own-context": {
       "help": "Notes, chats.",
