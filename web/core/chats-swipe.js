@@ -112,7 +112,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
       chatVars.lp.dx = off; chatVars.lp.row.style.transform = `translateX(${off}px)`; chatVars.lp.wrap.style.setProperty('--sw', `${-off}px`);
       chatVars.lp.wrap.classList.toggle('commit', off < -w * 0.5);
     });
-    /* The hold opens the row's menu (and its peek, issue 3181). The 480 ms timer is one way in; Android's own long-press
+    /* The hold opens the row's menu. The 480 ms timer is one way in; Android's own long-press
      * (~400 ms, wizard-ux issue 3181: James's WebView) can get there first with `contextmenu` and/or `pointercancel`
      * on a finger that stayed put, and a busy page can run the timer late, after the lift. Each of those is the same
      * hold, never a dropped one: a cancel or lift that comes this late on a still finger is not a scroll or a tap. */
@@ -133,7 +133,7 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
         q.row.style.transform = '';
         // Preserve the stock gesture outside Novairecito phone skins and on desktop.
         if (q.dx < -60 && q.row.dataset.quiet === '1' && threadActions(rowOf(q.wid, q.sid), null).includes('done')) { chatVars.lpUntil = Date.now() + 700; threadAct(q.wid, q.sid, 'done', { source: 'swipe' }); }
-        else if (q.dx < -60) { chatVars.lpUntil = Date.now() + 700; if (!q.row.dataset.chchan && !q.row.dataset.chsent && !q.row.dataset.chsentthread && !q.row.dataset.chibrecrow) openRowSheet(q.wid, q.sid, q.nid); else rowMenu(q.wid, q.row, false); }
+        else if (q.dx < -60) { chatVars.lpUntil = Date.now() + 700; if (!q.row.dataset.chchan && !q.row.dataset.chsent && !q.row.dataset.chsentthread && !q.row.dataset.chibrecrow) openRowSheet(q.wid, q.sid, q.nid); else rowMenu(q.wid, q.row); }
         return;
       }
       if (!q.moved) return;
@@ -153,7 +153,9 @@ window.WizCore.chatsParts.swipe = function ({ ACT, addFiles, BOOM, ch, CH, chanS
     };
     root.addEventListener('pointerup', lpEnd); root.addEventListener('pointercancel', lpCancel);
     // Right-click (a mouse) opens the same sheet; a finger or pen hold already did (its contextmenu comes ~20 ms after).
-    root.addEventListener('contextmenu', e => { const row = e.target.closest(ROW_MENU); if (!row) return; e.preventDefault(); if (chatVars.lp?.touch && chatVars.lp.row === row && stillHeld(chatVars.lp, HOLD_EARLY)) { holdNow(); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
+    // Its edge and the controls beside its button (pin, Sign in) are the row too, never the browser's menu (issue 3474).
+    const menuRow = t => t.closest(ROW_MENU) || t.closest('.ch-list .ch-row-wrap')?.querySelector(ROW_MENU);
+    root.addEventListener('contextmenu', e => { const row = menuRow(e.target); if (!row) return; e.preventDefault(); if (chatVars.lp?.touch && chatVars.lp.row === row && stillHeld(chatVars.lp, HOLD_EARLY)) { holdNow(); return; } if (!chatVars.rowSheet && !chatVars.lp && !(Date.now() - (chatVars.lpTouchAt || 0) < 700)) { chatVars.lpUntil = Date.now() + 700; rowMenu(idOf(row), row); } });
     // Paste, drag/drop and the Enter policy come from the shared WizComposerInput (web/core/composer-input.js), the
     // same implementation apps get as WizardApp.composer: files go to addFiles (the paperclip upload path), text
     // pastes insert from the event snapshot (dictation-app safe), an empty paste explains how to get the take back.

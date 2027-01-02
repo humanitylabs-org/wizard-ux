@@ -4,7 +4,8 @@
   'use strict';
   const { norm } = window.WizCore;
   const ALL = [
-    {id:'pages', kind:'wizard', name:'Pages', system:true, icon:'pages', desc:'Reports, documents and dashboards your agent makes', sigil:{id:'pages',name:'Pages',icon:'pages'}},
+    {id:'pages', kind:'wizard', name:'Pages', system:true, screen:true, // drawn by the shell: a screen without a url
+       icon:'pages', desc:'Reports, documents and dashboards your agent makes', sigil:{id:'pages',name:'Pages',icon:'pages'}},
     { id: 'app-store', kind: 'wizard', name: 'App Store', icon: '+', g: ['#8f63ff', '#ff5ccf'], url: '/wizard-os-home/store/index.html', desc: 'Get apps · Browse the Wizard App Index' },
     // Agents: a system app of its own, reached from Home; never in Apps or the Store.
     // Its sigil is the house `agents` mark (two layered hats), never a single hat that could pass for one agent.
@@ -253,10 +254,12 @@
       try { localStorage.setItem(DEV_KEY, JSON.stringify([...DEV])); } catch (_) {}
       const all = (snapshot.apps || []).filter(a => a && a.id && a.id !== 'wizard' && !SHELL_HIDDEN.has(a.id));
       const list = all.filter(a => a.url);
-      // Backend-only apps (no page of their own): listed only by skins that show them (Miguel's skins, app.js).
-      const back = all.filter(a => !a.url && !window.WizCore.isMaintenanceApp?.(a));
-      try { localStorage.setItem(REMOTE_KEY, JSON.stringify(list)); localStorage.setItem(BACK_KEY, JSON.stringify(back)); } catch (e) {}
+      try { localStorage.setItem(REMOTE_KEY, JSON.stringify(list)); } catch (e) {}
       REMOTE = list.map(a => toTile(a, true));
+      // Backend-only apps (no page of their own): listed only by skins that show them (Miguel's skins, app.js). Read after
+      // REMOTE: whether Wizard Files steps back depends on the Files app in this same list.
+      const back = all.filter(a => !a.url && !window.WizCore.isMaintenanceApp?.(a));
+      try { localStorage.setItem(BACK_KEY, JSON.stringify(back)); } catch (e) {}
       relockLocation();
       // The pinned-app worker learns which installed apps declared an offline pin (no per-app list in the shell).
       window.WizOfflineSession?.publish(REMOTE).catch(() => {});
@@ -550,7 +553,10 @@
   window.WizCore.refreshPreviews();
   try { addEventListener('focus', () => window.WizCore.refreshPreviews()); } catch (_) {}
   // Maintenance stays addressable by deep link/voice, but is not an ordinary Apps entry; so does a preview.
-  window.WizCore.isMaintenanceApp = a => a?.id === 'wizard-supervisor' || Object.prototype.hasOwnProperty.call(PREVIEWS, a?.id);
+  // Wizard Files serves the owner's files to apps and agents: beside the Files app it is a second Files, so it steps out
+  // of Apps then, and is the owner's Files again without it (wizard-ux issue 3474, Robert's PR 981).
+  const secondFiles = a => a?.id === 'wizard-files' && REMOTE.some(x => x.id === 'files' && x.url);
+  window.WizCore.isMaintenanceApp = a => a?.id === 'wizard-supervisor' || secondFiles(a) || Object.prototype.hasOwnProperty.call(PREVIEWS, a?.id);
   window.WizCore.isInDevelopment = a => !!a && DEV.has(String(a.id));
   // One registry per shell, built once and shared. Building one dispatches 'wizard:apps' and subscribes it
   // forever, so a fresh registry per call looped (home-screen icon refresh → registry → event → refresh)

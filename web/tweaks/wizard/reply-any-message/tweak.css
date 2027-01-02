@@ -1,0 +1,3 @@
+/* Reply to any message (humanitylabs-org/wizard-ux#3475): Chats' own Reply button and quote card. The row under a message
+ * sent while the agent worked ("Read by <agent>", time, Copy, Share and now Reply) wraps when it is too long for the screen. */
+html[data-tweaks~="wizard/reply-any-message"] .msg.u.steer .mmeta { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }

@@ -30,6 +30,15 @@ function newDesk(skin = 'nebula') {
 }
 const ids = grid => grid.querySelectorAll('.lapp').map(b => b.dataset.app || b.dataset.appinfo || `+${b.dataset.storekind}`);
 
+// wizard-ux issue 3474: Pages has no url, the shell draws it, so its tile opens it; an app with no screen keeps its sheet.
+test('New desk: the Pages tile opens Pages, never a settings sheet', () => {
+  const pages = { id: 'pages', name: 'Pages', kind: 'wizard', screen: true }; APPS.push(pages); APP.pages = pages;
+  try {
+    const { group, kinds } = newDesk(), tile = group('apps').querySelectorAll('.lapp').find(b => (b.dataset.app || b.dataset.appinfo) === 'pages');
+    assert.equal(tile.dataset.app, 'pages'); assert.equal(kinds.hasPage(APP, 'pages'), true); assert.equal(kinds.opensScreen({ id: 'x', kind: 'wizard' }), false);
+  } finally { APPS.pop(); delete APP.pages; }
+});
+
 test('New desk wears the kinds on every skin; the Apps sheet keeps its Recent row', () => {
   const stock = newDesk().doc.body.innerHTML;
   for (const skin of SKINS) {

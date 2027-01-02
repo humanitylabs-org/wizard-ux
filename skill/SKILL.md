@@ -193,7 +193,8 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Pick an AI per kind of work**: One AI for each.
 - **Projects**: They come first.
-- **Reply while offline**: Sends on reconnect.
+- **Reply to any message**: All chats.
+- **Reply while offline**: Sends later.
 - **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
 - **Send chat files in fewer taps**: Share on file cards; Messages + too.
 - **Set up an external drive**: Photos to USB.
@@ -206,7 +207,7 @@ Switches that are ordinary settings or views, not tester switches:
 - **Different shell view - AI apps**: Three columns. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
 - **Short answer first**: One-line answer first. Where: Settings › Chats & app screens › Replies.
-- **Tell the team about failed updates**: Files update bugs. Where: Settings › About & updates › Updates › Tell the team about failed updates.
+- **Tell the team about failed updates**: Files bugs. Where: Settings › About & updates › Updates › Tell the team about failed updates.
 - **Private first setup**: New installs start on Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.

@@ -315,6 +315,14 @@ test('a post is the owner\'s first message with photo thumbnails, never a title 
   assert.equal(f.viewer.length, 1); assert.equal(f.viewer[0][0][0].url, '/wizard/files/f1/content'); assert.equal(f.viewer[0][1], 0);
 });
 
+// wizard-ux issue 3474 (from Robert's #911): a scheduled report's own request is not the owner's post.
+test('a post never shows a scheduled report\'s request, main or routed: its title stands there; the owner\'s words stay', () => {
+  const core = {}; vm.runInNewContext(readFileSync(new URL('../web/core/core.js', import.meta.url), 'utf8'), { window: core, document: {}, localStorage: { getItem: () => null }, navigator: {} });
+  for (const [owner, id, channel] of [['', 'a', 'launch'], ['host', 'h1', 'host-ops'], ['container', 'k1', 'box'], ['restricted', 'r1', 'locked']]) for (const [said, shows] of [['[AUTO] Please share the complete Daily Brief report exactly as saved.', 'Daily Brief'], ['[AUTO] Keep this one.', '[AUTO] Keep this one.']]) {
+    const f = fixture({ agents: { [id]: owner }, envMore: { window: { WizCore: core.WizCore, WizConfig: { owner: () => 'James' } } } }), s = row(id, 2, { owner, title: 'Daily Brief', firstRequest: said, request: said });
+    f.openChannel(f.w, channel); const html = f.channelFeed(f.w, f.chanOpen(f.w), [s]); assert.ok(html.includes(shows), owner + ': ' + html.slice(0, 600)); if (shows !== said) assert.ok(!html.includes('Please share the complete'), owner);
+  }
+});
 test('Agent Service firstRequest / firstAttachments win over a history read once list rows carry them', () => {
   const s = row('a', 2, { firstRequest: 'Ship the channels review', firstAttachments: [{ id: 'p1', name: 'p.jpg', mime: 'image/jpeg' }] });
   const f = fixture({ sessions: { a: s } }); f.openChannel(f.w, 'launch');

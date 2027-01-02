@@ -136,6 +136,8 @@ html[data-view-chrome] .vc-tile {
 html[data-view-chrome] .vc-app:active .vc-tile { transform: scale(.92); }
 html[data-view-chrome] .vc-tile.is-logo { background: color-mix(in srgb, var(--wz-text, var(--ink)) 4%, transparent); }
 html[data-view-chrome] .vc-tile .sgi { width: 34px; height: 34px; -webkit-mask-size: contain; mask-size: contain; background: color-mix(in oklab, var(--c) 80%, var(--wz-text, var(--ink))) !important; }
+/* A two-colour product mark keeps its own colours (core/sigils.css); the others take the tile's one colour. */
+html[data-view-chrome] .vc-tile .sgi:is(.sgb-cloudflare, .sgb-claude) { background: var(--sgb) center / contain no-repeat !important; }
 /* Morning Report's mug is drawn centred by the edge of its thin handle, so the cup reads left and high: on the large
  * tiles (installed and open) it moves until its weight is in the middle (wizard-ux issue 3309). By app, not by glyph. */
 html[data-view-chrome] :is(.vc-app[data-app="morning-report"], .vc-app[data-app="morning"], .vc-open[data-open="morning-report"], .vc-open[data-open="morning"]) .vc-tile > .sg-coffee { translate: 3px 1px; }
