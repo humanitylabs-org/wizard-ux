@@ -15,7 +15,9 @@ and a release that changes three files asks a phone for three files, not for all
 The two shell pages also get their many small scripts and stylesheets in parts of several files each (bundle/, about 40
 requests in place of 300: a phone spends over a second on the requests alone). A part holds whole files in the page's
 order, and where one ends depends only on the files themselves, so a changed file renews its own part and no other.
-Each file still runs by itself: in its own function, and an error in one is reported and the next one runs.
+Each file still runs by itself: in its own function, and an error in one is reported and the next one runs. Its text is
+never edited: a script that may look at its own address (OWN_ADDRESS: where its worklet, its module or its API sits)
+keeps its own tag, and the build stops should one end up in a part.
 
 A file is hashed after its own imports are stamped, so a module whose own bytes are unchanged but whose dependency
 changed gets a new address too; sw.js can check a file against its address. Owner-generated data (data.js,
@@ -48,6 +50,9 @@ RUN = re.compile(r'(?:[ \t]*(?:<!--(?:(?!-->).)*-->\s*)?<script src="[^"?]+\.js"
 ONE = re.compile(r'(?:<script src|<link rel="stylesheet" href)="([^"?]+)"')
 PART = re.compile(r'(?:<script src|<link rel="stylesheet" href)="bundle/[^"]+" data-files="([^"]+)">(?:</script>)?')
 OUTER = re.compile(r'^(?:const|let|var|class|function|async function|return|await|import|export)\b', re.M)
+# Words, not exact code: app-capture.js says `W.document?.currentScript?.src`, and hands that address to the microphone.
+OWN_ADDRESS = re.compile(r'currentScript|\bimport\.meta\b|\bimport\s*\(|\.scripts\b|\bscript\[|\baddModule\b')
+CSS_ASIDE = re.compile(r'/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
 CATALOG = 'tweaks/catalog.json'
 FILE_MAP, WORKER_MAP = 'core/file-versions.js', 'core/offline-session-config.js'
 
@@ -61,13 +66,16 @@ def tags(names):
     return ''.join(f'  <link rel="stylesheet" href="{n}">\n' if n.endswith('.css') else f'  <script src="{n}"></script>\n' for n in names)
 
 
-def script_part(names, text, version):
-    out = ['{const partSrc3459=document.currentScript.src;']
+def script_part(names, text):
     for name in names:
-        src = json.dumps(f'../{name}?v={version(name)}') # (a file reads its own version from its address: core/app-setup.js)
-        body = text[name].replace('document.currentScript', f'({{src:new URL({src},partSrc3459).href,dataset:{{}}}})')
-        out.append(f'/* {name} */try{{(()=>{{{body}\n}})()}}catch(e){{reportError(e)}}')
-    return '\n'.join(out) + '\n}\n'
+        if OWN_ADDRESS.search(text[name]): raise SystemExit(f'stamp_assets: {name} may read its own address, so it cannot share a part')
+    return '{\n' + '\n'.join(f'/* {n} */try{{(()=>{{{text[n]}\n}})()}}catch(e){{reportError(e)}}' for n in names) + '\n}\n'
+
+
+def closed(css):
+    """Whether a stylesheet ends where it should: an open block or comment would swallow the next file of its part."""
+    rest = CSS_ASIDE.sub('', css)
+    return '/*' not in rest and rest.count('{') == rest.count('}')
 
 
 def style_part(names, text):
@@ -139,13 +147,14 @@ def main(root):
     parts = {}
     def whole_file(name): # one that can share a part: it exists, and leaves nothing of its own in the page's shared scope
         if name in ALONE or name not in text or posixpath.basename(name) in RUNTIME: return False
-        return not (OUTER.search(text[name]) if name.endswith('.js') else '@charset' in text[name] or '@import' in text[name])
+        if name.endswith('.js'): return not (OUTER.search(text[name]) or OWN_ADDRESS.search(text[name]))
+        return closed(text[name]) and '@charset' not in text[name] and '@import' not in text[name]
     def in_parts(m):
         out, held = [], []
         def close():
             if len(held) > 1:
                 css, label = held[0].endswith('.css'), posixpath.basename(held[0]).rsplit('.', 1)[0]
-                body = style_part(held, text) if css else script_part(held, text, version)
+                body = style_part(held, text) if css else script_part(held, text)
                 path = f'bundle/{label}-{hashlib.sha1(" ".join(held).encode()).hexdigest()[:6]}' + ('.css' if css else '.js')
                 parts[path] = body; files[path] = body.encode(); text[path] = body
                 tag = f'href="{path}" data-files="{" ".join(held)}">' if css else f'src="{path}" data-files="{" ".join(held)}"></script>'

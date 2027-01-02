@@ -4,11 +4,14 @@
 // to a 412x892 phone page whose CPU is slowed 4x. The box's own API is synthetic: one main agent, 900 threads.
 //
 // Four scenarios, each a median of RUNS: a cold first visit, a warm reload, the first reload after a deploy that
-// changed 5 files (100 ms on every shell request), and what each asks the server for.
+// changed 5 files (100 ms on every shell request), and what each asks the server for. Then, on the same prepared files,
+// a meeting recording on the phone page and the desktop page: its microphone module is the script's own address, which a
+// script joined with others no longer has (tools/stamp_assets.py OWN_ADDRESS).
 //
-// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<main>/web] [QA_TOOLS=<main>/tools] [RUNS=3] [CPU=4] [QA_ONLY=warm,deploy,cold]
+// Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<main>/web] [QA_TOOLS=<main>/tools] [RUNS=3] [CPU=4] [QA_ONLY=warm,deploy,cold,record]
 //        [QA_PROFILE=file (a CPU profile of the first warm reload)] [QA_TRACE=file] [QA_TASKS=1 (every long task)]
 //        [QA_FILM=dir (every frame of a warm reload, as pictures)]
+//        [QA_GPU=1 (draw the page through the pretend graphics card too)]
 //        [QA_REPORT=1 (numbers only, no pass/fail: the "before" of another tree)] [QA_OUT=dir] node qa/scripts/qa-reload-speed.cjs
 const http = require('node:http'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -17,7 +20,7 @@ const { ownerRead } = require('../../tools/qa-desktop-frame-fixture.cjs');
 const repo = path.resolve(__dirname, '../..'), prefix = '/wizard-os-home/';
 const WEB = process.env.QA_WEB || path.join(repo, 'web'), TOOLS = process.env.QA_TOOLS || path.join(WEB, '../tools');
 const RUNS = +process.env.RUNS || 3, CPU = +process.env.CPU || 4, REPORT = process.env.QA_REPORT === '1';
-const ONLY = (process.env.QA_ONLY || 'warm,deploy,cold').split(','), OUT = process.env.QA_OUT || '', PROFILE = process.env.QA_PROFILE || '';
+const ONLY = (process.env.QA_ONLY || 'warm,deploy,cold,record').split(','), OUT = process.env.QA_OUT || '', PROFILE = process.env.QA_PROFILE || '';
 const LIMITS = { warmRows: 1200, warmOrb: 1000, taskBeforeRows: 250, warmLastTask: 3000, deployRows: 2500, deployExtra: 15 };
 // The files the "next release" changes: a small release, as most are (scripts and a stylesheet of the phone page).
 const CHANGED = ['app-pinch.js', 'core/browser-boundary.js', 'core/os-update-flow.js', 'core/os-updates.js', 'core/phone-sections.css'];
@@ -116,7 +119,7 @@ const summary = (name, list) => {
     box = await serve(); const home = box.origin + prefix;
     // No graphics card here: WebGL is drawn by the processor, and so is the page, but not through that same pretend card:
     // leaving the old page waited 0.1 to 0.4 s for it, which a phone's own card does at once.
-    browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-compositing'] });
+    browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(process.env.QA_GPU === '1' ? [] : ['--disable-gpu-compositing'])] });
     const visit = async () => { // a phone with nothing saved: its first visit, until the worker has saved the shell
       const ctx = await browser.newContext({ viewport: { width: 412, height: 892 }, isMobile: true, hasTouch: true, serviceWorkers: 'allow', colorScheme: 'dark',
         userAgent: 'Mozilla/5.0 (Linux; Android 16; SM-S938B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/145.0.0.0 Mobile Safari/537.36' });
@@ -148,8 +151,19 @@ const summary = (name, list) => {
       return tried[0];
     };
 
-    const cold = [], warm = [], deploy = [], after = [];
-    for (let i = 0; i < RUNS; i++) {
+    if (ONLY.includes('record')) for (const [name, file, viewport] of [['phone', '', { width: 412, height: 892 }], ['desktop', 'desktop.html?shell=desktop', { width: 1440, height: 900 }]]) {
+      box.state.web = A;
+      const ctx = await browser.newContext({ viewport, permissions: ['microphone'], serviceWorkers: 'block' }), page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(String(e)));
+      await page.goto(home + file); await page.waitForFunction(() => window.WizAppCapture && (window.__wos || window.__wux));
+      const got = await page.evaluate(async () => { // (16 kHz, 16 bit: 32 bytes a millisecond)
+        let bytes = 0;
+        try { const take = await WizAppCapture.start('recorder', { kind: 'meeting', pcm: true }); take.onPcm(e => { bytes += e.pcm.byteLength; }); await new Promise(r => setTimeout(r, 1500)); await take.cancel(); return { bytes }; } catch (e) { return { bytes, error: String(e?.message || e) }; }
+      });
+      ok(got.bytes > 16000 && !got.error && !errors.length, `${name}: a meeting records from the prepared files`, JSON.stringify({ ...got, errors })); await ctx.close();
+    }
+
+    const cold = [], warm = [], deploy = [], after = [], timed = ONLY.some(x => x !== 'record');
+    for (let i = 0; timed && i < RUNS; i++) {
       box.state.web = A; box.state.delay = 0; box.state.hits = [];
       const v = await visit();
       await v.page.goto(home, { waitUntil: 'commit' }); await ready(v.page);
@@ -175,7 +189,7 @@ const summary = (name, list) => {
       ok(!v.errors.length, `run ${i + 1}: no page errors`, v.errors.slice(0, 3).join(' | '));
       await v.ctx.close();
     }
-    const c = report.cold = summary('cold first visit', cold);
+    const c = timed ? report.cold = summary('cold first visit', cold) : null;
     if (ONLY.includes('cold')) { const twice = cold.flatMap(x => x.twice); ok(!twice.length, 'cold first visit: each shell file reaches the server at most once', `${c.requests} requests, asked again: ${new Set(twice).size} ${[...new Set(twice)].slice(0, 6).join(', ')}`); }
     if (warm.length) {
       const w = report.warm = summary('warm reload', warm);

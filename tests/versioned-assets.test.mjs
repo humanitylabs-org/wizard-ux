@@ -67,17 +67,37 @@ test('the parts hold every script and stylesheet of the page, in the page\'s ord
   assert.ok(!parts.some(f => inTree(d, f).includes('/* core/pin-doc.js */')), 'a pinned app\'s page stops at pin-doc.js: nothing below it may share its part');
 });
 
-test('in a part an error stops only its own file, strict mode stays in its own file, and a file still knows its address', t => {
+test('in a part an error stops only its own file, strict mode stays in its own file, and a file that reads its address is not in one', t => {
   const d = stamped(t, d => {
     writeFileSync(join(d, 'core/one-a.js'), "'use strict';\nwindow.a = (function () { return this; })() === undefined;\n");
     writeFileSync(join(d, 'core/one-b.js'), 'window.b0 = 1; throw new Error("b broke");\n');
-    writeFileSync(join(d, 'core/one-c.js'), 'window.c = (function () { return !!this; })(); window.at = document.currentScript.src;\n');
-    writeFileSync(join(d, 'index.html'), '<meta charset="utf-8">\n  <script src="core/one-a.js"></script>\n  <script src="core/one-b.js"></script>\n  <script src="core/one-c.js"></script>\n');
+    writeFileSync(join(d, 'core/one-c.js'), 'window.c = (function () { return !!this; })();\n');
+    writeFileSync(join(d, 'core/one-d.js'), 'window.at = document?.currentScript?.src;\n');
+    writeFileSync(join(d, 'index.html'), '<meta charset="utf-8">\n  <script src="core/one-a.js"></script>\n  <script src="core/one-b.js"></script>\n  <script src="core/one-c.js"></script>\n  <script src="core/one-d.js"></script>\n');
   });
   const window = {}, told = [];
   for (const [f] of refsOf(inTree(d, 'index.html'))) vm.runInNewContext(inTree(d, f), { window, URL, reportError: e => told.push(e.message), document: { currentScript: { src: 'https://box.test/wizard-os-home/' + f } } });
-  assert.deepEqual({ ...window }, { a: true, b0: 1, c: true, at: `https://box.test/wizard-os-home/core/one-c.js?v=${sha(d, 'core/one-c.js')}` });
+  assert.deepEqual({ ...window }, { a: true, b0: 1, c: true, at: 'https://box.test/wizard-os-home/core/one-d.js' });
   assert.deepEqual(told, ['b broke']);
+  assert.ok(refsOf(inTree(d, 'index.html')).some(([f]) => f.startsWith('bundle/')), 'and some of them did share a part');
+});
+
+// core/app-capture.js is its own microphone module: in a part it handed the whole part to the microphone, and no recording
+// could start (wizard-ux#3459, found in review). However a file asks for its address, it keeps its own tag.
+test('a script that may read its own address, and a stylesheet that does not end, never share a part', t => {
+  const asks = ['W.document?.currentScript?.src', "document['currentScript'].src", "import('./x.js')", 'import.meta.url', '[...document.scripts].at(-1).src', `document.querySelector('script[src*="ask"]')`];
+  const d = stamped(t, d => {
+    const js = asks.map((_, i) => `core/ask-${i}.js`), css = ['core/ok-a.css', 'core/open.css', 'core/ok-b.css', 'core/ok-c.css'];
+    asks.forEach((a, i) => writeFileSync(join(d, js[i]), `window.x${i} = () => ${a};\n`));
+    css.forEach(f => writeFileSync(join(d, f), f.includes('open') ? '.a { color: red;\n' : '.b::after { content: "}{"; } /* { */\n'));
+    writeFileSync(join(d, 'index.html'), '<meta charset="utf-8">\n' + css.map(f => `  <link rel="stylesheet" href="${f}">\n`).join('') + js.map(f => `  <script src="${f}"></script>\n`).join(''));
+  });
+  const own = refsOf(inTree(d, 'index.html')).map(([f]) => f);
+  asks.forEach((a, i) => assert.ok(own.includes(`core/ask-${i}.js`), a));
+  assert.ok(own.includes('core/open.css'));
+  const real = stamped(t);
+  for (const page of ['index.html', 'desktop.html']) for (const f of ['core/app-capture.js', 'core/app-services.js', 'core/chat-kit.js', 'live.js'])
+    assert.ok(refsOf(inTree(real, page)).some(([r]) => r === f), `${page}: ${f} has its own tag`);
 });
 
 test('module imports carry the version too, so a changed dependency gets a new URL (Codex, #428)', t => {
