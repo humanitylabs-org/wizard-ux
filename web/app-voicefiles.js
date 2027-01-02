@@ -16,7 +16,7 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
     reportVoice(s);
     keepAwake(s === 'listen' || s === 'paused' || s === 'command' || s === 'think');
     Orb.setMode({ idle: 'idle', listen: 'listen', command: 'command', paused: 'paused', think: 'think', done: 'done', agent: 'agent' }[s] || 'idle');
-    if (s === 'listen' || s === 'paused' || s === 'command') placeTimer();
+    if (recording()) placeTimer();
     voiceEl.classList.toggle('on', s === 'listen' || s === 'paused' || s === 'command');
     voiceEl.classList.toggle('cmd', V.kind === 'command' && s !== 'idle' && s !== 'listen' && s !== 'paused' && s !== 'command');
     voiceEl.setAttribute('aria-hidden', String(s === 'idle'));
@@ -25,14 +25,23 @@ window.WizCore.appParts.voicefiles = function ({ $, CHATS, device, FIELDS, keepA
   }
   // wizard-ux issue 3084: the timer sits 28.5 px below the orb's centre (styles.css), unless the screen ends sooner (a phone with
   // no bottom inset): then it rises just enough to stay whole, 2 px above the screen's edge. Never below the pill's twin.
+  // Issue 3476: measured inside the bar, which ends at the screen's bottom when at rest, so a bar still sliding in
+  // measures the same. What a browser's own bar covers (up to 160 px, app-mic.js; taller is the keyboard) is not screen.
+  const recording = () => V.state === 'listen' || V.state === 'paused' || V.state === 'command';
   function placeTimer() {
-    const w = $('#orbWrap'), t = $('#timer'); if (!w || !t) return;
-    const r = w.getBoundingClientRect(), d = device.getBoundingClientRect();
+    const w = $('#orbWrap'), t = $('#timer'), dock = $('#dock'); if (!w || !t || !dock) return;
+    const r = w.getBoundingClientRect(), d = dock.getBoundingClientRect(), vv = window.visualViewport;
     if (!r.height || !d.height) return;
-    const room = d.bottom - (r.top + r.height / 2) - (t.offsetHeight || 18) - 2;
+    const over = vv ? device.getBoundingClientRect().bottom - vv.offsetTop - vv.height : 0, covered = over > 0 && over <= 160 ? over : 0;
+    const room = d.bottom - covered - (r.top + r.height / 2) - (t.offsetHeight || 18) - 2;
     if (room < 28.5) w.style.setProperty('--orb-timer-y', Math.max(0, room) + 'px'); else w.style.removeProperty('--orb-timer-y');
   }
-  addEventListener('resize', () => { if (V.state === 'listen' || V.state === 'paused' || V.state === 'command') placeTimer(); });
+  // The screen's bottom can move during a take with no window resize (the keyboard leaving, a browser bar, the safe
+  // area): the visual viewport says so, or the bar changes size. Both boxes: a small inset changes only the inner one.
+  const replaceTimer = () => { if (recording()) placeTimer(); };
+  addEventListener('resize', replaceTimer);
+  for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener(type, replaceTimer);
+  if (window.ResizeObserver) for (const box of ['border-box', 'content-box']) new ResizeObserver(replaceTimer).observe($('#dock'), { box });
   // The Auto/Agent toggle is gone: the router always decides (commands run, the rest goes to Archimedes).
   V.route = 'auto';
   // Third arc button: attach a photo or file to this take. It rides along with what you say.

@@ -35,7 +35,11 @@ async function boot(browser, { width, height, skin, inset = 34 }) {
       return dst.stream;
     };
     // The phone's bottom safe inset (a home-indicator phone vs. none).
-    document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--safe-b', inset + 'px'));
+    document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--safe-b', `max(${inset}px, var(--vv-b, 0px))`));
+    // What a browser's own bar or a keyboard on its way down does: it covers the page's bottom, and only the visual viewport says so.
+    const vv = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height');
+    window.__cover = 0; Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get() { return vv.get.call(this) - window.__cover; } });
+    window.__setCover = px => { window.__cover = px; visualViewport.dispatchEvent(new Event('resize')); };
   }, { skin, APPS, inset });
   await context.route('**/*', async r => {
     const q = r.request(), u = new URL(q.url()), p = u.pathname, method = q.method();
@@ -158,6 +162,51 @@ async function listenCase(browser, width, skin, inset) {
   } finally { await context.close(); }
 }
 
+// wizard-ux issue 3476: the screen's bottom still moves when a take starts (a keyboard on its way down, a browser bar, the
+// safe area, the hidden navigation sliding in). The timer ends where a calm start puts it, and never under the edge.
+const START = (process.env.QA_START || 'calm,bar-leaves,bar-comes,inset-leaves,inset-comes,keyboard,zen,paused,repeat').split(',');
+async function settleCase(browser, width, skin, inset, where, how) {
+  const tag = `${width} ${skin} inset ${inset} ${where} ${how}`, height = width === 320 ? 640 : 852;
+  const { context, page, errors } = await boot(browser, { width, height, skin, inset });
+  const setInset = px => page.evaluate(v => document.documentElement.style.setProperty('--safe-b', `max(${v}px, var(--vv-b, 0px))`), px);
+  const start = async () => { await tapOrb(page); await page.waitForFunction(() => __wos.voice === 'listen', null, { timeout: 8000 }); };
+  let visible = height;
+  try {
+    await openWhere(page, where);
+    if (how === 'bar-leaves') { await page.evaluate(() => __setCover(48)); await nap(200); await start(); await nap(150); await page.evaluate(() => __setCover(0)); }
+    else if (how === 'bar-comes') { await start(); await nap(150); await page.evaluate(() => __setCover(48)); visible = height - 48; }
+    else if (how === 'inset-leaves') { await setInset(48); await start(); await nap(150); await setInset(inset); }
+    else if (how === 'inset-comes') { await setInset(0); await start(); await nap(150); await setInset(inset); }
+    else if (how === 'keyboard') {
+      await page.locator('.ch-compose .ch-field:visible').first().tap(); await page.setViewportSize({ width, height: height - 300 }); await nap(500);
+      // The keyboard on its way down: the page is full height again, its last 90 px still covered when the mic is tapped.
+      await page.evaluate(() => document.activeElement?.blur()); await page.setViewportSize({ width, height }); await page.evaluate(() => __setCover(90)); await nap(150);
+      await page.locator('.ch-compose .ch-mic:visible').first().tap(); await page.waitForFunction(() => __wos.voice === 'listen', null, { timeout: 8000 });
+      await nap(120); await page.evaluate(() => __setCover(0));
+    } else if (how === 'zen') {
+      // The hidden navigation slides in with the take (styles.css .device.zen).
+      await page.evaluate(() => document.getElementById('device').classList.add('zen')); await nap(500);
+      await page.locator('.ch-compose .ch-mic:visible').first().tap(); await page.waitForFunction(() => __wos.voice === 'listen', null, { timeout: 8000 });
+    } else if (how === 'paused') {
+      await page.evaluate(() => __setCover(48)); await nap(200); await start(); await nap(400); await page.locator('#arcPause').tap();
+      await page.waitForFunction(() => __wos.voice === 'paused', null, { timeout: 8000 }); await nap(150); await page.evaluate(() => __setCover(0));
+    } else if (how === 'repeat') {
+      // Take after take in the same chat, each one while the bottom is moving.
+      for (let i = 0; i < 4; i++) {
+        if (i) { await page.evaluate(() => __wos.cancelVoice(true)); await nap(500); }
+        await page.evaluate(() => __setCover(48)); await nap(60); await start(); await page.evaluate(() => __setCover(0)); await nap(500);
+        const b = (await geo(page)).timer.b; ok(b <= visible - 1, `${tag}: take ${i + 1} ends whole on screen ${b}`);
+      }
+    } else await start();
+    await nap(700);
+    const g = await geo(page), oc = (g.wrap.t + g.wrap.b) / 2, d = g.timer.t - oc, want = Math.min(28.5, visible - 2 - g.timer.h - oc);
+    await page.screenshot({ path: path.join(out, `settle-${width}-${skin}-${inset}-${where}-${how}.png`) });
+    ok(g.timerStyle.op === '1' && g.timer.b <= visible - 1, `${tag}: the timer is whole on the visible screen ${JSON.stringify({ bottom: g.timer.b, visible })}`);
+    ok(Math.abs(d - want) <= 0.6, `${tag}: and as far under the orb as a calm start puts it ${JSON.stringify({ d, want })}`);
+    ok(!errors.length, `${tag}: no page errors ${JSON.stringify(errors)}`);
+  } finally { await context.close(); }
+}
+
 const pillLog = page => page.evaluate(() => __pill.slice());
 async function take(page) {
   await tapOrb(page); await page.waitForFunction(() => __wos.voice === 'listen', null, { timeout: 8000 }); await nap(900);
@@ -246,8 +295,9 @@ async function troubleCase(browser, what) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    const only = process.env.QA_ONLY || 'listen,send,trouble';
+    const only = process.env.QA_ONLY || 'listen,settle,send,trouble';
     if (only.includes('listen')) for (const width of CASES) for (const skin of SKINS) for (const inset of INSETS) await listenCase(browser, width, skin, inset);
+    if (only.includes('settle')) for (const width of CASES) for (const inset of INSETS) for (const where of ['new', 'thread']) for (const how of START) await settleCase(browser, width, SKINS[0], inset, where, how);
     if (only.includes('send')) for (const width of CASES) for (const skin of SKINS) for (const where of ['new', 'thread', 'home']) await sendCase(browser, width, skin, where);
     if (only.includes('trouble')) for (const what of ['failed', 'offline', 'slow', 'superseded']) await troubleCase(browser, what);
   } finally { await browser.close(); }
