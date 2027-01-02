@@ -45,9 +45,10 @@
     while (cache.size > CACHE_N) cache.delete(cache.keys().next().value);
     return texts;
   }
-  // A scheduled report's own request is never shown as a result's line (WizCore.isAutomaticPrompt); the server's excerpt
-  // may be cut anywhere, so its opening words are enough here.
-  const shown = s => C.isAutomaticPrompt?.(s, true) || /\[(?:AUTO|Nebula:?)\][ \t]+Please share the complete /.test(String(s || '')) ? '' : s || '';
+  // A scheduled report's own request is never shown as a result's line (WizCore.isAutomaticPrompt). The server's excerpt
+  // may start before it or end inside it, so it is judged from its label on, as a cut line.
+  const AUTO_LABEL = /\[(?:AUTO|Nebula:?)\]/;
+  const shown = s => { s = String(s || ''); const at = s.search(AUTO_LABEL); return at >= 0 && C.isAutomaticPrompt?.(s.slice(at), true) ? '' : s; };
   // Keep the highlighted excerpt; prefer the message with most query words, newest on ties.
   function match(texts, ws) {
     const ordered = texts.map((text, index) => ({ text, index, coverage: ws.filter(w => String(text || '').toLowerCase().includes(w)).length })).filter(x => x.coverage).sort((a,b) => b.coverage - a.coverage || b.index - a.index);

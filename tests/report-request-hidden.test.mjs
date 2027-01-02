@@ -52,11 +52,30 @@ test('a chat row never previews the request; Retry still has it', () => {
 
 test('search finds the chat by its visible words and never shows the request', async () => {
   const ctx = shell('core/chat-search.js'), row = (id, title, searchSnippet) => ({ id, title, preview: '', searchSnippet, updatedAt: '2026-11-03T15:00:00Z' });
-  const found = [row('hidden', 'Security', ask('AUTO')), row('titled', 'Daily report', ask('AUTO')), row('mine', 'Plans', 'my daily report notes'), row('elsewhere', 'Other', 'an excerpt without the words')];
+  const found = [row('hidden', 'Security', ask('AUTO')), row('titled', 'Daily report', ask('AUTO')), row('cut', 'Security', '…[AUTO] Please share the complete Daily Brief rep…'), row('mine', 'Plans', '[Nebula:] Please share the complete daily report plan tomorrow.'), row('elsewhere', 'Other', 'an excerpt without the words')];
   ctx.WizLive = { ok: true, sessions: [], searchRows: () => [], rememberSearch() {}, async searchSessions(q, a, s, publish) { publish(found); return Object.assign([...found], { fallbackScopes: [] }); } };
   ctx.WizCore.chatSearch.query('w', 'daily report', () => {}); await new Promise(r => setTimeout(r, 400));
   const hits = ctx.WizCore.chatSearch.query('w', 'daily report', () => {}).hits;
   assert.deepEqual([...hits.keys()].sort(), ['elsewhere', 'mine', 'titled'], 'only a hit on nothing but the request goes');
-  for (const h of hits.values()) assert.doesNotMatch(h.snippet + h.html, /Please share the complete/);
+  assert.match(hits.get('mine').snippet, /daily report plan/, 'the owner\'s own words are found');
+  for (const [id, h] of hits) if (id !== 'mine') assert.doesNotMatch(h.snippet + h.html, /Please share the complete/, id);
   ctx.WizCore.chatSearch.reset();
+});
+
+// Agent chat parity (AGENTS.md): the same report in a main chat and in host-profile, container and restricted routed ones.
+const ROUTES = { main: ['wizard_1793157258294_34b4a71ae61a', ''], 'host-profile': ['20261028_101500_ab12cd', 'qa-host-profile'],
+  container: ['agent-research:20261028_101501_ef34', 'agent-research'], restricted: ['restricted.vault_20261028-101502', 'restricted.vault'] };
+test('parity: main and routed chats hide the request in the chat, the row and search alike, and keep the owner\'s words', async () => {
+  const normalize = rows(), at = '2026-11-03T15:00:00Z', msg = (role, content) => ({ role, content, timestamp: at });
+  for (const [route, [id, agent]] of Object.entries(ROUTES)) {
+    const pin = agent ? { agent, agent_id: agent } : {}, full = said => normalize({ id, ...pin, status: 'running', last_user_message: msg('user', said), latest_message: msg('user', said) });
+    assert.equal(full(ask('AUTO')).preview, '', route); assert.equal(full(ask('AUTO')).request, ask('AUTO'), route); assert.equal(full(OWN[0]).preview, OWN[0], route);
+    assert.equal(normalize({ listVersion: 1, id, ...pin, preview: ask('AUTO'), previewRole: 'user' }).preview, '', route);
+    const ctx = shell('core/chat-kit.js', 'core/chat-search.js'), history = [msg('user', ask('AUTO')), msg('assistant', 'Today is clear.'), msg('user', OWN[0])].map(m => ({ ...m, session_id: id, ...pin }));
+    const turns = ctx.WosChat.parseRows(history); assert.deepEqual([...turns].map(t => [t.u?.text || null, t.a?.text || null]), [[null, 'Today is clear.'], [OWN[0], null]], route);
+    const hit = (key, searchSnippet) => ({ id: id + key, agent, title: 'Plans', preview: '', searchSnippet, updatedAt: at }), found = [hit('a', ask('AUTO')), hit('b', OWN[1])];
+    ctx.WizLive = { ok: true, sessions: [], searchRows: () => [], rememberSearch() {}, async searchSessions(q, a, s, publish) { publish(found); return Object.assign([...found], { fallbackScopes: [] }); } };
+    ctx.WizCore.chatSearch.query('w', 'share complete', () => {}, agent); await new Promise(r => setTimeout(r, 400));
+    assert.deepEqual([...ctx.WizCore.chatSearch.query('w', 'share complete', () => {}, agent).hits.keys()], [id + 'b'], route); ctx.WizCore.chatSearch.reset();
+  }
 });
