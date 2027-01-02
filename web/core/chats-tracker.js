@@ -28,7 +28,8 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
   async function jumpToMessage(wid, a) {
     const w = W[wid]; if (!w || !w.thread || !a) return false;
     const c = ch(wid);
-    const exact = t => [t.u, t.a].some(m => m && ((a.message_id && m.id != null && String(m.id) === String(a.message_id)) || (!a.message_id && a.at && Math.abs((m.at || 0) - a.at) < 1500)));
+    const said = t => [t.u, t.a, ...(typeof KIT !== 'undefined' && KIT.reply?.any?.() ? t.steers || [] : [])]; // a message sent while the agent worked too (issue 3475)
+    const exact = t => said(t).some(m => m && ((a.message_id && m.id != null && String(m.id) === String(a.message_id)) || (!a.message_id && a.at && Math.abs((m.at || 0) - a.at) < 1500)));
     const find = turns => {
       let i = turns.findIndex(exact);
       if (i < 0 && a.at) { // the nearest reply at or after that moment (an older row id, or a reply that was merged)
@@ -45,7 +46,7 @@ window.WizCore.chatsParts.tracker = function ({ agentName, agentRec, AGS, byStat
     if (idx < 0) { toast('!', 'That message is no longer in this thread', 2200); return false; }
     c.showFor = w.thread;
     if ((c.show || PAGE) < turns.length - idx) { c.show = turns.length - idx; const el0 = elOf(wid); if (el0) renderThread(w, el0, true); }
-    const t = turns[idx], m = (exact(t) ? [t.u, t.a].find(x => x && ((a.message_id && x.id != null && String(x.id) === String(a.message_id)) || (!a.message_id && a.at && Math.abs((x.at || 0) - a.at) < 1500))) : t.a) || t.u || t.a;
+    const t = turns[idx], m = (exact(t) ? said(t).find(x => x && ((a.message_id && x.id != null && String(x.id) === String(a.message_id)) || (!a.message_id && a.at && Math.abs((x.at || 0) - a.at) < 1500))) : t.a) || t.u || t.a;
     // A message sent again shows as a "Sent again" line (chats-attach.js), not a .msg bubble.
     const q = m?.id != null && a.message_id ? `:is(.msg, .ch-again)[data-mid="${CSS.escape(String(m.id))}"]` : `:is(.msg, .ch-again)[data-mat="${m?.at}"]`;
     const go = tries => {
