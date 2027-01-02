@@ -1,6 +1,7 @@
 // Holding (or right-clicking) an AI Chats row opens that row's own menu and nothing else: no preview of the chat
 // (wizard-os issue 1875: the hold preview belongs to Messages, not to AI Chats). A real browser and a disposable synthetic
-// box only (every write answered locally). Phone 390x844 and 390x640 (touch hold), desktop 1440x900 and 900x800
+// box only (every write answered locally). Phone 390x844, 390x640 and 844x300 on its side (touch hold; there
+// the menu scrolls to its first and last action), desktop 1440x900 and 900x800
 // (right-click), Nebula and a light skin. Each case: a thread, an alert and a waiting task's row open their menu with
 // their title and actions and no message text; the lift is never a tap; Back (phone), Esc (desktop) and a tap outside
 // close it; the row stays unread and nothing is written; a plain tap still opens the thread; Android's early long-press
@@ -17,7 +18,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-row-menu-1875.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-row-menu-evidence');
 const LIFT = process.env.QA_PART === 'lift';
-const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), SIZES = (process.env.QA_SIZES || (LIFT ? 'phone-lift' : 'phone,phone-short,1440x900,900x800')).split(',');
+const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), SIZES = (process.env.QA_SIZES || (LIFT ? 'phone-lift' : 'phone,phone-short,phone-wide,1440x900,900x800')).split(',');
 const broken = process.env.QA_EXPECT === 'broken';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
@@ -58,7 +59,7 @@ const report = { origin, web, cases: [] };
   const browser = await chromium.launch();
   try {
     for (const skin of SKINS) for (const size of SIZES) {
-      const isPhone = size.startsWith('phone'), [vw, vh] = size === 'phone' ? [390, 844] : size === 'phone-short' ? [390, 640] : size === 'phone-lift' ? [412, 892] : size.split('x').map(Number), stem = `${size}-${skin}`;
+      const isPhone = size.startsWith('phone'), [vw, vh] = size === 'phone' ? [390, 844] : size === 'phone-short' ? [390, 640] : size === 'phone-wide' ? [844, 300] : size === 'phone-lift' ? [412, 892] : size.split('x').map(Number), stem = `${size}-${skin}`;
       const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh(); NOTES = notesFresh();
       const context = await browser.newContext({ viewport: { width: vw, height: vh }, isMobile: isPhone, hasTouch: isPhone, serviceWorkers: 'block', ...(isPhone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
@@ -139,7 +140,7 @@ const report = { origin, web, cases: [] };
         const unread = () => page.evaluate(() => window.WizLive?.isNew?.(window.WizLive.session('qa-new')) ?? null);
         entry.unreadBefore = await unread();
         // Hold (touch, CDP: the pointer events a finger makes) or right-click; the row's menu follows.
-        const press = async (id, end = size === 'phone-short' ? 'touchCancel' : 'touchEnd') => { // (short: the menu covers the row; this emulation's lift would tap it)
+        const press = async (id, end = ['phone-short', 'phone-wide'].includes(size) ? 'touchCancel' : 'touchEnd') => { // (short: the menu covers the row; this emulation's lift would tap it)
           await row(id).evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300);
           const b = await row(id).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
           if (!isPhone) { await row(id).click({ button: 'right' }); return; }
@@ -198,6 +199,24 @@ const report = { origin, web, cases: [] };
         await press('qa-new'); await nap(500);
         entry.menu = await menu();
         await shot('1-menu');
+        if (size === 'phone-wide') { // a phone on its side: the menu is taller than the screen, so a real swipe must reach both ends
+          const at = () => page.evaluate(() => {
+            const b = [...document.querySelectorAll('.ch-sheet-b')].find(n => n.getClientRects().length), r = b.getBoundingClientRect(), acts = [...b.querySelectorAll('button')].map(n => n.getBoundingClientRect());
+            const shown = q => q.top >= Math.max(0, r.top) - 1 && q.bottom <= innerHeight + 1;
+            return { top: r.top, x: r.left + r.width / 2, y: r.top + r.height / 2, first: shown(acts[0]), last: shown(acts.at(-1)) };
+          });
+          const swipe = async dir => { // one finger, real touch moves, kept inside the menu
+            const s = await at(), c = await context.newCDPSession(page), touch = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: s.x, y }] });
+            for (let n = 0; n < 2; n++) { await touch('touchStart', s.y - dir * 60); for (let k = 1; k <= 10; k++) { await touch('touchMove', s.y - dir * 60 + dir * k * 12); await nap(16); } await touch('touchEnd'); await nap(400); }
+            await c.detach();
+          };
+          const open = await at(); await swipe(-1); const low = await at(); await shot('1-menu-low'); await swipe(1); const high = await at();
+          entry.wide = { open, low, high };
+          assert.ok(open.top >= 40, `a strip to tap away stays above the menu: ${JSON.stringify(open)}`);
+          assert.ok(open.first, `the first action is on the screen: ${JSON.stringify(open)}`);
+          assert.ok(low.last, `a swipe reaches the last action: ${JSON.stringify(low)}`);
+          assert.ok(high.first, `and back to the first: ${JSON.stringify(high)}`);
+        }
         if (broken) { assert.match(entry.menu?.text || '', /Sunny, 18 °C/, 'before the fix the hold shows the chat\'s messages'); entry.pass = true; continue; }
         plain(entry.menu, 'Weather tomorrow', /Archive/, /Sunny|Lisbon/);
         assert.ok(entry.menu.acts.some(t => t.includes('Rename')), 'Rename is there too');
