@@ -725,10 +725,17 @@
   /* The picture of the list a reload opens on (core/boot-picture.js, issue 3459): only the chats these two stored lists
    * keep. Drawn when the phone has a moment; at once when the page is about to go (leaving). */
   let pictureDue = 0, pictured = ''; // (pictured: what the last drawing was of; leaving with the same draws nothing, or every reload starts with it, issue 3459)
+  /* The chats a picture may show: those already in the stored lists. Two agents can each have a chat of the same id, and the
+   * picture is taken from the screen: an id that is also in the list of an agent not stored here (a private one) is left out. */
+  function pictureIds(store) {
+    const A = AG(), kept = readAgentSnap()?.lists || {}, ids = new Set([...(readSnap()?.sessions || []), ...Object.values(kept).flatMap(l => l?.rows || [])].map(s => s?.id).filter(Boolean));
+    for (const [agent, rows] of Object.entries(store.agentSessions || {})) if (!kept[agent] || A?.isPrivate?.(A.get?.(agent))) for (const s of rows || []) ids.delete(s?.id);
+    return ids;
+  }
   function writePicture(store, leaving) {
     const P = typeof window === 'undefined' ? null : window.WizBootPicture; if (!P) return;
     const of = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`;
-    const draw = () => { pictureDue = 0; pictured = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`; P.save(mainPrivate() ? null : new Set([...(readSnap()?.sessions || []), ...Object.values(readAgentSnap()?.lists || {}).flatMap(l => l?.rows || [])].map(s => s?.id).filter(Boolean))); };
+    const draw = () => { pictureDue = 0; pictured = `${store.ticks}|${store.at}|${typeof location === 'undefined' ? '' : location.href}`; P.save(mainPrivate() ? null : pictureIds(store)); };
     if (mainPrivate()) return draw();
     if (leaving) { if (pictured !== of || P.moved?.()) draw(); return; }
     if (!pictureDue) pictureDue = (window.requestIdleCallback || (f => setTimeout(f, 2000)))(draw, { timeout: 10000 });

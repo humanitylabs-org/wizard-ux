@@ -63,6 +63,14 @@ test('a private main agent keeps nothing', () => {
   assert.equal(p.store.has('wos.boot-picture.v1'), false);
 });
 
+test('a private agent\'s chat is never allowed into the picture, not even under the id of a stored chat', () => {
+  const ctx = vm.createContext({ readSnap: () => ({ sessions: [{ id: 'main1' }, { id: 'twin' }] }), readAgentSnap: () => ({ lists: { phil: { rows: [{ id: 'p1' }] }, was: { rows: [{ id: 'w1' }] } } }),
+    AG: () => ({ get: id => ({ id, privacy: id === 'phil' ? 'standard' : 'private' }), isPrivate: a => a.privacy === 'private' }) });
+  vm.runInContext(block(read('live.js'), '  function pictureIds(store) {') + '\nglobalThis.ids = pictureIds;', ctx);
+  const ids = ctx.ids({ agentSessions: { phil: [{ id: 'p1' }], secret: [{ id: 'twin' }, { id: 'x' }], was: [{ id: 'w1' }] } });
+  assert.deepEqual([...ids], ['main1', 'p1']);
+});
+
 /* ---- live.js: one repaint ---- */
 function live() {
   const src = read('live.js'), timers = [], on = new Map();

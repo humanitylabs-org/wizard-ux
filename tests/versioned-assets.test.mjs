@@ -76,7 +76,7 @@ test('in a part an error stops only its own file, strict mode stays in its own f
   });
   const window = {}, told = [];
   for (const [f] of refsOf(inTree(d, 'index.html'))) vm.runInNewContext(inTree(d, f), { window, URL, reportError: e => told.push(e.message), document: { currentScript: { src: 'https://box.test/wizard-os-home/' + f } } });
-  assert.deepEqual({ ...window }, { a: true, b0: 1, c: true, at: 'https://box.test/wizard-os-home/core/one-c.js' });
+  assert.deepEqual({ ...window }, { a: true, b0: 1, c: true, at: `https://box.test/wizard-os-home/core/one-c.js?v=${sha(d, 'core/one-c.js')}` });
   assert.deepEqual(told, ['b broke']);
 });
 

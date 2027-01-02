@@ -61,10 +61,10 @@ def tags(names):
     return ''.join(f'  <link rel="stylesheet" href="{n}">\n' if n.endswith('.css') else f'  <script src="{n}"></script>\n' for n in names)
 
 
-def script_part(names, text):
+def script_part(names, text, version):
     out = ['{const partSrc3459=document.currentScript.src;']
     for name in names:
-        src = json.dumps('../' + name)
+        src = json.dumps(f'../{name}?v={version(name)}') # (a file reads its own version from its address: core/app-setup.js)
         body = text[name].replace('document.currentScript', f'({{src:new URL({src},partSrc3459).href,dataset:{{}}}})')
         out.append(f'/* {name} */try{{(()=>{{{body}\n}})()}}catch(e){{reportError(e)}}')
     return '\n'.join(out) + '\n}\n'
@@ -145,7 +145,7 @@ def main(root):
         def close():
             if len(held) > 1:
                 css, label = held[0].endswith('.css'), posixpath.basename(held[0]).rsplit('.', 1)[0]
-                body = (style_part if css else script_part)(held, text)
+                body = style_part(held, text) if css else script_part(held, text, version)
                 path = f'bundle/{label}-{hashlib.sha1(" ".join(held).encode()).hexdigest()[:6]}' + ('.css' if css else '.js')
                 parts[path] = body; files[path] = body.encode(); text[path] = body
                 tag = f'href="{path}" data-files="{" ".join(held)}">' if css else f'src="{path}" data-files="{" ".join(held)}"></script>'
