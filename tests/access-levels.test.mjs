@@ -15,9 +15,9 @@ const state = (more = {}) => ({ schema: 'wizard.access-levels/1', on: true, sepa
 const REPAIR = 'repair_' + 'a1'.repeat(12);
 
 function shell({ on = true, answer } = {}) {
-  const asked = [], features = [], timers = [];
+  const asked = [], features = [], timers = [], on_ = {};
   const document = { currentScript: null, documentElement: { dataset: { tweaks: on ? 'a/b wizard/access-levels' : 'a/b' } }, visibilityState: 'visible', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
-  const ctx = vm.createContext({ document, location: new URL('https://box.test/wizard-os-home/'), URL, Error, console, AbortController, Event, dispatchEvent() {}, addEventListener() {}, CSS: { escape: String },
+  const ctx = vm.createContext({ document, location: new URL('https://box.test/wizard-os-home/'), URL, Error, console, AbortController, Event, dispatchEvent() {}, addEventListener: (t, f) => { on_[t] = f; }, CSS: { escape: String },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     setTimeout: (run, ms) => { timers.push({ run, ms }); return timers.length; }, clearTimeout() {}, WosSettings: { register: f => features.push(f), refresh() {} },
     WizCore: { apps: k => ({ APPS: k === 'mobile' ? [{ id: 'wizard-mail', name: 'Mail' }] : [] }) }, // the real one's shape (core/apps.js appsFor)
@@ -25,7 +25,7 @@ function shell({ on = true, answer } = {}) {
   ctx.window = ctx;
   for (const f of ['web/core/action-cards.js', 'web/core/access-levels.js']) vm.runInContext(read(f), ctx);
   const [feature] = features;
-  return { ctx, asked, feature, timers, page: async () => { feature.html(); await wait(); return feature.html(); },
+  return { ctx, asked, feature, timers, flip: async to => { document.documentElement.dataset.tweaks = to ? 'wizard/access-levels' : ''; on_['wos:tweak-choice'](); timers.pop().run(); await wait(); }, skip: ms => vm.runInContext(`{ const was = Date.now; Date.now = () => was() + ${ms}; }`, ctx), page: async () => { feature.html(); await wait(); return feature.html(); },
     tap: async spec => { const r = feature.act({}, { closest: () => ({ dataset: { alPick: spec } }) }); await wait(); return r; } };
 }
 const row = (html, name) => html.slice(html.indexOf(`data-al-level="${name}"`)).split('</section>')[0];
@@ -104,6 +104,37 @@ test('an older box, and one that does not answer, say so', async () => {
   assert.match(await shell({ answer: () => null }).page(), /isn’t answering/);
 });
 
+test('the switch just turned on: the box sees it a moment later, so nobody is told to update', async () => {
+  let box = false; const repair = { id: REPAIR, command: 'restart', app: 'wizard-mail', status: 'waiting' };
+  const s = shell({ on: false, answer: r => r.url.includes('/repairs/') ? (box ? { body: repair } : { status: 404, body: { error: 'not_found' } }) : { body: box ? state() : { on: false } } });
+  const card = () => s.ctx.WosActionCards.html([`repair/${REPAIR}`]);
+  await s.flip(true); assert.match(await s.page(), /Turning it on/); card(); await wait(); assert.doesNotMatch(card(), /Approve/);
+  box = true; s.skip(3000); assert.match((await s.page(), await wait(), s.feature.html()), /data-al-level=|Turning it on/);
+  s.skip(16000); await s.page(); assert.match(s.feature.html(), /Claude will see the app data/); card(); await wait(); assert.match(card(), /Restart Mail/);
+  // A box that never turns it on is an older one.
+  const old = shell({ on: false, answer: () => ({ status: 404, body: { error: 'not_found' } }) });
+  await old.flip(true); await old.page(); old.skip(20000); assert.match(await old.page(), /Update this Wizard/);
+});
+
+test('an agent that did not start: the same AI can be tapped again; one that runs is no new pick', async () => {
+  const s = shell({ answer: () => ({ body: state({ levels: state().levels.map(l => l.level === 'no-app-access' ? { ...l, agent: l.level, ai: GPT, status: 'error' } : l) }) }) });
+  assert.match(row(await s.page(), 'no-app-access'), /Tap its AI to try again/);
+  await s.tap('no-app-access:chatgpt'); await s.tap('app-access:claude');
+  assert.deepEqual(s.asked.filter(a => a.method === 'POST').map(a => a.body.level), ['no-app-access']);
+});
+
+test('"the same AI as your assistant" only when it is', async () => {
+  const levels = state().levels.map(l => l.level === 'app-access' ? { ...l, ai: TIN } : l);
+  const h = row(await shell({ answer: () => ({ body: state({ levels }) }) }).page(), 'no-app-access');
+  assert.doesNotMatch(h, /same AI as your assistant/); assert.match(h, /Not set up yet\. Pick its AI/);
+});
+
+test('after a pick the model list is read again, also when an older read was under way', async () => {
+  const s = shell({ answer: r => ({ body: state({ levels: state().levels.map(l => r.method === 'POST' && l.level === 'app-access' ? { ...l, ai: GPT } : l) }) }) }); let done; const reads = [];
+  s.ctx.WosModels = { loading: new Promise(r => { done = r; }), load(force) { reads.push(force); return Promise.resolve([]); } };
+  await s.page(); await s.tap('app-access:chatgpt'); assert.deepEqual(reads, []); done(); await wait(); assert.deepEqual(reads, [true]);
+});
+
 test('names from the box are text', async () => {
   const bad = { id: 'x', name: '<img src=x>', private: false };
   const h = await shell({ answer: () => ({ body: state({ levels: [level('app-access', { agent: 'hermes', ai: bad, choices: [bad] })], private_agents: [{ id: 'p', label: '<b>' }] }) }) }).page();
@@ -163,6 +194,7 @@ test('the Welcome: Back right after a pick; the AI in use is marked and the othe
 test('the Welcome: a refusal keeps the question with why; a box without levels goes on', async () => {
   const no = await welcome({ answer: () => ({ status: 409, body: { error: 'ai_set_in_hermes' } }) });
   await no.sign('wizard-claude', 'anthropic'); assert.equal(no.title(), 'Which AI should be your assistant?'); assert.match(no.d.html(), /set in Hermes/);
+  assert.match(no.d.html(), /Connected<[\s\S]*>Continue</, 'it is signed in all the same'); assert.doesNotMatch(no.d.html(), /Your assistant</);
   for (const [status, error] of [[404, 'not_found'], [409, 'access_levels_off']]) {
     const old = await welcome({ answer: () => ({ status, body: { error } }) });
     await old.sign('wizard-claude', 'anthropic'); assert.equal(old.picks.length, 1); assert.notEqual(old.title(), 'Which AI should be your assistant?', error);

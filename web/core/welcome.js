@@ -537,12 +537,12 @@
         // question is back with why. A private agent of its own (private first) stays as it is. A box without levels goes on.
         const L = at === 'ai' && !own ? levels() : null;
         if (L) {
-          connected = true; paint(false);
-          let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); } catch (e) { failed = L.absent(e) ? null : e || {}; }
+          connected = true; linked.add(chosen); paint(false); // signed in, whatever becomes of the pick
+          let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); if (el === mine) assistant = chosen; } catch (e) { failed = L.absent(e) ? null : e || {}; }
+          if (el && el === mine && step === at && !provider) paint(false); // gone Back meanwhile: the list says which AI it is
           if (!el || el !== mine || step !== at || provider !== chosen) return;
           log('assistant:' + (failed ? failed.code || 'failed' : chosen));
           if (failed) { connected = false; provider = null; installError = L.why(failed); paint(); return; }
-          assistant = chosen;
         }
         connected = true; if (!solo) write('ai'); linked.add(chosen); log('connected'); paint(false);
         // Standard first's Set up private AI: the private agent is ready, so the Welcome goes on (Settings: it closes).

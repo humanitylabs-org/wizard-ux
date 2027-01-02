@@ -37,22 +37,24 @@
   const sees = (level, ai) => !LEVELS[level] || !ai ? '' : ai.id === 'local' ? 'This AI runs on your Wizard, so nothing leaves it.' : (ai.private ? LEVELS[level].sealed : LEVELS[level].sees)(ai.name);
 
   /* ---- Settings › AI ---- */
-  const S = { doc: null, at: 0, reading: null, busy: '', err: {}, down: false, timer: 0, turn: 0 }; // turn: an answer asked for before a pick never draws over it
+  const S = { doc: null, at: 0, reading: null, busy: '', err: {}, down: false, timer: 0, turn: 0, flipped: -Infinity }; // turn: an answer asked for before a pick never draws over it
+  // The box reads the switch from the Look file, which the shell saves a moment after the tap (core/look-sync.js).
+  const settling = () => Date.now() - S.flipped < 15000;
   const repaint = () => window.WosSettings?.refresh?.();
   const shown = () => { try { return document.visibilityState === 'visible' && !!document.querySelector('[data-al-levels]'); } catch (_) { return false; } };
   function read(force) {
     if (S.reading || S.busy || (!force && S.at && Date.now() - S.at < (S.doc ? FRESH_MS : LIVE_MS))) return S.reading;
     S.at = Date.now();
     const turn = S.turn;
-    return S.reading = ask(STATE).then(d => { if (S.turn !== turn) return; S.doc = d; S.down = false; }, () => { if (S.turn === turn) S.down = true; }).finally(() => { S.reading = null; S.at = Date.now(); follow(); repaint(); });
+    return S.reading = ask(STATE).then(d => { if (S.turn !== turn) return; S.doc = d; S.down = false; }, e => { if (S.turn !== turn) return; S.down = e.status !== 404; if (!S.down) S.doc = { on: false }; }).finally(() => { S.reading = null; S.at = Date.now(); follow(); repaint(); });
   }
-  // An agent that is starting, or a box that did not answer: asked again while the page is open.
+  // An agent that is starting, a box that did not answer, or one that has not seen the switch yet: asked again while the page is open.
   function follow() {
     clearTimeout(S.timer); S.timer = 0;
-    if (S.down || S.doc?.levels?.some(l => l.status === 'starting')) S.timer = setTimeout(() => { if (on() && shown()) void read(true); }, LIVE_MS);
+    if (S.down || (S.doc?.on === false && settling()) || S.doc?.levels?.some(l => l.status === 'starting')) S.timer = setTimeout(() => { S.timer = 0; if (on() && shown()) void read(true); }, LIVE_MS);
   }
   const WHY = { ai_set_in_hermes: 'Your assistant uses an AI address set in Hermes. Change it there first.', ai_not_connected: 'That AI isn’t connected any more.', runtime_unavailable: 'This Wizard can’t start another agent yet. Update it, then try again.',
-    unclear: 'No clear answer from your Wizard. Look which AI is picked, then try again if it’s the wrong one.' };
+    unclear: 'No clear answer from your Wizard. Try again.' };
   const why = e => WHY[e?.code] || 'That didn’t work. Your AI is as it was. Try again.';
   // The box has no levels (an older Agent Service, or its switch is off there): nothing was refused.
   const absent = e => e?.status === 404 || e?.code === 'access_levels_off';
@@ -69,25 +71,28 @@
     S.turn++;
     const d = await ask(STATE, { level, ai }, WAIT_MS).catch(e => unclear(e, level, ai)).finally(() => { S.turn++; });
     S.doc = d; S.at = Date.now(); S.down = false;
-    // The chat's model list and the agents list were read before this.
-    try { void window.WosModels?.load?.(true)?.then?.(() => window.dispatchEvent(new Event('wos:models')))?.catch?.(() => {}); void window.WosAgents?.load?.(true)?.catch?.(() => {}); } catch (_) {}
+    // The chat's model list and the agents list were read before this; a read under way would answer load(true) too.
+    const again = async M => { await M?.loading?.catch?.(() => {}); await M?.load?.(true); };
+    void again(window.WosModels).then(() => window.dispatchEvent(new Event('wos:models'))).catch(() => {});
+    void again(window.WosAgents).catch(() => {});
     return d;
   }
   async function choose(level, ai) {
-    if (S.busy || S.doc?.levels?.find(l => l.level === level)?.ai?.id === ai) return;
+    const l = S.doc?.levels?.find(x => x.level === level);
+    if (S.busy || (l?.ai?.id === ai && l.status !== 'error')) return; // after a failed start the same tap tries again
     S.busy = `${level}:${ai}`; S.err = {}; repaint();
     try { await pick(level, ai); } catch (e) { S.err = { [level]: why(e) }; }
     S.busy = ''; follow(); repaint();
   }
   // What keeps it apart, never more than the Agent Service saw on the box itself.
   const KEPT = { account: 'Runs on a Linux account of its own.', container: 'Runs in a container of its own. This Wizard has no separate Linux account for it.', shared: 'Runs on the same Linux account as the rest of this Wizard.' };
-  const stateLine = l => l.status === 'starting' ? 'Starting…' : l.status === 'error' || l.status === 'stopped' ? 'Not running right now.' : l.agent ? KEPT[l.kept_by] || '' : '';
+  const stateLine = l => l.status === 'starting' ? 'Starting…' : l.status === 'error' ? 'Not running right now. Tap its AI to try again.' : l.status === 'stopped' ? 'Not running right now.' : l.agent ? KEPT[l.kept_by] || '' : '';
   function rowHtml(l) {
     const t = LEVELS[l.level]; if (!t) return '';
     const going = S.busy.startsWith(l.level + ':') ? S.busy.slice(l.level.length + 1) : '', now = going || l.ai?.id || '';
     const ai = l.choices.find(c => c.id === now) || l.ai || l.starts_with;
     const chips = l.choices.map(c => `<button type="button" class="al-ai" role="radio" aria-checked="${c.id === now}" data-al-pick="${esc(l.level)}:${esc(c.id)}"${S.busy || l.unavailable ? ' disabled' : ''}>${esc(c.name)}${c.private ? '<small>Private</small>' : ''}</button>`).join('');
-    const line = going ? 'One moment…' : !l.agent && l.starts_with ? `Not set up yet. Tap ${l.starts_with.name} to use the same AI as your assistant, or pick another.` : stateLine(l);
+    const line = going ? 'One moment…' : !l.agent && l.starts_with ? `Not set up yet. ${l.starts_with.id === S.doc.levels.find(x => x.level === 'app-access')?.ai?.id ? `Tap ${l.starts_with.name} to use the same AI as your assistant, or pick another.` : 'Pick its AI.'}` : stateLine(l);
     return `<section class="al-row" data-al-level="${esc(l.level)}"><b>${esc(t.title)}</b><p>${esc(t.what)}</p>`
       + (chips ? `<div class="al-ais" role="radiogroup" aria-label="${esc(`AI for: ${t.title}`)}">${chips}</div>` : '')
       + (l.unavailable ? `<p class="al-sees">${esc(WHY.runtime_unavailable)}</p>` : `${ai ? `<p class="al-sees">${esc(sees(l.level, ai))}</p>` : ''}${line ? `<p class="al-kept" role="status">${esc(line)}</p>` : ''}`)
@@ -96,9 +101,10 @@
   const connect = text => `<a class="st-row wz-row" href="/wizard-os-home/store/index.html?kind=connections" target="_blank" rel="noopener"><span class="st-tx"><b>Connect another AI</b><small>${esc(text)}</small></span><span class="st-go">›</span></a>`;
   function html() {
     void read(false);
+    if (!S.timer && !S.reading && !S.busy) follow(); // drawn again after the page was closed
     const d = S.doc, wrap = inner => `<div class="st-group" data-al-levels><h4>Which AI does what</h4>${inner}</div>`;
     if (!d) return wrap(`<p class="al-note" role="status">${S.down ? 'Your Wizard isn’t answering. Trying again…' : 'Checking your AIs…'}</p>`);
-    if (!d.on || !Array.isArray(d.levels)) return wrap('<p class="al-note" role="status">Update this Wizard to choose an AI for each kind of work.</p>');
+    if (!d.on || !Array.isArray(d.levels)) return wrap(`<p class="al-note" role="status">${settling() ? 'Turning it on…' : 'Update this Wizard to choose an AI for each kind of work.'}</p>`);
     const noPrivate = !d.levels.some(l => l.choices.some(c => c.private));
     return wrap(`<p class="al-note">Changing the AI never changes what it can reach.</p>${d.levels.map(rowHtml).join('')}${connect(noPrivate ? 'A private AI like Tinfoil is best for your assistant.' : 'From the App Store.')}`
       + (d.private_agents?.length ? `<p class="al-note">${esc(d.private_agents.map(a => a.label).join(', '))} stays separate: a private agent only uses private AI.</p>` : ''));
@@ -119,7 +125,10 @@
     if (c.reading || c.busy || c.gone || (c.doc && !OPEN.includes(c.doc.status)) || (!force && c.at && Date.now() - c.at < (c.doc ? FRESH_MS : LIVE_MS))) return;
     c.at = Date.now();
     const turn = c.turn;
-    c.reading = ask(REPAIRS + id).then(d => { if (c.turn === turn) c.doc = d; }, e => { c.gone = e.status === 404; }).finally(() => { c.reading = null; c.at = Date.now(); followCard(id); paint(); });
+    c.reading = ask(REPAIRS + id).then(d => { if (c.turn === turn) c.doc = d; }, e => { c.gone = e.status === 404 && !settling(); }).finally(() => {
+      c.reading = null; c.at = Date.now(); followCard(id); paint();
+      if (c.turn !== turn) readCard(id, true); // answered meanwhile: what was read is from before
+    });
   }
   function followCard(id) {
     const c = cardOf(id); clearTimeout(c.timer); c.timer = 0;
@@ -135,7 +144,7 @@
     const c = cardOf(id), d = c.doc;
     readCard(id, false);
     if (!c.timer && !c.reading) followCard(id); // drawn again after its chat was closed
-    if (!d || !DOES[d.command]) return '';
+    if (!d || c.gone || !DOES[d.command]) return '';
     const head = `<div class="ch-act-h"><span class="ch-act-app">Repair</span></div><b class="ch-act-t">${esc(DOES[d.command](appName(d.app)))}</b>`;
     if (d.status !== 'waiting') { const [tone, says] = OVER[d.status] || ['no', 'No longer waiting']; return `${head}<p class="ch-act-st ${tone}" role="status">${says}</p>${d.output ? `<details class="al-out"><summary>What it printed</summary><pre>${esc(d.output)}</pre></details>` : ''}`; }
     const off = c.busy ? ' disabled' : '';
@@ -151,10 +160,14 @@
   }
   const card = Object.freeze({ APP: 'repair', label: 'Repair', on, rows, tap: (act, id) => { if (act === 'rp-yes' || act === 'rp-no') void answer(id, act === 'rp-yes'); } });
 
+  let was = on();
   try {
     window.WosSettings?.register?.({ id: 'access-levels', page: 'ai', aliases: ['access-levels', 'which-ai', 'machine-access'], available: on, html, act });
     document.addEventListener('visibilitychange', () => { if (!on()) return; if (shown()) void read(true); for (const id of cards.keys()) if (onScreen(id)) readCard(id, true); });
-    addEventListener('wos:tweak-choice', () => setTimeout(() => { repaint(); paint(); }, 0));
+    addEventListener('wos:tweak-choice', () => setTimeout(() => {
+      if (on() !== was) { was = on(); S.flipped = Date.now(); S.at = 0; for (const c of cards.values()) { c.gone = false; c.at = 0; } }
+      repaint(); paint();
+    }, 0));
   } catch (e) { console.error(e); }
   window.WosAccessLevels = Object.freeze({ on, sees, pick, why, absent, card });
 })();
