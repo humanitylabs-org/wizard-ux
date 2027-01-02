@@ -895,7 +895,7 @@
     // ticks: how many times the list changed (Chats keys its derived channel membership on it).
     ticks: 0,
     emit() {
-      if (this.quiet()) { bootQuiet.due = true; return; }
+      if (bootQuiet) { bootQuiet.due = true; this.quiet(); return; } // (over by now: quiet() has started the one repaint)
       this.ticks++; this.paintMinute = Math.floor(Date.now() / 60e3);
       this.oneLook(() => { for (const fn of this.listeners) { try { fn(this); } catch (e) { console.error(e); } } });
     },
@@ -1113,7 +1113,7 @@
           const agents = this.refreshAgents(deferred);
           if (fromSnap) await Promise.race([agents, new Promise(r => setTimeout(r, AGENT_WAIT))]);
           this.quietHold?.(false);
-          emitIfChanged();
+          emitIfChanged(); this.quiet?.(); // (nothing new since the hold: the wait ends here all the same)
           await agents;
           if (typeof writeAgentSnap === 'function' && Date.now() - (this.agentSnapAt || 0) > SNAP_EVERY) { this.agentSnapAt = Date.now(); writeAgentSnap(this); } // (tests slice refresh without it)
           setTimeout(preload, 0); // the other agents' lists are in: their Ready threads too (issue 3360)

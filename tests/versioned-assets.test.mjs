@@ -24,7 +24,7 @@ function stamped(t, edit = () => {}) { // (edit: a change to the copy before the
 const inTree = (dir, f) => readFileSync(join(dir, f), 'utf8');
 
 const RE = /^[0-9a-f]{12}$/;
-const tokenOf = h => h.match(/<meta name="wos-release" content="([0-9a-f]+)">/)?.[1];
+const tokenOf = h => h.match(/<meta content="([0-9a-f]+)" name="wos-release">/)?.[1];
 
 const sha = (d, f) => createHash('sha1').update(readFileSync(join(d, f))).digest('hex').slice(0, 12);
 const refsOf = h => [...h.matchAll(/(?:src|href)="((?:\/wizard-os-home\/)?[A-Za-z0-9._][A-Za-z0-9._/-]*\.(?:js|css))(?:\?v=([0-9a-f]+))?"/g)].map(m => [m[1].replace('/wizard-os-home/', ''), m[2]]);

@@ -91,6 +91,9 @@
   const send = worker => { for (const urls of window.WizLive?.shellHandOver?.() || []) worker?.postMessage({ type: 'wos-shell-warm', urls }); };
   const warm = reg => {
     send(reg.active);
+    // A page that started on a saved worker asks for the new one now: Chrome looks only once the worker is idle, and this
+    // page's own reads keep it busy (wizard-ux#3459). A first visit has just downloaded it.
+    if (navigator.serviceWorker.controller) Promise.resolve(reg.update?.()).catch(() => {});
     const fresh = reg.installing || reg.waiting;
     fresh?.addEventListener('statechange', () => { if (fresh.state === 'activated') send(fresh); });
     navigator.serviceWorker.addEventListener('controllerchange', () => send(navigator.serviceWorker.controller), { once: true });

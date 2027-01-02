@@ -113,6 +113,10 @@ for (const [what, act] of [['a touch', h => h.fire('pointerdown')], ['a failed r
     const h = live(); let paints = 0; h.L.onChange(() => paints++); h.L.quietBoot(); h.L.emit(); act(h); h.run();
     assert.ok(paints >= 1); assert.equal(h.L.quiet(), false);
   });
+test('a reload into the list: the change that ends the wait paints the list once, not twice', () => {
+  const h = live(); let paints = 0; h.L.onChange(() => paints++); h.L.quietBoot(); h.L.cached = false; h.ctx.window.WosExperience = { loading: true }; h.L.emit();
+  h.ctx.window.WosExperience.loading = false; h.L.emit(); h.run(); assert.equal(paints, 1);
+});
 test('without a stored list on screen nothing waits', () => {
   const h = live(); let paints = 0; h.L.onChange(() => paints++); h.L.cached = false; h.L.quietBoot(); h.L.emit(); assert.equal(paints, 1);
 });

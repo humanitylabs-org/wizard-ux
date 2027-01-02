@@ -11,6 +11,8 @@ and a release that changes three files asks a phone for three files, not for all
   - core/file-versions.js, the same versions for the files the shell loads by name at runtime,
   - core/offline-session-config.js, so the pinned-app worker reads the files the page already has,
   - a <meta name="wos-release"> in each page: one token for the whole tree, it names the release and nothing else.
+    Its content comes first on purpose: the worker phones ran before this (tests/fixtures/sw-before-3459.js) looks for
+    the name first, and threw away every saved file whose ?v= was not that token, so all of them: no start offline.
 
 The two shell pages also get their many small scripts and stylesheets in parts of several files each (bundle/, about 40
 requests in place of 300: a phone spends over a second on the requests alone). A part holds whole files in the page's
@@ -34,7 +36,7 @@ import sys
 RUNTIME = ('data.js', 'summaries.js')
 SHELL = '/wizard-os-home/'
 V = r'(?:\?v=[0-9a-f]{12})?'
-META = re.compile(r'<meta name="wos-release" content="[0-9a-f]+">')
+META = re.compile(r'<meta (?:name="wos-release" content="[0-9a-f]+"|content="[0-9a-f]+" name="wos-release")>')
 LINK = re.compile(r'((?:src|href)=")((?:/wizard-os-home/)?[A-Za-z0-9._][A-Za-z0-9._/-]*\.(?:js|css)|(?:\.\./)?orb-still\.png)' + V + '"')
 IMPORT = re.compile(r"((?:from|import)\s*\(?\s*(['\"]))(\.\.?/[A-Za-z0-9._/-]+\.js)" + V + r"(?=\2)")
 CSS_IMPORT = re.compile(r"(@import\s+(?:url\()?\s*(['\"]))((?:\.\.?/)?[A-Za-z0-9._][A-Za-z0-9._/-]*\.css)" + V + r"(?=\2)")
@@ -173,7 +175,7 @@ def main(root):
         if name in text: text[name] = RUN.sub(in_parts, text[name])
     if parts: (root / 'bundle').mkdir(exist_ok=True)
     for name in [n for n in text if n.endswith('.html')]:
-        body = text[name].replace('<meta charset="utf-8">', f'<meta charset="utf-8"><meta name="wos-release" content="{release}">')
+        body = text[name].replace('<meta charset="utf-8">', f'<meta charset="utf-8"><meta content="{release}" name="wos-release">')
         text[name] = LINK.sub(lambda m: m[1] + stamped(name, m[2]) + '"', body)
     for name, body in text.items():
         if body != found.get(name): (root / name).write_bytes(body.encode('utf-8'))

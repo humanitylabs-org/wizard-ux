@@ -14,7 +14,7 @@ const SCOPE = new URL(self.registration.scope).pathname;
 // Private media and byte-range requests stay with the browser's own network stack: routing a 15 MB video through
 // respondWith(fetch()) made Share/Save wait ~30 s on Android (18 Oct 2026).
 const PRIVATE_MEDIA = /^\/wizard\/(?:attachments\/|files\/)/;
-const RELEASE = /<meta name="wos-release" content="[^"]+"/;
+const RELEASE = /<meta (?:name="wos-release" content="([^"]+)"|content="([^"]+)" name="wos-release")/;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil((async () => {
   // Own prefix only: never touch another app's caches on this origin.
@@ -140,20 +140,21 @@ const isPage = url => { const p = new URL(url).pathname; return !/\.[a-z0-9]+$/i
 async function complete(urls) {
   const cache = await caches.open(CACHE), next = await caches.open(NEXT);
   const pages = urls.filter(isPage), files = urls.filter(u => !isPage(u));
-  let named = null, missing = 0;
+  let named = null, release = '', missing = 0;
   for (const url of pages) {
     const key = pageKey(url);
     let res = await next.match(key);
     if (!res) {
       try { const r = await fetch(url, { credentials: 'same-origin', cache: 'force-cache' }); if (cacheable(r)) { await next.put(key, r.clone()); res = r; } } catch (_) {}
     }
-    if (res) { const html = await res.clone().text(); if (RELEASE.test(html)) named = namedBy(html, url, files); }
+    if (res) { const html = await res.clone().text(); const is = html.match(RELEASE); if (is) { named = namedBy(html, url, files); release = is[1] || is[2]; } }
   }
   for (const url of files) {
     const u = new URL(url), v = versionOf(url);
     if (v && named?.has(u.pathname) && !named.get(u.pathname).has(v)) continue; // another release's leftover: not part of this shell
     if (await cache.match(url)) continue;
-    try { const { res: r, good } = await readStamped(url, 'force-cache'); if (good && cacheable(r)) await cache.put(url, r); else missing++; }
+    // (a file the release has no version for carries the release's own token: nothing to check it against)
+    try { const { res: r, good } = v && v === release ? { res: await fetch(url, { credentials: 'same-origin' }), good: true } : await readStamped(url, 'force-cache'); if (good && cacheable(r)) await cache.put(url, r); else missing++; }
     catch (_) { missing++; }
   }
   // Anything missing: keep the complete older set and leave the new page waiting; the next load tries again.

@@ -2,7 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { block } from './fixtures/source-slice.mjs';
 const src = readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://box.example';
@@ -10,7 +14,7 @@ const ORIGIN = 'https://box.example';
 // Classic importScripts URLs resolve against sw.js, including nested imports.
 const WORKER_URL = ORIGIN + '/wizard-os-home/sw.js';
 const IMPORTS = new Set(['core/offline-session-config.js', 'core/offline-sw.js']);
-function harness(readScript = readFileSync) {
+function harness(readScript = readFileSync, worker = src) {
   const stores = new Map(), on = {}, pending = [];
   let online = true, fetched = [];
   const key = k => typeof k === 'string' ? k : k.url;
@@ -75,7 +79,7 @@ function harness(readScript = readFileSync) {
       vm.runInContext(source, context, { filename: local.pathname });
     }
   };
-  vm.runInContext(src, context, { filename: 'web/sw.js' });
+  vm.runInContext(worker, context, { filename: 'web/sw.js' });
   const dispatch = (name, event) => { for (const fn of on[name] || []) fn(event); };
   const request = (path, init = {}) => {
     const headers = new Map(Object.entries(init.headers || {}));
@@ -192,6 +196,38 @@ test('an update that drops mid-way keeps the complete older release; the next go
   assert.match((await h.get('/wizard-os-home/', { mode: 'navigate' })).body, /bbb/);
   assert.equal((await h.get('/wizard-os-home/live.js?v=bbb')).body, 'live B');
   assert.ok((await h.get('/wizard-os-home/live.js?v=aaa')).error, 'old release pruned only once the new one is whole');
+});
+
+// Every phone runs the worker from before this release when the release arrives (wizard-ux issue 3459): it took the
+// page's release token for the version of every file, so files with versions of their own were all "another release's".
+test('updating from the release before: the old worker keeps a copy that starts offline, and the new one tidies up', async () => {
+  const before = readFileSync(new URL('./fixtures/sw-before-3459.js', import.meta.url), 'utf8');
+  const root = mkdtempSync(join(tmpdir(), 'sw-3459-')), HOME = '/wizard-os-home/';
+  mkdirSync(join(root, 'core'));
+  writeFileSync(join(root, 'index.html'), '<head><meta charset="utf-8">\n<script src="live.js"></script>\n<script src="core/pin-doc.js"></script>\n</head>');
+  writeFileSync(join(root, 'live.js'), 'const live = 1;\n'); writeFileSync(join(root, 'core/pin-doc.js'), 'const pin = 1;\n');
+  execFileSync('sh', [fileURLToPath(new URL('../tools/stamp-assets.sh', import.meta.url)), root]);
+  const html = readFileSync(join(root, 'index.html'), 'utf8'), named = [...html.matchAll(/src="([^"]+)"/g)].map(m => HOME + m[1]);
+  assert.equal(named.length, 2); assert.ok(named.every(f => /\?v=[0-9a-f]{12}$/.test(f)));
+  const h = harness(readFileSync, before);
+  const old = 'aaaaaaaaaaaa'; h.files.set(ORIGIN + HOME, h.page(old)); h.files.set(ORIGIN + HOME + 'live.js', { body: 'live A', headers: {} });
+  await h.visit(HOME, [HOME + 'live.js?v=' + old]);
+  h.files.set(ORIGIN + HOME, { body: html, headers: { 'cache-control': 'no-cache' } });
+  for (const f of ['live.js', 'core/pin-doc.js']) h.files.set(ORIGIN + HOME + f, { body: readFileSync(join(root, f), 'utf8'), headers: {} });
+  await h.visit(HOME, named);
+  const starts = async w => { w.setOnline(false); assert.equal((await w.get(HOME, { mode: 'navigate' })).body, html); for (const f of named) assert.ok((await w.get(f)).body, f + ' is saved'); w.setOnline(true); };
+  await starts(h);
+  const next = harness(); for (const [k, v] of h.stores) next.stores.set(k, v); for (const [k, v] of h.files) next.files.set(k, v);
+  await next.visit(HOME, named); await starts(next);
+  assert.ok(!next.cached().includes(ORIGIN + HOME + 'live.js?v=' + old), 'the old copy of a file this page uses goes');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a file the release has no version for carries its token: saved as it is, and the page is complete', async () => {
+  const h = harness(), BASE = ORIGIN + '/wizard-os-home/', token = 'aaaaaaaaaaaa';
+  h.files.set(BASE, h.page(token)); h.files.set(BASE + 'live.js', { body: 'live', headers: {} }); h.files.set(BASE + 'late.txt', { body: 'late', headers: {} });
+  await h.message({ type: 'wos-shell-warm', urls: [BASE, BASE + 'live.js?v=' + token, BASE + 'late.txt?v=' + token] });
+  assert.deepEqual(h.cached().sort(), [BASE, BASE + 'late.txt?v=' + token, BASE + 'live.js?v=' + token].sort());
 });
 
 test('first visit: the page hands over what it loaded, only this scope\'s own files', async () => {

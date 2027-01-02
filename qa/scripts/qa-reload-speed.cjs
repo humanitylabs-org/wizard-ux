@@ -9,6 +9,8 @@
 // script joined with others no longer has (tools/stamp_assets.py OWN_ADDRESS).
 //
 // Usage: QA_PLAYWRIGHT=<module> [QA_WEB=<main>/web] [QA_TOOLS=<main>/tools] [RUNS=3] [CPU=4] [QA_ONLY=warm,deploy,cold,record]
+//        [QA_FROM=<the release before>/web (with its tools beside it): also update a phone from that release, drop the
+//        browser's own file cache and start with Wizard out of reach: the chats must still be there]
 //        [QA_PROFILE=file (a CPU profile of the first warm reload)] [QA_TRACE=file] [QA_TASKS=1 (every long task)]
 //        [QA_FILM=dir (every frame of a warm reload, as pictures)]
 //        [QA_GPU=1 (draw the page through the pretend graphics card too)]
@@ -20,7 +22,7 @@ const { ownerRead } = require('../../tools/qa-desktop-frame-fixture.cjs');
 const repo = path.resolve(__dirname, '../..'), prefix = '/wizard-os-home/';
 const WEB = process.env.QA_WEB || path.join(repo, 'web'), TOOLS = process.env.QA_TOOLS || path.join(WEB, '../tools');
 const RUNS = +process.env.RUNS || 3, CPU = +process.env.CPU || 4, REPORT = process.env.QA_REPORT === '1';
-const ONLY = (process.env.QA_ONLY || 'warm,deploy,cold,record').split(','), OUT = process.env.QA_OUT || '', PROFILE = process.env.QA_PROFILE || '';
+const ONLY = (process.env.QA_ONLY || 'warm,deploy,cold,record,update').split(','), OUT = process.env.QA_OUT || '', PROFILE = process.env.QA_PROFILE || '';
 const LIMITS = { warmRows: 1200, warmOrb: 1000, taskBeforeRows: 250, warmLastTask: 3000, deployRows: 2500, deployExtra: 15 };
 // The files the "next release" changes: a small release, as most are (scripts and a stylesheet of the phone page).
 const CHANGED = ['app-pinch.js', 'core/browser-boundary.js', 'core/os-update-flow.js', 'core/os-updates.js', 'core/phone-sections.css'];
@@ -40,6 +42,7 @@ function serve() {
     const u = new URL(q.url, 'http://box'), p = u.pathname;
     const send = (status, type, body, cache = 'no-cache') => { r.writeHead(status, { 'content-type': type, 'cache-control': cache }); r.end(body); };
     const json = body => send(200, 'application/json', JSON.stringify(body), 'no-store');
+    if (state.down) return q.socket.destroy(); // out of reach
     if (!p.startsWith(prefix)) {
       if (!['GET', 'HEAD'].includes(q.method)) return json({});
       if (p === '/wizard/hermes/api/sessions') {
@@ -51,19 +54,19 @@ function serve() {
       return json(body);
     }
     if (p === prefix + 'installed-apps.json') return json({ apps: [] });
-    const rel = decodeURIComponent(p.slice(prefix.length)) || 'index.html', abs = path.resolve(state.web, rel);
+    const rel = decodeURIComponent(p.slice(prefix.length)) || 'index.html', web = state.oldWorker && !u.search && /^(?:sw|core\/offline-(?:sw|session-config))\.js$/.test(rel) ? state.oldWorker : state.web, abs = path.resolve(web, rel);
     state.hits.push(rel + u.search);
     if (state.delay) await nap(state.delay);
-    if (!abs.startsWith(state.web + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return send(404, 'text/plain', 'none', 'no-store');
+    if (!abs.startsWith(web + path.sep) || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) return send(404, 'text/plain', 'none', 'no-store');
     send(200, TYPES[abs.split('.').pop()] || 'application/octet-stream', fs.readFileSync(abs)); // no ETag, as the Agent Service
   });
   return new Promise(done => server.listen(0, '127.0.0.1', () => done({ state, origin: 'http://127.0.0.1:' + server.address().port,
     down: () => new Promise(r => { server.close(r); server.closeAllConnections(); }) })));
 }
 // What the image build does to web/ (Dockerfile): placeholders, the stamp, the version file.
-function release(dir, edit) {
-  fs.cpSync(WEB, dir, { recursive: true }); edit?.(dir);
-  execFileSync('sh', [path.join(TOOLS, 'stamp-assets.sh'), dir]);
+function release(dir, edit, web = WEB, tools = TOOLS) {
+  fs.cpSync(web, dir, { recursive: true }); edit?.(dir);
+  execFileSync('sh', [path.join(tools, 'stamp-assets.sh'), dir]);
   for (const f of ['data.js', 'summaries.js']) if (!fs.existsSync(path.join(dir, f))) fs.writeFileSync(path.join(dir, f), '// empty\n');
   fs.writeFileSync(path.join(dir, 'ux-version.txt'), (edit ? 'b' : 'a').repeat(40));
 }
@@ -73,6 +76,7 @@ function probe() {
   if (window !== top) return;
   const seed = { 'wos.shell': 'phone', 'wos.coached': 'true', 'wos.tour.v1': 'true', 'wos.tour.done': '1', 'wos.welcome.v1': 'done' };
   for (const [k, v] of Object.entries(seed)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+  navigator.serviceWorker?.addEventListener('controllerchange', () => { window.__workers = (window.__workers || 0) + 1; });
   const Q = window.__qa = { rows: 0, orb: 0, tasks: [], swaps: 0 };
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) Q.tasks.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (_) {}
   const seen = el => { const b = el.getBoundingClientRect(); if (b.width < 40 || b.height < 20 || b.top < 0 || b.bottom > innerHeight + 8 || b.left < 0 || b.left >= innerWidth) return false; return el.checkVisibility ? el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true; };
@@ -162,7 +166,33 @@ const summary = (name, list) => {
       ok(got.bytes > 16000 && !got.error && !errors.length, `${name}: a meeting records from the prepared files`, JSON.stringify({ ...got, errors })); await ctx.close();
     }
 
-    const cold = [], warm = [], deploy = [], after = [], timed = ONLY.some(x => x !== 'record');
+    if (ONLY.includes('update') && process.env.QA_FROM) {
+      const from = path.join(tmp, 'from'); release(from, null, process.env.QA_FROM, path.join(process.env.QA_FROM, '../tools'));
+      box.state.web = from; const v = await visit(); await v.page.goto(home, { waitUntil: 'commit' }); await ready(v.page); await settle(v.page);
+      const saved = () => v.page.evaluate(async () => { const c = await caches.open('wos-shell-v1'), need = [...document.querySelectorAll('script[src],link[rel="stylesheet"][href]')].map(x => x.src || x.href).filter(u => u.startsWith(new URL('./', location.href).href) && u.includes('?v=')); let missing = 0; for (const u of need) if (!await c.match(u)) missing++; return { kept: (await c.keys()).length, need: need.length, missing }; });
+      const start = async () => {
+        await v.cdp.send('Network.clearBrowserCache'); box.state.down = true;
+        await v.page.goto('about:blank'); await v.page.goto(home, { waitUntil: 'commit' }).catch(() => {});
+        const rows = await v.page.waitForFunction(() => window.__qa?.rows > 0 && !!window.WizLive, null, { timeout: 30000 }).then(() => true, () => false);
+        box.state.down = false; return rows;
+      };
+      // First the old worker by itself (the box still answers with its files), as it may be for a while; then the new one.
+      const before = await saved(); box.state.web = A; box.state.oldWorker = from;
+      await reload(v); await settle(v.page); const mid = await saved();
+      ok(!mid.missing && mid.kept >= before.kept, 'an update under the old worker keeps every file the new page needs', JSON.stringify({ before, mid }));
+      ok(await start(), 'updated, the old worker still there: out of reach, the chats are shown');
+      if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await v.page.screenshot({ path: path.join(OUT, 'offline-old-worker.png') }); }
+      box.state.oldWorker = ''; await v.page.goto(home, { waitUntil: 'commit' }); await ready(v.page);
+      // Asked for on load; Chrome lets it take over once the old one has no request open, within five minutes.
+      const next = () => v.page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return window.__workers ? 'took over' : r.waiting ? 'waiting' : r.installing ? 'installing' : ''; });
+      let state = ''; for (let i = 0; i < 40 && state !== 'took over'; i++) { state = await next(); await nap(500); }
+      ok(state, 'the new worker is fetched while the page is open', state); await settle(v.page); const end = await saved();
+      ok(!end.missing, 'and still every file is saved', JSON.stringify(end)); ok(await start(), 'out of reach again, the chats are shown');
+      if (OUT) await v.page.screenshot({ path: path.join(OUT, 'offline-new-worker.png') });
+      await v.ctx.close();
+    }
+
+    const cold = [], warm = [], deploy = [], after = [], timed = ONLY.some(x => x !== 'record' && x !== 'update');
     for (let i = 0; timed && i < RUNS; i++) {
       box.state.web = A; box.state.delay = 0; box.state.hits = [];
       const v = await visit();
