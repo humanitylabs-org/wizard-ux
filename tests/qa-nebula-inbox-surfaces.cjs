@@ -5,12 +5,13 @@
 // Needs you chat, a saved Draft, a running send in Sent, and a folder (Trip). In Nebula the Inbox and the Trip
 // folder measure:
 //   header  = Base #05030C;   window behind the rows = #0C081A at 82% over Base (pixel #0B0717);
-//   read row = #100B21;       unread row (ch-ib-cu, also the unread Needs you one and an alert group) = #201A34 (the softer
-//   plum of wizard-ux#3338, on for everyone); unread titles bold.
+//   read row = #120C26 at its top;  unread row (ch-ib-cu, also the unread Needs you one and an alert group) = #1B1533 on
+//   the phone, #1F1939 on the desktop (separate chat rows, wizard-ux#3477, on for everyone); unread titles bold.
 // Selected (desktop) and Draft rows stay distinct from both fills; Needs you keeps its status dot.
 // Unchanged controls: Sent still shows its running row; Inbox in obsidian-light and grove, and Nebula with a worn
 // Look, never paint the Nebula fills. QA_OUT keeps screenshots + report.json.
-// QA_PART=open-chat checks only the open chat's bar and fill (wizard-ux#3424), see openChatPart below.
+// QA_PART=open-chat checks only the open chat's bar and fill (wizard-ux#3424), see openChatPart below: #281E42 in the AI
+// apps Inbox, #312451 in Desks.
 // QA_PLAYWRIGHT=<playwright> node tests/qa-nebula-inbox-surfaces.cjs
 const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
@@ -20,7 +21,8 @@ const repo = path.resolve(__dirname, '..'), origin = 'https://nebula-inbox-3146.
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'nebula-inbox-evidence');
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 6e4;
-const UNREAD = '#201a34', UNREAD_RGB = [32, 26, 52];
+const READ = '#120c26', UNREAD = { phone: '#1b1533', desktop: '#1f1939' }, OPEN = '#281e42';
+const rgbOf = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)), like = (a, b) => dist(rgbOf(a), rgbOf(b)) <= 3;
 const CHANNELS = [{ id: 'trip', agent: 'hermes', name: '✈️ Trip', order: 0, createdAt: iso(now - 8e8), archived: false, pinned: false }];
 const AGENTS = [{ id: 'hermes', label: 'Wizard', harness: 'hermes', privacy: 'standard', is_default: true, status: 'running', appearance: { glyph: 'a', hue: 260 } }];
 const T = {
@@ -120,7 +122,7 @@ const measure = async page => {
     const vis = [...document.querySelectorAll('.ch-list')].filter(n => n.getClientRects().length), L = vis.find(n => n.querySelector('.ch-sec.ch-ib-tag')) || vis[0], box = n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
     const bar = L.querySelector(':scope > .ch-tbar') || L.closest('.aad-feed')?.parentElement?.querySelector(':scope > .aad-ctop'), wraps = [...L.querySelectorAll('.ch-ib-wrap')].filter(n => n.getClientRects().length);
     const rows = wraps.map(w => { const row = w.querySelector(':scope > .ch-row'), g = getComputedStyle(w); return { id: row?.dataset.chopen || row?.dataset.chsentthread || (w.classList.contains('ch-al-wrap') ? 'alerts' : ''), u: w.classList.contains('ch-ib-cu'), needs: !!row?.classList.contains('needs'), cur: w.classList.contains('cur'),
-      box: box(w), wrapBg: g.backgroundColor, rowBg: row && getComputedStyle(row).backgroundColor, weight: row?.querySelector('.ch-ib-t') && getComputedStyle(row.querySelector('.ch-ib-t')).fontWeight,
+      box: box(w), wrapBg: g.backgroundColor, wrapImg: g.backgroundImage, rowBg: row && getComputedStyle(row).backgroundColor, weight: row?.querySelector('.ch-ib-t') && getComputedStyle(row.querySelector('.ch-ib-t')).fontWeight,
       dot: (d => d && getComputedStyle(d).backgroundColor)(row?.querySelector('.ch-ib-mk .ch-chan-dot, .ch-ib-mk span')) }; });
     const sec = wraps[0]?.closest('.ch-sec-b'), last = wraps.at(-1), lb = box(L), sb = sec && box(sec);
     const draft = L.querySelector('.ch-draft > .ch-row');
@@ -132,9 +134,9 @@ const measure = async page => {
   const add = (k, p) => { at.push(k); pts.push(p); };
   if (t.bar) add('header', [t.bar.x + 3, t.bar.y + 3]);
   // the window: under the last row inside the list (empty list area), else beside the rows
-  if (t.below + 24 < t.list.b - 110) add('window', [t.list.x + t.list.w / 2, t.below + 16]);
+  if (t.below + 24 < t.list.b - 150) add('window', [t.list.x + t.list.w / 2, t.below + 16]);
   else if (t.sec && t.sec.x - t.list.x >= 4) add('window', [t.list.x + 2, t.sec.y + 20]);
-  for (const r of t.rows) add('row:' + r.id, [r.box.r - 24, r.box.b - 6]);
+  for (const r of t.rows) add('row:' + r.id, [r.box.r - 24, r.box.y + 1.5]); // a row's named colour is its top
   if (t.draft) add('draft', [t.draft.x + 4, t.draft.y + t.draft.h / 2]);
   const px = await pixels(page, pts);
   t.px = Object.fromEntries(at.map((k, i) => [k, hex(px[i])]));
@@ -180,7 +182,7 @@ async function openRow(page) {
     if (!r) return { ids, outside, where };
     const cy = Math.round(r.top + r.height / 2), fill = A.at(r.left + 7, cy), bar = A.at(r.left + 4, cy);
     const xs = [], ys = []; for (let i = 0; i < 12; i++) if (same(A.at(r.left + i, cy), bar)) xs.push(i);
-    for (let j = 8; j < r.height - 8; j++) if (!same(A.at(r.left + 4, r.top + j), fill)) ys.push(j);
+    for (let j = 8; j < r.height - 8; j++) if (!same(A.at(r.left + 4, r.top + j), A.at(r.left + 7, r.top + j))) ys.push(j); // (a row's fill may shade from top to bottom)
     const av = bars[0].querySelector('.ch-ib-av'), a = av?.getBoundingClientRect();
     const row = bars[0].querySelector(':scope > .ch-row');
     return { ids, outside, where, fill, offFill: B.at(r.left + 7, cy), bar, xs, ys, h: r.height, rim: a && A.at(a.left, a.top + a.height / 2), offRim: a && B.at(a.left, a.top + a.height / 2),
@@ -208,8 +210,10 @@ async function openChatPart(browser) {
       };
       await page.screenshot({ path: path.join(out, `${stem}-none.png`) });
       await go('t4'); const a = await check('t4', 'inbox');
-      for (const o of a.others.filter(o => o.u)) assert.ok(dist(a.fill, o.px) >= 24, 'the open fill is clear of the unread one: ' + hx(a.fill) + ' / ' + hx(o.px));
-      if (skin === 'nebula') { assert.ok(dist(a.bar, rgb('#b99bff')) <= 2, 'lavender ' + hx(a.bar)); assert.ok(dist(a.fill, rgb('#312451')) <= 2, 'plum ' + hx(a.fill)); }
+      // the AI apps Inbox draws separate rows (wizard-ux#3477): its open fill is #281E42 at the top, shading down
+      const cards = view === 'ai-apps' && skin === 'nebula';
+      for (const o of a.others.filter(o => o.u)) assert.ok(dist(a.fill, o.px) >= (cards ? 8 : 24), 'the open fill is clear of the unread one: ' + hx(a.fill) + ' / ' + hx(o.px));
+      if (skin === 'nebula') { assert.ok(dist(a.bar, rgb('#b99bff')) <= 2, 'lavender ' + hx(a.bar)); assert.ok(dist(a.fill, rgb(cards ? OPEN : '#312451')) <= (cards ? 5 : 2), 'plum ' + hx(a.fill)); }
       if (view === 'ai-apps') assert.ok(dist(a.rim, a.fill) > dist(a.offRim, a.offFill), 'the rim stands out a little more');
       // hover and keyboard focus on another row leave the bar where it is
       await vis(page, '[data-chopen="t5"]').hover(); await vis(page, '[data-chopen="t6"]').focus(); await nap(300);
@@ -237,7 +241,8 @@ async function openChatPart(browser) {
   return report;
 }
 const SIZES = [['phone', +(process.env.QA_PHONE_W || 393), 852], ['desktop', 1440, 900], ['desktop', 900, 800]];
-const ROLES = ['#100b21', '#201a34'];
+// the Nebula row fills (their tops): no other skin, list or worn Look paints them
+const ROLES = [READ, UNREAD.phone, UNREAD.desktop, OPEN];
 
 module.exports = { open, pixels, tapAt, toFolder, hex, dist, contrast, T, SEEN, AGENTS, ROUTED, out, iso, now };
 if (require.main === module) (async () => {
@@ -282,10 +287,10 @@ if (require.main === module) (async () => {
           const m = await measure(page);
           e.row = m.px['row:t2']; e.unread = m.px['row:t1'];
           // iOS keeps :hover on the last tapped row; hold a pointer there to stand in for it
-          const b = await page.locator(sel).filter({ visible: true }).first().boundingBox(), at = [b.x + b.width - 24, b.y + b.height - 6];
+          const b = await page.locator(sel).filter({ visible: true }).first().boundingBox(), at = [b.x + b.width - 24, b.y + 1.5];
           await page.mouse.move(...at); await nap(400);
-          assert.equal(hex((await pixels(page, [at]))[0]), '#100b21', 'a read row under a stuck :hover keeps its normal fill');
-          assert.equal(e.row, '#100b21', 'the tapped read row is back to Panel'); assert.equal(e.unread, UNREAD, 'the unread row keeps its fill');
+          const stuck = hex((await pixels(page, [at]))[0]); assert.ok(like(stuck, READ), 'a read row under a stuck :hover keeps its normal fill: ' + stuck);
+          assert.ok(like(e.row, READ), 'the tapped read row is back to its fill: ' + e.row); assert.ok(like(e.unread, UNREAD.phone), 'the unread row keeps its fill: ' + e.unread);
         } else {
           const p = await center(page, sel); await page.mouse.move(p.x, p.y); await nap(400);
           assert.notEqual(await page.locator(sel).filter({ visible: true }).first().evaluate(n => getComputedStyle(n).backgroundColor), 'rgba(0, 0, 0, 0)', 'a mouse still gets the hover tint');
@@ -296,15 +301,15 @@ if (require.main === module) (async () => {
         await page.locator('.ch-list .ch-al-wrap').filter({ visible: true }).first().waitFor({ timeout: 10000 });
         const m = await measure(page); await page.screenshot({ path: path.join(out, `${e.stem}.png`) }); e.alerts = m.px['row:alerts'];
         assert.equal(m.rows.filter(x => x.id === 'alerts').length, 1, 'one group row');
-        assert.equal(e.alerts, UNREAD, 'alert group = unread fill'); assert.equal(m.px['row:t1'], UNREAD, 'unread chat = the same fill');
+        assert.ok(like(e.alerts, UNREAD[shell]), 'alert group = unread fill: ' + e.alerts); assert.ok(like(m.px['row:t1'], UNREAD[shell]), 'unread chat = the same fill: ' + m.px['row:t1']);
         if (phone) return;
-        const row = page.locator('.ch-list [data-chopen="t1"]').filter({ visible: true }).first(), b = await row.boundingBox(), at = [b.x + b.width - 24, b.y + b.height - 6];
+        const row = page.locator('.ch-list [data-chopen="t1"]').filter({ visible: true }).first(), b = await row.boundingBox(), at = [b.x + b.width - 24, b.y + 1.5];
         const px = async () => hex((await pixels(page, [at]))[0]);
         await page.mouse.move(b.x + 80, b.y + b.height / 2); await nap(400); e.hover = await px();
         await page.mouse.down(); await nap(250); e.press = await px(); await page.mouse.move(W - 4, H / 2); await page.mouse.up(); await nap(300);
         await row.focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); await nap(300);
         e.focus = await row.evaluate(n => { const g = getComputedStyle(n); return { on: document.activeElement === n, ring: n.matches(':focus-visible'), outline: g.outline, shadow: g.boxShadow }; });
-        assert.ok(new Set([UNREAD, e.hover, e.press]).size === 3, 'hover and press each still show: ' + JSON.stringify(e));
+        assert.ok(new Set([m.px['row:t1'], e.hover, e.press]).size === 3, 'hover and press each still show: ' + JSON.stringify(e));
         assert.ok(e.focus.on && e.focus.ring && !/ 0px$|none/.test(e.focus.outline), 'keyboard focus ring: ' + JSON.stringify(e.focus));
       });
       for (const skin of ['obsidian-light', 'grove']) {
@@ -323,27 +328,26 @@ if (require.main === module) (async () => {
         const plain = t.rows.filter(r => !r.cur);
         const read = plain.filter(r => !r.u), unread = plain.filter(r => r.u);
         assert.ok(read.length >= 1 && unread.length >= 1, 'both kinds of rows: ' + JSON.stringify(t.rows.map(r => [r.id, r.u])));
-        for (const r of read) { assert.equal(t.px['row:' + r.id], '#100b21', `read row ${r.id} = Panel`); assert.ok(+r.weight < 600, `read ${r.id} not bold`); }
-        for (const r of unread) { assert.equal(t.px['row:' + r.id], UNREAD, `unread row ${r.id} = unread fill`); assert.ok(+r.weight >= 600, `unread ${r.id} bold`); }
+        for (const r of read) { assert.ok(like(t.px['row:' + r.id], READ), `read row ${r.id}: ${t.px['row:' + r.id]}`); assert.ok(+r.weight < 600, `read ${r.id} not bold`); }
+        for (const r of unread) { assert.ok(like(t.px['row:' + r.id], UNREAD[shell]), `unread row ${r.id}: ${t.px['row:' + r.id]}`); assert.ok(+r.weight >= 600, `unread ${r.id} bold`); }
         if (where === 'inbox') {
           const n3 = t.rows.find(r => r.id === 't3'), n5 = t.rows.find(r => r.id === 't5');
-          assert.ok(n3?.u && n3.needs, 'the unread Needs you row is ch-ib-cu'); assert.equal(t.px['row:t3'], UNREAD, 'unread Needs you = unread fill');
-          if (n5 && !n5.cur) assert.equal(t.px['row:t5'], '#100b21', 'read Needs you = Panel');
+          assert.ok(n3?.u && n3.needs, 'the unread Needs you row is ch-ib-cu'); assert.ok(like(t.px['row:t3'], UNREAD[shell]), 'unread Needs you = unread fill: ' + t.px['row:t3']);
+          if (n5 && !n5.cur) assert.ok(like(t.px['row:t5'], READ), 'read Needs you: ' + t.px['row:t5']);
           assert.ok(n3.dot, 'Needs you keeps a status dot colour');
-          if (t.draft) { const d = t.px.draft, hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)); e.draft = d; assert.ok(dist(hx(d), [16, 11, 33]) >= 12 && dist(hx(d), UNREAD_RGB) >= 8, 'Draft stays distinct: ' + d); }
+          if (t.draft) { const d = t.px.draft, hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16)); e.draft = d; assert.ok(dist(hx(d), [16, 11, 33]) >= 12 && dist(hx(d), rgbOf(UNREAD[shell])) >= 8, 'Draft stays distinct: ' + d); }
           if (!phone) { const cur = t.rows.find(r => r.cur); assert.ok(cur, 'a selected row'); e.sel = t.px['row:' + cur.id]; const hx = h => h.slice(1).match(/../g).map(x => parseInt(x, 16));
-            assert.ok(dist(hx(e.sel), [16, 11, 33]) >= 8 && dist(hx(e.sel), UNREAD_RGB) >= 4, 'selected stays distinct: ' + e.sel);
-            assert.equal(e.sel, '#221a39', 'the selected read row keeps its own wash'); assert.ok(+cur.weight < 600, 'and its regular title'); }
+            assert.ok(like(e.sel, OPEN), 'the open read row wears the open fill: ' + e.sel); assert.ok(+cur.weight < 600, 'and its regular title'); }
         }
       });
       ok(`${shell}-${W}-look-unchanged`, 'a worn Look: no Nebula role colours', () => {
         const t = nebula?.look; assert.ok(t, 'measured');
-        for (const r of t.rows) { const px = hex((r.wrapBg.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number)); assert.ok(!ROLES.includes(px), 'a worn Look does not paint the Nebula fills: ' + px); }
+        for (const r of t.rows) { assert.equal(r.wrapImg, 'none', 'a worn Look does not paint the Nebula fills: ' + r.wrapImg); }
       });
       ok(`${shell}-${W}-sent-unchanged`, 'Sent: still shows its running row, no Nebula row fills', () => {
         const t = by(`${shell}-${W}-nebula-sent`)?.sent; assert.ok(t, 'measured');
         assert.ok(t.rows.length >= 1, 'Sent shows its row');
-        for (const r of t.rows) assert.ok(!ROLES.includes(hex((r.wrapBg.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number))), 'Sent rows keep their own look: ' + r.wrapBg);
+        for (const r of t.rows) assert.equal(r.wrapImg, 'none', 'Sent rows keep their own look: ' + r.wrapImg);
       });
       for (const skin of ['obsidian-light', 'grove']) ok(`${shell}-${W}-${skin}-unchanged`, 'other skin: no Nebula role colours in the Inbox', () => {
         const t = by(`${shell}-${W}-${skin}`)?.inbox; assert.ok(t, 'measured');
