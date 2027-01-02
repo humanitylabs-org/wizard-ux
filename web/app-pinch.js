@@ -145,7 +145,51 @@ window.WizCore.appParts.pinch = function ({ $, appVars, deskOf, device, menuEl, 
     if (on && !typingT) { typingT = setInterval(typingCheck, 400); typingCheck(); }
     else if (!on && typingT) { clearInterval(typingT); typingT = 0; }
   };
-  if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); }).observe(device, { attributes: true, attributeFilter: ['class'] });
+  /* The keyboard is up for a field in an app (wizard-ux issue 3454): .app-typing takes the app's view switcher and the
+   * phone bar away and the app reaches the keyboard (core/phone-sections.css), in every layout. The keyboard is a real
+   * height drop, never focus alone: a field keeps its focus after the keyboard is dismissed, and a hardware keyboard takes
+   * no height. Only events, no timer while idle (issue 2331). A recording always has the bar, and a press on the shell
+   * moves nothing until it is over. */
+  const KB_MIN = 120; // px: more than a browser's own bars take
+  const KEYLESS = /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/;
+  let fullH = 0, atW = 0, kbUp = false, shortT = 0, heldT = 0;
+  // true: a field in the app in front; false: the app in front, no field; null: focus is elsewhere.
+  const appField = () => {
+    let a = document.activeElement;
+    if (a?.tagName !== 'IFRAME' || !a.closest('.win')) return null;
+    const B = window.WizBrowserBoundary;
+    if (B?.enabled === true && B.owns?.(a)) return B.fieldState?.(a)?.typing === true;
+    try { while (a?.tagName === 'IFRAME' || a?.shadowRoot?.activeElement) a = a.tagName === 'IFRAME' ? a.contentDocument?.activeElement : a.shadowRoot.activeElement; } catch (e) { return false; }
+    return !!a && (a.tagName === 'TEXTAREA' || !!a.isContentEditable || (a.tagName === 'INPUT' && !KEYLESS.test(a.type)));
+  };
+  const appTypingSync = () => {
+    const was = device.classList.contains('app-typing'), f = appField();
+    // Between two fields the app reports none for a moment: what is up stays up until the keyboard closes.
+    const on = kbUp && (f === true || (f === false && was)) && (device.dataset.voice || 'idle') === 'idle';
+    clearTimeout(heldT);
+    if (on === was) return;
+    if (pressed) { heldT = setTimeout(appTypingSync, 400); return; }
+    device.classList.toggle('app-typing', on);
+  };
+  const noField = () => !appField() && !device.classList.contains('app-typing') && !document.activeElement?.matches?.('input, textarea, [contenteditable]');
+  const measure = () => {
+    const vv = window.visualViewport, w = window.innerWidth, h = Math.round(Math.min(window.innerHeight, vv ? vv.height * vv.scale : Infinity));
+    if (!(h > 0)) return;
+    // Turned with the keyboard up: the full height is the old width less what the system's bars took; else start over.
+    if (w !== atW) { fullH = kbUp && Math.max(w, atW) > 1.2 * Math.min(w, atW) ? atW - (w - fullH) : h; atW = w; }
+    fullH = Math.max(fullH, h); kbUp = fullH - h > KB_MIN;
+    clearTimeout(shortT);
+    // Shorter with no field anywhere (split screen): that is the full height now.
+    if (kbUp && noField()) shortT = setTimeout(() => { if (kbUp && noField()) { fullH = h; kbUp = false; } }, 1000);
+    appTypingSync();
+  };
+  const appTypingLater = () => { if (kbUp) setTimeout(appTypingSync, 0); };
+  // Capturing: the bar is back before the shell's own resize listeners measure it.
+  window.addEventListener('resize', measure, true); window.visualViewport?.addEventListener('resize', measure);
+  window.addEventListener('blur', appTypingLater); document.addEventListener('focusin', appTypingLater); // focus moved into an app's frame, or out of it
+  try { window.WizBrowserBoundary?.onField?.(appTypingLater); } catch (e) {}
+  measure();
+  if (typeof MutationObserver === 'function') new MutationObserver(() => { pillSync(); typingSync(); if (kbUp) appTypingSync(); }).observe(device, { attributes: true, attributeFilter: ['class', 'data-voice'] });
   else typingT = setInterval(typingCheck, 400);
   document.addEventListener('focusin', e => { if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) typingCheck(); });
   for (const t of ['pointerdown', 'pointerup', 'pointercancel']) window.addEventListener(t, () => { pressed = t === 'pointerdown'; }, true);

@@ -18,6 +18,7 @@
  *    the field did not change in between, release() lets it go.
  *  - field.focus: the app says (a boolean, nothing else) whether a text field has focus, so the shell's dictation
  *    (core/focused-field.js) can offer the orb for a sandboxed app; fieldState(frame) and onField(fn) expose it.
+ *    `typing`, a second boolean: a field that opens the on-screen keyboard, also one dictation can't fill (issue 3454).
  *  - orb.spot / orb.lift (wizard-ux issue 2372): orbSpot(frame, box) tells the app where the shell's orb rests over its
  *    window (a box in the window's own coordinates); the app answers how far up (px) the orb must move to leave its own
  *    controls there tappable and whether it steps aside at the end of a list (a number and a yes/no, nothing else),
@@ -285,7 +286,7 @@
     for (const [id, wait] of pending) if (wait.st === st) { clearTimeout(wait.timer); pending.delete(id); wait.resolve({ status: 'stale' }); }
     st.channel = newChannel(); st.ready = false; clearTimeout(st.still); st.still = 0; st.moving = false; st.href = ''; st.backPending = false; st.inflight = 0; st.netInflight = 0; st.appKeys = [];
     // A new document: whatever field it had focused is gone, and old dictation seals no longer match (gen).
-    st.gen = (st.gen || 0) + 1; if (st.field) { st.field = false; fieldChanged(); }
+    st.gen = (st.gen || 0) + 1; if (st.field || st.typing) { st.field = st.typing = false; fieldChanged(); }
     if (st.orbLift || st.orbAside) { st.orbLift = 0; st.orbAside = false; orbChanged(st.frame); } // a new document says it again
     themedWin(st.frame)?.classList.remove('wz-themed');
     // Whatever the old document put in its window (title-bar tools) goes with it; the client sends it again.
@@ -364,7 +365,7 @@
     if (frame?.tagName === 'IFRAME' && !frame.hasAttribute('sandbox') && !frame.hasAttribute('srcdoc')) return guard(frame);
     if (!opaqueFrame(frame)) return () => {};
     const had = sessions.get(frame); if (had) { if (homeOk(home)) had.home = home; return had.detach; }
-    const st = { frame, channel: newChannel(), ready: false, appearance: null, backPending: false, field: false, gen: 0,
+    const st = { frame, channel: newChannel(), ready: false, appearance: null, backPending: false, field: false, typing: false, gen: 0,
       home: homeOk(home) ? home : '' };
     // `took`: the backend calls (net.fetch) the old channel accepted and has not answered. One the page sent that is
     // not listed never reached the app's server (it came on a channel this load had already ended), so the page sends it
@@ -450,7 +451,7 @@
     if (d.op === 'field.focus') {
       // Every report repaints: focus coming back into the frame from the shell changes nothing here but the shell's
       // own focus, which the shell cannot observe inside the frame.
-      st.field = d.editable === true; fieldChanged();
+      st.field = d.editable === true; st.typing = d.typing === true; fieldChanged();
       return;
     }
     if (d.op === 'orb.lift') {
@@ -892,7 +893,7 @@
     },
     // Dictation: whether the app reported a focused text field (never which one, never its text), and the document
     // generation a seal belongs to. null = not attached or not ready.
-    fieldState(frame) { const st = sessions.get(frame); return connected(st) && st.ready ? Object.freeze({ focused: st.field, gen: st.gen }) : null; },
+    fieldState(frame) { const st = sessions.get(frame); return connected(st) && st.ready ? Object.freeze({ focused: st.field, typing: st.typing, gen: st.gen }) : null; },
     onField(fn) { if (typeof fn !== 'function') return () => {}; fieldListeners.add(fn); return () => fieldListeners.delete(fn); },
     // The orb over an app window (wizard-ux issue 2372): where it rests (null: no orb there), and how far up the app
     // asked it to move so none of its own controls sit under it. onOrbLift(fn) gets the frame when that changes.
