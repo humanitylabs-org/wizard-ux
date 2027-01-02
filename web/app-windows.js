@@ -15,7 +15,7 @@ window.WizCore.appParts.windows = function ({ $, $$, agentApp, agentWin, APP, ap
     if (!w) return '';
     if (w.app === 'chats' && !w.thread) { const title = CHATS.listTitle?.(w); if (title) return title; }
     if (agentWin(w) && !w.thread) return `${agentApp(w).name} · Chats`;
-    if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (window.WizCore.projectTitle?.(w.thread) || LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';
+    if (w.app === 'chats') return w.thread === '__new__' ? 'New chat' : w.thread ? (LIVE?.session(w.thread)?.title || OUTBOX?.forThread(w.thread)[0]?.title || 'Thread') : 'Chats';
     return winApp(w).name;
   }
   function deskTitle(i) {

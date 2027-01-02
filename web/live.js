@@ -698,8 +698,7 @@
   function addSynthetic(list, agent = '') {
     unShown(list); showReplied(list, agent);
     for (const [sid, p] of PEND) {
-      // (a chat started in a project was made before its first message, which is then a reply: the same row, issue 3317; once saved, as the tap names no agent)
-      if ((p.kind !== 'new' && (String(p.key).startsWith('tap:') || !globalThis.WizCore?.projectNew?.(sid))) || (p.agent || '') !== agent) continue;
+      if (p.kind !== 'new' || (p.agent || '') !== agent) continue;
       if (list.some(s => s.id === sid)) continue;
       const at = new Date(p.at).toISOString();
       const s = { id: sid, runtime: 'direct', title: (p.text || 'New chat').slice(0, 60), status: 'submitting', updatedAt: at, preview: p.text, previewRole: 'user', source: 'wizard-mobile', optimistic: true, synthetic: true, agent };
@@ -1278,7 +1277,7 @@
       return Math.max(at, C.at() || 0);
     },
     // The non-default agent a thread is pinned to, or '' for the main agent.
-    agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id) || globalThis.WizCore?.projectAgent?.(id); return a && otherAgent(a) ? a : ''; }, // (projectAgent: a chat made in a project, listed only once written in, also after a reload; issue 3317)
+    agentOf(id) { if (!id || id === '__new__') return ''; const a = AGENT_OF.get(id); return a && otherAgent(a) ? a : ''; },
     pinAgent(id, agent) { if (id && agent && otherAgent(agent)) AGENT_OF.set(id, agent); },
     // ids, or the row objects themselves: a caller holding the row a window shows (a routed thread that shares its
     // id with a main one) marks that row, never the id-first main match.
@@ -1606,7 +1605,7 @@
       // A detail read asked before the main list's last read is older than the row (wizard-ux issue 2017: a slow box
       // answered the detail he opened before replying after the list already showed his reply running): its status
       // must not put the row back to how it was before the reply.
-      const run = s.status && !(!agent && (this.listAskedAt || 0) > askedAt) ? { queueReason: s.queueReason, status: s.status } : {};
+      const run = s.status && !(!agent && (this.listAskedAt || 0) > askedAt) ? { queueReason: s.queueReason, status: s.status, failedModel: s.failedModel } : {};
       if (i >= 0) list[i] = { ...list[i], title: s.title, request: s.request, retryRunId: s.retryRunId, ...run, safeError: s.safeError, reconnect: s.reconnect, renames: s.renames, detailNeeded: false,
         // A read that names no provider never wipes the one the row already has for the same model (wizard-ux issue 1973).
         ...(s.model ? { model: s.model, provider: s.provider || (list[i].model === s.model ? list[i].provider || '' : ''), modelLockAt: s.modelLockAt || (list[i].model === s.model ? list[i].modelLockAt || 0 : 0) } : {}) };
@@ -2076,10 +2075,6 @@
     const c = TC.get(id); if (c && c.rev === revOf(s) && !WORKING.has(s.status)) return;
     bgRead(id).catch(() => {});
   };
-  // A peek at a held row (wizard-ux issue 3181): the thread's messages without opening it. Joins the background read
-  // LIVE.warm started on the press (or starts one) and never claims it, so the thread's own open still reads as today;
-  // a read only: nothing here touches thread-seen.
-  L.peekMessages = id => id ? bgRead(id) : Promise.resolve(null);
   // Main threads as ever, plus up to PF_AGENTS of the standard agents' (issue 3360: Philosopher's Ready threads had a copy
   // only once opened by hand). 16 + PF_AGENTS + TC_OPENED = TC_MAX, so these reads never evict each other.
   const PF_AGENTS = 8;

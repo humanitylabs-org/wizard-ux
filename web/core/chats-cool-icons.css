@@ -36,7 +36,7 @@ html:root:root .ch-ib-av.ch-ib-subj {
 /* The glow (humanitylabs-org/wizard-ux#3385, Robert's approved mockup): one barely-there pass of the icon's own tint, so the
  * stroke reads crisp first; none on a light skin. This is the only rule for it: chat rows on the phone and the desktop,
  * project cards, and the pinned project cards in Inbox (they wear the chat rows' picture). */
-html:root:root :is(.ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti, .ch-ib-av.ch-ib-subj, .ch-pjc > .ch-pj-ic > .ch-ib-av) > svg.ch-ti-ic {
+html:root:root :is(.ch-list .ch-ib-wrap.ch-ti .ch-ib-av.ch-ib-ti, .ch-ib-av.ch-ib-subj) > svg.ch-ti-ic {
   filter: drop-shadow(0 0 1.25px light-dark(transparent, color-mix(in srgb, var(--ch-ib-tint, var(--ch-ti)) 13%, transparent)));
 }
 /* An untagged row's sender line in its disc's (new) tint. */

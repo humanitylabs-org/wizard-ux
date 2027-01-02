@@ -66,6 +66,17 @@ test('Reconnect: an existing Wizard with its AI signed out sees only Reconnect y
   }
 });
 
+// wizard-ux issue 3474 (Robert's #980): the owner of a Wizard that is set up can leave Reconnect; it returns on a later sign-out.
+test('Reconnect: Not now closes it until an AI was signed in again; a new Wizard has no Not now', async () => {
+  const box = fakeBox({ firstRun: false }), first = device(box); await first.boot();
+  assert.match(first.html(), /data-wl="not-now">Not now</); first.press('not-now'); assert.ok(!first.W.active);
+  const again = async () => { const d = device(box); for (const [k, v] of first.store) d.store.set(k, v); await d.boot(); first.store.clear(); for (const [k, v] of d.store) first.store.set(k, v); return !!d.W.active; };
+  assert.equal(await again(), false, 'a reload leaves the owner alone');
+  box.providers = [{ slug: 'anthropic', authenticated: true }]; assert.equal(await again(), false);
+  box.providers = [{ slug: 'anthropic', authenticated: false }]; assert.equal(await again(), true, 'signed out anew: it asks again');
+  const fresh = device(fakeBox()); await fresh.boot(); assert.ok(fresh.W.active); assert.doesNotMatch(fresh.html(), /Not now/);
+});
+
 test('Reconnect: a device that saved "ai" on an existing Wizard never reopens Pick a skin; a fresh Wizard still does', async () => {
   const old = device(fakeBox({ signedIn: true, firstRun: false }), { skins: skins() }); old.store.set('wos.welcome.v1', 'ai');
   await old.boot(); assert.ok(!old.W.active, 'reconnected on an older build: nothing');

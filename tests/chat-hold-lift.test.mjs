@@ -1,6 +1,6 @@
 // The lift that ends a hold on a chat list row never picks an action in the menu that opened under the finger (wizard-ux
 // issue 3356). The real gesture, row menu and click code over a small DOM; the browser run with real touches is
-// QA_PART=lift tests/qa-chat-row-peek.cjs.
+// QA_PART=lift tests/qa-chat-row-menu.cjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument } from './fixtures/mini-dom.mjs';
@@ -23,7 +23,7 @@ function page(kind) {
   const { out: acts } = runPart('web/core/chats-rowacts.js', 'chatsParts', 'rowacts', { chatVars, ...sheets, track: { querySelector: () => null }, LIVE: { warm() {} } }, ctx);
   const { out: swipe } = runPart('web/core/chats-swipe.js', 'chatsParts', 'swipe', { chatVars, CH: { w: {} }, ROW_MENU: acts.ROW_MENU, rowMenu: acts.rowMenu, LIVE: { warm() {}, session: () => null }, readGuard: () => ({ touches: new Set() }), openRowSheet: sheets.openRowSheet, vib() {} }, ctx);
   const pick = name => () => { picked.push(name); return true; }, only = (name, sel) => e => (e.target.closest(sel) ? pick(name)() : false);
-  const { out: bind } = runPart('web/core/chats-bind.js', 'chatsParts', 'bind', { chatVars, INC: null, PW: null, projects: null, H: { win: () => ({ id: 'w', thread: null }) }, W: { w: { id: 'w' } }, bindGestures: r => swipe.bindGestures(r), closeRowSheet() {},
+  const { out: bind } = runPart('web/core/chats-bind.js', 'chatsParts', 'bind', { chatVars, INC: null, PW: null, H: { win: () => ({ id: 'w', thread: null }) }, W: { w: { id: 'w' } }, bindGestures: r => swipe.bindGestures(r), closeRowSheet() {},
     sentClick: only('sent', '[data-rssentfix]'), channelClick: only('folder', '[data-rschpin]'), activityClick: only('task', '[data-rsrec]'), threadAct: pick('chat'), noteRowAct: pick('alert'), openRenameSheet: pick('rename') }, ctx);
   swipe.bindLate({ idOf: () => 'w', elOf: () => root }); bind.bind(root);
   const ev = (el, type, more = {}) => el.dispatchEvent({ type, bubbles: true, cancelable: true, button: 0, pointerType: 'touch', pointerId: 7, isTrusted: true, clientX: 200, clientY: 20, preventDefault() {}, ...more });

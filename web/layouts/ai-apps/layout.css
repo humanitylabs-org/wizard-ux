@@ -277,12 +277,6 @@ html[data-shell="phone"][data-layout="ai-apps"] :is(.aa-new, .aa-set, .aa-cancel
 /* the row menu (a long press): a card under the row, 48 px items, the filing action last */
 html[data-shell="phone"][data-layout="ai-apps"] .aa-menu-layer { position: absolute; inset: 0; z-index: 5; }
 html[data-shell="phone"][data-layout="ai-apps"] .aa-menu-scrim { position: absolute; inset: 0; }
-/* a chat row's peek (wizard-ux issue 3181): Chats' own card over the menu, both at the drawer's foot */
-html[data-shell="phone"][data-layout="ai-apps"] .aa-peek-stack { position: absolute; inset: 12px; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 8px; pointer-events: none; }
-html[data-shell="phone"][data-layout="ai-apps"] .aa-peek-stack > * { pointer-events: auto; }
-html[data-shell="phone"][data-layout="ai-apps"] .aa-peek { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 50%; }
-html[data-shell="phone"][data-layout="ai-apps"] .aa-peek > .ch-peek { flex: 1 1 auto; max-height: none; margin: 0; }
-html[data-shell="phone"][data-layout="ai-apps"] .aa-peek-stack > .aa-pop { position: static; flex: none; align-self: flex-end; }
 html[data-shell="phone"][data-layout="ai-apps"] .aa-pop {
   position: absolute; right: 12px; min-width: 196px; padding: 6px; box-sizing: border-box; border-radius: 18px;
   color: var(--aa-ink); background: var(--aa-canvas); box-shadow: inset 0 0 0 1px var(--aa-line), 0 12px 32px color-mix(in srgb, black 24%, transparent);
@@ -368,7 +362,7 @@ html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-
   background: linear-gradient(165deg, color-mix(in oklab, var(--c) 82%, white), var(--c) 55%, color-mix(in oklab, var(--c) 82%, black));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, black 8%, transparent), 0 2px 6px color-mix(in srgb, black 18%, transparent);
 }
-html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) :is(.ah-tile, .aa-tile):not(.is-logo):not(.is-plain) > .sgi:not(.sgb) {
+html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) :is(.ah-tile, .aa-tile):not(.is-logo):not(.is-plain) > .sgi {
   background: white !important; filter: drop-shadow(0 1px 1px color-mix(in srgb, black 28%, transparent)) !important;
 }
 html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .ah-tile.is-plain { background: color-mix(in srgb, white 82%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, black 10%, transparent), 0 2px 6px color-mix(in srgb, black 14%, transparent); }
@@ -443,7 +437,7 @@ html[data-shell="phone"][data-layout="ai-apps"] .ah-grid[data-drag] { touch-acti
 html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .vc-tile:not(.is-logo):not(.vc-tile-plus) {
   background: linear-gradient(165deg, color-mix(in oklab, var(--c) 82%, white), var(--c) 55%, color-mix(in oklab, var(--c) 82%, black));
 }
-html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .vc-tile:not(.is-logo):not(.vc-tile-plus) .sgi:not(.sgb) { background: white !important; filter: drop-shadow(0 1px 1px color-mix(in srgb, black 28%, transparent)) !important; }
+html[data-shell="phone"][data-layout="ai-apps"]:is([data-skin$="-light"], [data-skin="sepia"]) .vc-tile:not(.is-logo):not(.vc-tile-plus) .sgi { background: white !important; filter: drop-shadow(0 1px 1px color-mix(in srgb, black 28%, transparent)) !important; }
 
 /* round 18 item 3 (Miguel, 3 Nov 2026): Ready's order (the stock Chats Filter choice) on Ready's header in the drawer */
 html[data-shell="phone"][data-layout="ai-apps"] .aa-sech { display: flex; align-items: center; gap: 4px; }

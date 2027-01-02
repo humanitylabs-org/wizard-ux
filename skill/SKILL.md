@@ -41,10 +41,10 @@ Every screen, Settings page and feature switch of the Wizard interface (the phon
 - **Apps view**: Every open app has its own full-screen window, with a + sheet listing Open, Installed and Get more apps.
 - **Orb view**: A view where your apps float as satellites around the orb (phone Home and a desktop scene).
 - **Desktop top bar (Desks view)**: Left: Home and your desks (+ New desktop). Right: search (⌥Space, also ⌘K), Talk about this (⌥S), Tell the computer (⌥C), Dictate (⌥D), New voice chat (⌥V), the Inbox count (⌥I, opens Chats), Settings (⌥,), Keys guide (⌥/). The AI apps view has no top bar.
-- **Desks (phone) / desktops**: Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks.
+- **Desks (phone) / desktops**: Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (hold: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks.
 - **Phone orb**: Tap: talk to Wizard (tap again to send). Hold: a command for the phone ('calendar', 'next desk', 'settings'). Swipe up: apps; down: hide the bars; sideways: desks. While recording: Cancel, Pause, Screenshot, Attach.
 - **Spaces**: Named chat groups you make (a chat can be in several); pick one in Chats' Focus strip. Ask the agent to make or fill a Space. Spaces are the channels (Chats › Tags tab at the bottom).
-- **Snooze and Archive**: From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom.
+- **Snooze and Archive**: From a chat's menu (hold or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom.
 - **Update card**: At the top of Settings (and a pop-up on Home): Interface updated · Reload, or WizardOS update · Install / Install now, or Updating WizardOS… with progress.
 - **My skin**: Your own skin, made with + New skin in Settings › Appearance › Skins; ask the agent to change it ('make my chat text a little bigger').
 
@@ -183,26 +183,26 @@ Settings › Try new features lists unfinished features A to Z, each 'by <author
 - **Box status**: Read-only box_* tools.
 - **Chat beside Inbox and Sent**: One agent chat.
 - **Compact Settings and skin editing**: Icon menu, skin Edit.
-- **Done chats in one line**: Tap to open.
 - **Ignored offers stop asking**: They lapse.
 - **Installed app files lock**: Agent edits app files? Where: Settings › Privacy.
 - **Keep chats on this device**: For offline. Where: Settings › Chats & app screens › Keep chats on this device.
 - **Keep the disk from filling up**: Clears caches, warns.
 - **Links open in apps**: X posts in Social.
 - **Looks**: Whole windows.
+- **Old history kept apart**: Apart.
 - **Phone steps in Devices**: Tailscale, app, pair.
 - **Pick an AI per kind of work**: One AI for each.
-- **Projects**: They come first.
 - **Reply to any message**: All chats.
 - **Reply while offline**: Sends later.
-- **Scheduled app checks**: Timed read of one app. You approve. Where: Settings › Schedules › App checks.
-- **Send chat files in fewer taps**: Share on file cards; Messages + too.
+- **Scheduled app checks**: Timed app read you approve. Where: Settings › Schedules › App checks.
+- **Send chat files in fewer taps**: Share on file cards.
+- **Separate chat rows**: Nebula Inbox.
 - **Set up an external drive**: Photos to USB.
 - **USB phone**: usb_phone_* tools.
 - **Voice calls in apps**: Voice calls.
 - **Working chats in Inbox**: At its bottom.
 
-Switches that are ordinary settings or views, not tester switches:
+Switches that are ordinary settings or views:
 - **Notifications in Chats**: Alerts as threads. Where: Settings › Chats & app screens › Notifications › Notifications in Chats (on for everyone).
 - **Different shell view - AI apps**: Three columns. Where: desktop: Settings › Appearance › Shell view › AI apps (Desks is the other choice). (desktop only).
 - **Send and go**: On desktop, sending opens a fresh chat. Where: Settings › Appearance › Desktop.
@@ -211,12 +211,13 @@ Switches that are ordinary settings or views, not tester switches:
 - **Private first setup**: New installs start on Tinfoil. Where: Settings › AI › Setup.
 - **Bottom app bar on desktop**: Any width. Where: Settings › Appearance › Bottom app bar on desktop.
 - **Chats left, Apps right**: Wide. Where: Settings › Appearance › Desktop.
-- **Share feature counts**: Shares tried switches. Where: Settings › Privacy › Feature counts.
+- **Share feature counts**: Shares switches tried. Where: Settings › Privacy › Feature counts.
 - **Smart inbox: only what needs you**: Only what blocks you. Where: Settings › Chats & app screens › Smart inbox: only what needs you.
 - **Inbox: the 3 things that matter now**: Hourly ping. Where: Settings › Chats & app screens › Inbox: the 3 things that matter now.
 
 No longer switches (owners and old chats may still name them):
 - On for all: Credential cards; Wizard menu under its name; Open chat bar; Background chats listed; Reply to one task; Apps beside AI Chats; Softer unread rows; Rail AI usage; Resources show what's left; Lines between drafts; Archive on the Sent tab; Clearer unread rows and a waiting mark; Radio lists for stacked questions; Pick a time for Set a reminder; Accent reply buttons; One title bar across apps; Nebula Inbox surfaces; Unread chats open at the latest reply; Archived opens inside Sent; In-chat send; Paused reply capsule; Lighter desktop Chats; Triple tap AI chats for a New chat; Sent's running count; Swap sides button; Quiet app updates; About & updates in rows; Best for lines in the model menu; Working clock in chats; Wizard switcher always at top left; Clear restarts; First-time tips; Reply link card at the top; Fixed desktop orb; Phone icons for AI Chats and Messages on desktop; Inbox counts unread chats; Alert cards in one row; Devices page in Settings; Approved phone navigation; Rail Settings gear; Cool glowing tag icons in AI chats; Install on build replies; Chat actions that fit the moment; Long-task done note; Resources looks like the folder menu; Alerts look like alerts; Messages tile opens the app's filters; Muted-neon outline icons in AI chats; App icons open in Wizard; Bigger text and Text size; Calm offline card; Now playing; One-tap Snooze; One app frame; App Store in Apps menu; Search Try new features; Alerts as equal cards; Big phone bar icons; Smaller phone bar icons; Tell me when Hermes is behind; Desktop keys refresh; Zoom buttons; Preview apps your agent builds; Clear status marks in Chats; Subject avatars in Chats; No agent name, one agent; Reply buttons under a folded reply; Bar tab reads AI chats; Tidier Try new features; Archive stays archived; Tags tab once you add one; Repair the agent's Wizard connection; Bar: short names; Hold cards within thumb reach; Agent does Google setup; Filled phone bar; Send some answers; Chat header; Messenger in Recent; Tag icons; Icons for every tag; Folders instead of tags; Orb sees what you watch; App header; Notifications like a Mac; App ×; Choose what buzzes your phone; Full screen Exit capsule; Orb in every app; Phone bar in a narrow window; App Store as a panel; Reply shortcuts; Inbox and Sent tabs; Short app names in app lists; Menu points at its slot; Load apps when their desk is shown; Slim chat rows; Check for updates; One UI icon count; Plain plus on New chat; Swipe pop-ups away; Link card inside the reply.
+- **Projects**: removed.
 - **Menu hint on the Messages tile**: dropped.
 - **Apps column follows the split**: dropped.
 - **Summary or full reply**: opt-in now.

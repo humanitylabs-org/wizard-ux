@@ -28,6 +28,7 @@ function fixture() {
  w.WosUpdateFlow={get panelOpen(){return state.open==='os-update';},back(){hits.push('os-update');state.open='';return 'os-update';},
   get sheetOpen(){return state.open==='os-update-sheet';},closeSheet(){hits.push('os-update-sheet');state.open='';return 'os-update-sheet';}};
  w.WosExternalDrive={get sheetOpen(){return state.open==='external-drive';},closeSheet(){hits.push('external-drive');state.open='';return 'external-drive';}};
+ w.WosHistoryAccess={get sheetOpen(){return state.open==='history-access';},closeSheet(){hits.push('history-access');state.open='';return 'history-access';}};
  w.WizCore={status:{get state(){return {fatal:state.open==='status'};},back(){hits.push('status');state.open='';}},archiveAsk:{sheet:()=>state.open==='archive-ask'?{}:null,close(){hits.push('archive-ask');state.open='';}},taskLinks:{shownView:()=>state.open==='task-view'?{}:null,closeTop(){hits.push('task-view');state.open='';}}}; // (task-view: one linked task's view, wizard-ux issue 3378)
   // (archive-ask: "Archive anyway?", wizard-ux issue 2179)
  c.CH={get x(){return {sheet:state.open==='filter-sheet'};}};
@@ -75,7 +76,7 @@ test('phone history/native Back and desktop Escape install the identical shared 
 // The layouts' escapeOverlay hook (phoneBack.push / escapeBack.push) runs in layout-host tests (layout-host-*.test.mjs).
 
 test('enumerate EVERY registered shared Back handler: actual desktop Escape reaches each exactly once',()=>{
- const f=fixture(),expected=['welcome','orb-picker','share-wizard','pin-sheet','tour','share','file-pick','lookup','selection','context','route','privacy','feature-counts-ask','setup','reminder','viewer','viewer-menu','link-menu','links','downloads','row-swipe','space-picker','filter-sheet','thread-actions','chat-sheet','archive-ask','task-view','status','device','phone-banner','chat-onboarding-phone','update-list','resources','os-update','os-update-sheet','external-drive'];
+ const f=fixture(),expected=['welcome','orb-picker','share-wizard','pin-sheet','tour','share','file-pick','lookup','selection','context','route','privacy','feature-counts-ask','setup','reminder','viewer','viewer-menu','link-menu','links','downloads','row-swipe','space-picker','filter-sheet','thread-actions','chat-sheet','archive-ask','task-view','status','device','phone-banner','chat-onboarding-phone','update-list','resources','os-update','os-update-sheet','external-drive','history-access'];
  assert.deepEqual(Array.from(f.stack.names()).sort(),expected.sort());
  for(const name of expected) {f.state.open=name;const n=f.hits.length;f.press();assert.deepEqual(f.hits.slice(n),[name],name);}
 });

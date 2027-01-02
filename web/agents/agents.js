@@ -63,13 +63,14 @@
   async function loadAll(force) {
     const [agents] = await Promise.all([
       AG.load(force),
+      loadHistories(),
       AG.loadOptions(force).then(o => { S.opts = o; S.optsErr = ''; }, e => { S.optsErr = String(e.message || e); }),
     ]);
     return agents;
   }
 
   /* ---------------- navigation (Back = one step; root stays) ---------------- */
-  function go(view) { S.stack.push(S.view); S.view = view; render(); scrollTo(0, 0); }
+  function go(view) { S.stack.push(S.view); S.view = view; render(); scrollTo(0, 0); if (view.name === 'detail') freshHistories(); }
   function back() {
     if (S.sheet) { closeSheet(); return true; }
     if (S.view.name === 'new' && S.view.step > 0) { S.view = { ...S.view, step: S.view.step - 1 }; render(); return true; }
@@ -274,7 +275,31 @@
         ${a.privacy === 'private' ? '<p class="ag-note">A private agent keeps a confidential provider with no fallback. Its chats can only use the models above.</p>' : ''}</div>
       <div class="ag-sec">Permissions<small>Preset: ${esc(preset(a.permissions.preset).label)}</small></div>
       ${editable ? '' : '<p class="ag-note">The main agent runs your Wizard’s own setup. Its other permissions are managed there; pick its apps here.</p>'}
-      ${permsHtml(a.permissions, { privacy: a.privacy, editable, appsEditable: true })}`;
+      ${permsHtml(a.permissions, { privacy: a.privacy, editable, appsEditable: true })}
+      ${historyHtml(a)}`;
+  }
+  // Imported histories (wizard-agent-service issue 1103, switch wizard/separate-history): the same choice as the shell's sheet
+  // (core/history-access.js), for this agent. Switched off, or before an agent update, the answer is empty and nothing shows.
+  // Read again whenever an agent's page opens or this page comes back: the Importer's sheet or another device may have
+  // changed it. An answer asked for before a tap here never draws over that tap.
+  let historyTurn = 0;
+  const loadHistories = () => { const turn = historyTurn; return api('/wizard/v1/history-stores').then(d => { if (turn === historyTurn) S.histories = d; }, e => { if (turn === historyTurn && e.status) S.histories = null; }); };
+  const freshHistories = () => loadHistories().then(() => { if (S.view.name === 'detail' && !S.sheet) render(); });
+  function historyHtml(a) {
+    const d = S.histories, me = d?.on ? d.agents.find(x => x.id === a.id) : null;
+    if (!me || !d.histories.length) return '';
+    const names = l => l.map(x => x.label).join(', ');
+    return `<div class="ag-sec">Older history</div><div class="ag-card">${d.histories.map(h => {
+      const own = h.agent.id === a.id, reads = h.readers.some(r => r.id === a.id), when = new Date(h.imported_at * 1000).toLocaleDateString();
+      const line = own ? `This agent’s own, kept apart from its memory. ${h.readers.length ? `${names(h.readers)} can read it too.` : 'No other agent can read it.'}` : !me.can_read ? 'It works without your apps, so it can’t read a history.' : `From ${h.agent.label}. It can read it, never change it.`;
+      return `<div class="ag-tog" data-history-row="${esc(h.id)}"><span class="tx"><b>${esc(h.source)} history, ${esc(when)}</b><small>${esc(line)}</small></span>${own || !me.can_read ? '' : `<button type="button" class="sw" role="switch" aria-label="${esc(`Let ${a.label} read the ${h.source} history`)}" aria-checked="${reads}" data-history="${esc(h.id)}" ${S.saving.has('history') ? 'disabled' : ''}></button>`}</div>`;
+    }).join('')}</div>`;
+  }
+  async function setHistory(id, agent, read) {
+    S.saving.add('history'); historyTurn++; render();
+    try { S.histories = await api(`/wizard/v1/history-stores/${id}/readers`, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ agent, read }) }); historyTurn++; toast(read ? 'It can read that history' : 'It can’t read that history any more'); }
+    catch (e) { await loadHistories(); toast(`Not saved · ${e.message}`, true); }
+    finally { S.saving.delete('history'); render(); }
   }
   async function patch(a, body, label = 'Saved') {
     const key = JSON.stringify(Object.keys(body));
@@ -324,6 +349,9 @@
     } else if (sh.type === 'tool-confirm') {
       inner = `<h2>Turn on ${esc(sh.label)}?</h2><p class="ag-note warn">${esc(sh.agent)} is private. ${esc(sh.label)} sends what it works on to a public service, outside your Wizard.</p>
         <div class="acts"><button type="button" class="ag-btn ghost" data-sheetclose>Keep off</button><button type="button" class="ag-btn danger" data-toolyes="${esc(sh.tool)}">Turn on</button></div>`;
+    } else if (sh.type === 'history-confirm') {
+      inner = `<h2>Let ${esc(sh.agent)} read it?</h2><p class="ag-note warn">${esc(sh.agent)} isn’t private. What it reads in your ${esc(sh.source)} history goes to ${esc(sh.company)}.</p>
+        <div class="acts"><button type="button" class="ag-btn ghost" data-sheetclose>Keep it closed</button><button type="button" class="ag-btn" data-historyyes="${esc(sh.id)}">Allow</button></div>`;
     } else if (sh.type === 'rename') {
       inner = `<h2>Rename</h2><input id="agRename" class="ag-input" maxlength="40" value="${esc(sh.value)}" style="margin-top:10px">
         <div class="acts"><button type="button" class="ag-btn dismiss" data-sheetclose>Cancel</button><button type="button" class="ag-btn" data-renameok>Save</button></div>`;
@@ -410,6 +438,12 @@
     // detail
     const a = S.view.name === 'detail' ? AG.get(S.view.id) : null;
     if (!a) return;
+    if (d.history) {
+      const h = S.histories.histories.find(x => x.id === d.history), read = t.getAttribute('aria-checked') !== 'true';
+      if (read && h.agent.private && a.privacy !== 'private') openSheet({ type: 'history-confirm', id: h.id, company: S.histories.agents.find(x => x.id === a.id)?.company || 'the company behind its AI', source: h.source, agent: a.label }); else void setHistory(h.id, a.id, read);
+      return;
+    }
+    if (d.historyyes) { closeSheet(); void setHistory(d.historyyes, a.id, true); return; }
     if ('chats' in d) { openChats(a); return; }
     if ('start' in d) { runAction(a, 'start'); return; }
     if ('stop' in d) { runAction(a, 'stop'); return; }
@@ -421,15 +455,17 @@
   AG.onChange(() => { if (!S.sheet || S.sheet.type !== 'rename') render(); });
   // A starting agent: look again until it settles.
   setInterval(() => { if (!document.hidden && AG.list.some(a => a.status === 'starting')) AG.load(true); }, 3000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) AG.load(true).then(() => AG.loadBindings(true)); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { freshHistories(); AG.load(true).then(() => AG.loadBindings(true)); } });
+  addEventListener('focus', freshHistories);
   // The shell's app settings sheet → Agents: show that agent's page (sent until the app is up).
   addEventListener('message', e => {
     const d = e.data; if (e.origin !== ORIGIN || e.source !== parent || !d) return;
+    if (d.type === 'wizard:histories-changed') { freshHistories(); return; }
     if (d.type === 'wizard:bindings-changed') { AG.load(true).then(() => AG.loadBindings(true)); return; }
     // A private app's install sheet: start the New agent flow with Private chosen (James, 23 Oct 2026).
     if (d.type === 'wizard:agents-new') { if (S.view.name !== 'new' && AG.available) { startNew(); if (d.preset === 'private') { S.draft.wantPrivate = true; applyPreset(S.draft, 'private'); } render(); } return; }
     if (d.type !== 'wizard:agents-show' || typeof d.id !== 'string') return;
-    if (S.view.name === 'detail' && S.view.id === d.id) return;
+    if (S.view.name === 'detail' && S.view.id === d.id) { freshHistories(); return; }
     if (AG.get(d.id)) { S.sheet = null; go({ name: 'detail', id: d.id }); }
   });
   // Deep link inside the app: ?agent=<id> opens its page, ?new=1 the flow.

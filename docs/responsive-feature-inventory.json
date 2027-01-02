@@ -361,13 +361,6 @@
       ],
       "note": "Chats Inbox rows: only what needs you, as Signal-style rows with Archive (issue 1779, on for everyone); called by createChats"
     },
-    "core/chats-projects.js": {
-      "loadedBy": [
-        "phone",
-        "desktop"
-      ],
-      "note": "Projects home, New project and the project page (issue 3317, switch wizard/projects); called by createChats"
-    },
     "core/chats-pull.js": {
       "loadedBy": [
         "phone",
@@ -958,6 +951,14 @@
         "desktop"
       ],
       "note": "Direct entrypoint import; the chat's external drive card and its confirmation (switch wizard/external-drive)"
+    },
+    "core/history-access.js": {
+      "loadedBy": [
+        "phone",
+        "desktop"
+      ],
+      "classification": "shared",
+      "note": "Direct entrypoint import; who can read an imported history, one sheet opened from the Importer (wizard-agent-service issue 1103; switch wizard/separate-history)"
     },
     "core/secret-request.js": {
       "loadedBy": [
@@ -1966,7 +1967,6 @@
     "core/chats-outbox.js",
     "core/chats-places.js",
     "core/chats-posts.js",
-    "core/chats-projects.js",
     "core/chats-pull.js",
     "core/chats-ready.js",
     "core/chats-readylist.js",
@@ -2021,6 +2021,7 @@
     "core/first-run-touches.js",
     "core/focused-field.js",
     "core/graceful-restart.css",
+    "core/history-access.js",
     "core/home-screen-apps.css",
     "core/home-screen-apps.js",
     "core/home-screen-policy.js",

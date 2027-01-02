@@ -506,16 +506,17 @@
   settingsEl.addEventListener('keydown', e => window.WosSettings.trap(e, settingsEl));
   $('#scrim').addEventListener('click', () => backStep(undefined, { outside: true }));
   /* Swipe the grip down to close Settings or Apps, like every sheet (wizard-os#265 rule 7; Apps: wizard-ux issue 1734).
-   * Only the grip drags; the body scrolls. A long drag or a fast flick closes, a short slow one springs back. */
-  const sheetDrag = (el, which) => { let y0 = null, dy = 0, t0 = 0;
+   * Only the grip drags; the body scrolls. A long drag or a fast flick closes, a short slow one springs back.
+   * A tap on Apps' grip closes it too (wizard-ux issue 3474, Robert's PR 983). */
+  const sheetDrag = (el, which) => { let y0 = null, dy = 0, t0 = 0, far = 0;
     return { on: () => y0 != null,
-      start(y) { if (sheet !== which) return false; y0 = y; dy = 0; t0 = performance.now(); el.style.transition = 'none'; return true; },
-      move(y) { if (y0 == null) return; dy = Math.max(0, y - y0); el.style.transform = `translateY(${dy}px)`; },
-      end() { if (y0 == null) return; y0 = null; el.style.transition = ''; if (dy > 90 || (dy > 30 && dy / ((performance.now() - t0) || 1) > .6)) closeSheets(); else el.style.transform = ''; } }; };
+      start(y) { if (sheet !== which) return false; y0 = y; dy = far = 0; t0 = performance.now(); el.style.transition = 'none'; return true; },
+      move(y) { if (y0 == null) return; far = Math.max(far, Math.abs(y - y0)); dy = Math.max(0, y - y0); el.style.transform = `translateY(${dy}px)`; },
+      end(tap) { if (y0 == null) return; y0 = null; el.style.transition = ''; if ((tap === true && far < 8 && performance.now() - t0 < 500) || dy > 90 || (dy > 30 && dy / ((performance.now() - t0) || 1) > .6)) closeSheets(); else el.style.transform = ''; } }; };
   for (const [el, which] of [[settingsEl, 'settings'], [launcher, 'launcher']]) { const grip = el?.querySelector('.sheet-grip'), d = sheetDrag(el, which);
     grip?.addEventListener('pointerdown', e => { if (d.start(e.clientY)) try { grip.setPointerCapture(e.pointerId); } catch (_) {} });
     grip?.addEventListener('pointermove', e => d.move(e.clientY));
-    grip?.addEventListener('pointerup', d.end); grip?.addEventListener('pointercancel', d.end); }
+    grip?.addEventListener('pointerup', () => d.end(which === 'launcher')); grip?.addEventListener('pointercancel', d.end); }
   /* Apps: a swipe down on the app grid when it is already at its top pulls the panel down too (issue 1734). A grid
    * scrolled down only scrolls; up and sideways moves are left alone. Touch events, so the first downward move past an
    * 8 px tap slop can stop the grid's own (empty) scroll before the browser commits to it. */

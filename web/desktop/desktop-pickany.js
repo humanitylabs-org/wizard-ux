@@ -261,7 +261,7 @@ window.WizCore.desktopParts.pickany = function ({ $, C, chanPost, CHATS, chatsUp
       if (lp && !lp.contains(document.activeElement) && !CHATS.holdList(id + '::list')) CHATS.renderChatList(listWin(id), lp);
       const sp = typeof desktopVars.sideHost !== 'undefined' && desktopVars.sideHost?.isConnected && desktopVars.sideHost.dataset.chats === id + '::side' ? desktopVars.sideHost : null;
       if (sp && !sp.contains(document.activeElement) && !CHATS.holdList(id + '::side')) CHATS.renderChatList(listWin(id, 'side'), sp);
-      if (w.thread) { CHATS.loadThread(w); CHATS.projectLive?.(w); }
+      if (w.thread) CHATS.loadThread(w);
       syncChatsPane(id);
     }
     // the sidebar's Channels pane on its stand-in (no main Chats window yet): repainted like the one on a real window

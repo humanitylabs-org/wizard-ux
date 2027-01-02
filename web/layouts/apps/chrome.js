@@ -20,7 +20,7 @@
  *
  * Its CSS (chrome.css, loaded from here) is scoped to html[data-view-chrome], set only while a view wears it. No
  * timers, no storage, no innerHTML; everything through the layout API. */
-import { glyphOf, colourOf } from '../orb/shared.js';
+import { sigilClass, colourOf } from '../orb/shared.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const CHATS = 'wizard';
@@ -124,7 +124,7 @@ export function viewChrome(api, { openIds, goOpen = null, inset = null, orb = nu
   function list() { const ex = new Set(pick?.exclude?.() || []); return notOpen(api.apps.list(), pick?.includeOpen ? [] : openIds()).filter(a => !ex.has(a.id)); }
   function tile(a, cls = 'vc-tile') {
     const t = el('span', cls, { 'aria-hidden': 'true' }); t.style.setProperty('--c', colourOf(a));
-    t.append(el('i', `sgi sg-${glyphOf(a)}`, { 'aria-hidden': 'true' }));
+    t.append(el('i', sigilClass(a), { 'aria-hidden': 'true' }));
     api.apps.logo(a.id).then(url => {
       if (!url || !t.isConnected) return;
       const im = el('img', 'vc-logo', { alt: '', src: url, draggable: 'false' });

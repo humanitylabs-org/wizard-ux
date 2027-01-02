@@ -394,3 +394,11 @@ test('auto tags off: the channel sheet has no What goes here…', async () => {
   s.openChannelSheet('w', 'launch')
   assert.ok(!t.html.at(-1).includes('data-rschcovers'))
 })
+
+test('an edit keeps the list\'s tags and auto tags flags before the next read', async () => {
+  const box = channelBox({ channels: START(), tags: true, autoTags: true }), dev = channelDevice(box)
+  await dev.pull()
+  const done = dev.patch({ sort: 'za' })
+  assert.equal(dev.state().tags, true); assert.equal(dev.state().autoTags, true)
+  await done
+})

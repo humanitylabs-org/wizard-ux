@@ -75,6 +75,7 @@
     stack.watch(() => W.WosUpdateFlow?.panelOpen, () => W.WosUpdateFlow.back(), 'os-update', true);
     stack.watch(() => W.WosUpdateFlow?.sheetOpen, () => W.WosUpdateFlow.closeSheet(), 'os-update-sheet', true);
     stack.watch(() => W.WosExternalDrive?.sheetOpen, () => W.WosExternalDrive.closeSheet(), 'external-drive', true);
+    stack.watch(() => W.WosHistoryAccess?.sheetOpen, () => W.WosHistoryAccess.closeSheet(), 'history-access', true);
     // Layout api.back.push is registered into this same stack by both shells.
     // One observer sees openings, never a polling timer or delayed click action.
     const observer = new MutationObserver(() => stack.sync());

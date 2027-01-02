@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Timed read of one app. You approve.",
+      "help": "Timed app read you approve.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
@@ -414,6 +414,10 @@
       "help": "Sends later.",
       "where": "Settings › Try new features › Reply while offline"
     },
+    "wizard/separate-chat-rows": {
+      "help": "Nebula Inbox.",
+      "where": "Settings › Try new features › Separate chat rows"
+    },
     "wizard/reply-any-message": {
       "help": "All chats.",
       "where": "Settings › Try new features › Reply to any message"
@@ -430,17 +434,9 @@
       "help": "Only what blocks you.",
       "where": "Settings › Chats & app screens › Smart inbox: only what needs you"
     },
-    "wizard/projects": {
-      "help": "They come first.",
-      "where": "Settings › Try new features › Projects"
-    },
     "wizard/quick-file-share": {
-      "help": "Share on file cards; Messages + too.",
+      "help": "Share on file cards.",
       "where": "Settings › Try new features › Send chat files in fewer taps"
-    },
-    "wizard/done-collapsed": {
-      "help": "Tap to open.",
-      "where": "Settings › Try new features › Done chats in one line"
     },
     "wizard/working-in-inbox": {
       "help": "At its bottom.",
@@ -462,6 +458,10 @@
       "help": "One AI for each.",
       "where": "Settings › Try new features › Pick an AI per kind of work"
     },
+    "wizard/separate-history": {
+      "help": "Apart.",
+      "where": "Settings › Try new features › Old history kept apart"
+    },
     "wizard/external-drive": {
       "help": "Photos to USB.",
       "where": "Settings › Try new features › Set up an external drive"
@@ -479,7 +479,7 @@
       "where": "Settings › Appearance › Desktop"
     },
     "wizard/try-feature-counts": {
-      "help": "Shares tried switches.",
+      "help": "Shares switches tried.",
       "where": "Settings › Privacy › Feature counts"
     },
     "wizard/attention-triage": {
@@ -655,7 +655,7 @@
     },
     {
       "name": "Desks (phone) / desktops",
-      "help": "Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (long-press: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks."
+      "help": "Spaces for apps and chats. Phone: swipe the orb sideways or tap the dots under it (hold: all). Desktop (Desks view): the desks in the top bar, + New desktop; ⌥` or ⌥1 Home, ⌥2–⌥9 the next desks."
     },
     {
       "name": "Phone orb",
@@ -667,7 +667,7 @@
     },
     {
       "name": "Snooze and Archive",
-      "help": "From a chat's menu (long-press or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom."
+      "help": "From a chat's menu (hold or right-click): Snooze hides it until a time you pick (Chats › Snoozed); Archive files it (Chats › Archive); Restore brings it back. One-tap Snooze parks it at Ready's bottom."
     },
     {
       "name": "Update card",
@@ -696,6 +696,7 @@
     "Why would I want private AI?": "Claude and ChatGPT keep what you send on their servers; private AI runs in sealed hardware (Tinfoil) that nobody else, not even us, can see into. Settings › Privacy › Why it matters."
   },
   "retired": {
+    "Projects": "removed.",
     "Credential cards": "on for all.",
     "Wizard menu under its name": "on for all.",
     "Open chat bar": "on for all.",

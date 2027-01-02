@@ -39,8 +39,6 @@ html:root .ch-tl-beside > .ch-tlp { inset: 0 0 0 auto; width: 50%; border-left: 
 html:root .ch-tl-front > .ch-tlp { inset: var(--tl-top, 0px) 0 var(--tl-low, 0px); }
 html:root .ch-tl-front > :is(.ch-msgs, .ch-jump, .ch-latest) { visibility: hidden !important; }
 html.wos-doc-scroll:root .ch-tl-front > .ch-tlp { position: fixed; z-index: 49; }
-/* a project's own side panel gives its place to the task until it is closed */
-html:root :is(.ch-tl-beside, .ch-tl-front) > .ch-pjside { display: none !important; }
 html:root .ch-tlp-nav { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 12px; border-bottom: 1px solid var(--wz-border); background: inherit; }
 html:root .ch-tlp button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; }
 html:root .ch-tlp button:hover { background: color-mix(in srgb, var(--wz-accent) 14%, transparent); }

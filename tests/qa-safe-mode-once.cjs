@@ -11,7 +11,7 @@ const fs = require('node:fs'), path = require('node:path');
 const repo = path.resolve(__dirname, '..'), origin = 'https://safe-mode-once.test', prefix = '/wizard-os-home/';
 const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || '';
 if (out) fs.mkdirSync(out, { recursive: true });
-const MINE = ['wizard/smart-inbox', 'wizard/chat-tab', 'wizard/projects'];
+const MINE = ['wizard/smart-inbox', 'wizard/chat-tab', 'wizard/keep-chats-offline'];
 const WINDOWS = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 }, narrow: { width: 900, height: 800 } };
 
 (async () => {

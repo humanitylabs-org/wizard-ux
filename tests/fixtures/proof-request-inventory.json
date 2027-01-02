@@ -259,6 +259,18 @@
       "kind": "read+write",
       "note": "Asked only on Settings › AI and in the Welcome while the wizard/access-levels switch is on; the QA harnesses never do that. Refused and collected, never answered, if a flow reaches it."
     },
+    "/wizard/v1/history-stores": {
+      "status": "not-exercised",
+      "source": "web/core/history-access.js",
+      "kind": "read",
+      "note": "Asked only by the sheet the Importer opens while the wizard/separate-history switch is on, and by an agent's settings page; the QA harnesses never open either. Refused and collected, never answered, if a flow reaches it."
+    },
+    "/wizard/v1/history-stores/{}/readers": {
+      "status": "not-exercised",
+      "source": "web/agents/agents.js",
+      "kind": "write",
+      "note": "Asked only by the sheet the Importer opens while the wizard/separate-history switch is on, and by an agent's settings page; the QA harnesses never open either. Refused and collected, never answered, if a flow reaches it."
+    },
     "/wizard/v1/repairs": {
       "status": "not-exercised",
       "source": "web/core/access-levels.js",
@@ -536,12 +548,6 @@
         }
       ],
       "note": "Channel read watermarks on the box (wizard-agent-service issue 471): Channels are on for everyone (wizard-ux issue 1258), so flows read it. The shared catalogue answers 404 (no read sync on the box: each device keeps its own marks); writes are refused and collected. tests/chat-channels.test.mjs (issue 471) covers the sync."
-    },
-    "/wizard/v1/channels/tags": {
-      "status": "not-exercised",
-      "source": "web/live-channels.js",
-      "kind": "write",
-      "note": "Asked once per page when a project is opened whose chat is in no list yet (switch wizard/projects, off by default; wizard-ux issue 3317): is it filed there. Every shipping skin and flow runs with it off. tests/projects.test.mjs covers it."
     },
     "/wizard/health": {
       "status": "catalogued",

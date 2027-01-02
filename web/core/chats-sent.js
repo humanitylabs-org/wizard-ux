@@ -14,8 +14,8 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   function html({ items = [], cur = '', label = '', key = 'pdock' } = {}) {
     if (!items.some(([k]) => k === cur)) return '';
     // A pill's third item is a small count badge (Sent's running chats, Jan, 11 Dec 2026): drawn only above 0.
-    const badge = (n, text, word) => n > 0 ? ` aria-label="${esc(text)}, ${n} ${word}"` : '';
-    const pill = ([k, text, n = 0, word = 'running']) => `<button type="button" role="tab" class="ch-ppill${k === cur ? ' on' : ''}" data-chpill="${esc(k)}" aria-selected="${k === cur}"${badge(n, text, word)}>${esc(text)}${n > 0 ? `<i class="ch-pbadge" data-pbadge="${esc(k)}" aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
+    const badge = (n, text) => n > 0 ? ` aria-label="${esc(text)}, ${n} running"` : '';
+    const pill = ([k, text, n = 0]) => `<button type="button" role="tab" class="ch-ppill${k === cur ? ' on' : ''}" data-chpill="${esc(k)}" aria-selected="${k === cur}"${badge(n, text)}>${esc(text)}${n > 0 ? `<i class="ch-pbadge" data-pbadge="${esc(k)}" aria-hidden="true">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
     return `<div class="ch-pdock" data-morph-key="${esc(key)}"><nav class="ch-pbar" role="tablist" aria-label="${esc(label)}" data-pbar-view="${esc(cur)}">${items.map(pill).join('')}</nav></div>`;
   }
   /* Centred between the left edge and the + (wizard-ux issue 2348; the phone only): the gap from the screen's left edge
@@ -85,7 +85,7 @@ window.WizCore.pillBar = window.WizCore.pillBar || (() => {
   }
   return Object.freeze({ html, place, placeLike, placeSoon });
 })();
-window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, paintListsNow, projects, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
+window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, AGS, ch, CH, CHAN_AGENT, CHAN_VIEW_KEY, chanAgentsList, chanAt, chanElsewhere, chanFace, chanNeeds, channelsFor, chanOpen, chanSide, chanUnreadN, chatsBack, chatVars, clip, closeRowSheet, elOf, esc, H, ibMark, ibRecRow, ibRow, ibTagFace, ibThreadRow, inChannel, LIVE, openChannel, openChat, owner, paintListsNow, renderChatList, rerenderList, rowAgent, setFocus, toast, W, winAgent }) {
   /* The main agent's Chats list gets three tabs at the bottom: Inbox, Tags (the Channels view) and Sent. Sent lists the
    * threads the owner sent into, one row per thread (Sent as threads below), from the box's Sent log (LIVE.sentLog:
    * GET /wizard/v1/sent). A tap opens the thread; the row's actions sheet holds his sends and the two routing
@@ -123,7 +123,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
    * with the first one (the tag list's change repaints the list). */
   const BOX_TAG_KINDS = new Set(['daily', 'alerts']);
   function tagsHidden(w) {
-    if (!w || sentTab(w) === 'tags' || (typeof projects !== 'undefined' && projects?.on()) || typeof channelsFor !== 'function') return false;
+    if (!w || sentTab(w) === 'tags' || typeof channelsFor !== 'function') return false;
     try {
       const o = W[owner(w.id)] || w, base = { id: '__tags-when-added__', focus: o.chan ? o.chan.prev || null : o.focus || null };
       const st = LIVE.chanStore?.state?.(), kind = id => (st?.channels || []).find(c => c && c.id === id)?.kind || '';
@@ -131,8 +131,8 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     } catch (_) { return false; }
   }
   // A tab's button with `hidden` added while tagsHidden says so (only ever the Tags tab).
-  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone); "Projects" with wizard/projects on (issue 3201).
-  const tagsWord = () => { try { return window.WizCore?.projectsOn?.() ? 'Projects' : 'Folders'; } catch (_) { return 'Folders'; } };
+  // The Tags tab's name is "Folders" (wizard-ux issue 2585, on for everyone).
+  const tagsWord = () => 'Folders';
   const tagsHide = (k, html, hide) => k === 'tags' && hide ? html.replace('<button ', '<button hidden ') : html;
   function sentBar(w) {
     const cur = sentTab(w), noTags = tagsHidden(w), tab = (k, label) => tagsHide(k, `<button type="button" role="tab" data-chtab="${k}" aria-selected="${cur === k}"${cur === k ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_SVG[k]}</svg><span>${label}</span></button>`, noTags);
@@ -195,11 +195,9 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     // (Inbox and Sent, wizard-ux issue 2483: two tabs. The Archived list is under Sent: Sent stays lit there but is not the
     // selected tab, so a tap on it or a swipe back (core/thread-swipe-back.js: no selected pill = the feed's Back) is Sent.)
     // (the Chat view, humanitylabs-org/wizard-ux#3087: a third pill, Chat, while its switch is on and the list has a Daily)
-    // (Projects first while its switch is on, wizard-ux issue 3317: Inbox then says how many wait there)
-    const pj = typeof projects !== 'undefined' && !!projects?.on(), ibN = pj ? Number(window.WizCore?.workspaceNav?.chatsCount?.(LIVE)) || 0 : 0;
-    if (topTabs.ist?.()) { const run = topTabs.running(); const h = window.WizCore.pillBar.html({ items: (pj ? [['tags', 'Projects']] : []).concat(PILLS_IST.map(([k, l]) => k === 'sent' ? [k, l, run] : pj ? [k, l, ibN, 'waiting'] : [k, l])).concat(chatTab(w) ? [['chat', 'Chat']] : []), cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
+    if (topTabs.ist?.()) { const run = topTabs.running(); const h = window.WizCore.pillBar.html({ items: PILLS_IST.map(([k, l]) => k === 'sent' ? [k, l, run] : [k, l]).concat(chatTab(w) ? [['chat', 'Chat']] : []), cur: view === 'archived' ? 'sent' : view, label: 'AI Chats lists' });
       return view === 'archived' ? h.replace('aria-selected="true"', 'aria-selected="false"') : h; }
-    return window.WizCore.pillBar.html({ items: topTabs.two() ? (pj ? [PILLS_TWO[1], PILLS_TWO[0], ...PILLS_TWO.slice(2)] : PILLS_TWO).map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
+    return window.WizCore.pillBar.html({ items: topTabs.two() ? PILLS_TWO.map(([k, l]) => [k, k === 'tags' ? tagsWord() : l]) : PILLS, cur: view, label: 'AI Chats lists' });
   };
   /* Sent's running count (Jan, #development 11 Dec 2026: "a small count badge on Sent with how many chats are running
    * right now"): the main list's Sent groups drawn with the arc (stWorkMark; one that only waits on a follow-up shows the
@@ -453,7 +451,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
   // A thread's title when its row isn't loaded: its hidden worker's, else its task record's, else his words.
   function stTitle(g) {
     const rec = g.record ? (LIVE.agentInbox?.records?.('hermes') || []).find(x => x?.id === g.record) : null;
-    return globalThis.WizCore?.projectTitle?.(g.session?.id) || g.session?.title || rec?.title || srFirst(g.sends[0]) || 'New chat';
+    return g.session?.title || rec?.title || srFirst(g.sends[0]) || 'New chat';
   }
   // A working group's mark: the arc, or the clock while it only waits (humanitylabs-org/wizard-ux#3278, on for everyone).
   function stWorkMark(g) {
@@ -562,7 +560,6 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
   }
   function sentGo(w, tab) {
     if (!w) return false;
-    projects?.chosen();
     if (tab === 'sent') { ch(w.id).sent = true; LIVE.sentLog?.fresh?.(); LIVE.sentLog?.read?.()?.then?.(sentRepaint, () => {}); }
     else {
       ch(w.id).sent = false;
@@ -714,7 +711,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     const ag = agentOpen(w); if (ag) return '#' + ag.id; // (an agent's list, its Sent too: humanitylabs-org/wizard-ux#2786)
     if (sentOpen(w)) return 'sent';
     const f = typeof chanOpen === 'function' ? chanOpen(w) : null;
-    return f ? (f.archivedFeed ? 'archived' : '#' + f.id) : projects?.homeOn(w) ? 'tags' : 'inbox';
+    return f ? (f.archivedFeed ? 'archived' : '#' + f.id) : 'inbox';
   }
   // The title bar over a tag's, an agent's or Archived's list (in place of the feed's back row).
   function csFeedTitle(w, open, back) {
@@ -748,9 +745,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
       // Tags open as chat lists (wizard-ux issue 2236): a tag shows its chats, not its feed, so its dot is a chat in it
       // that is unread or needs him (as an agent's), not posts past the feed's read mark.
       const unread = (chanUnreadN?.(mine) || 0) > 0 || csNeeds(mine);
-      // (with Projects on, only projects are under its heading: Other, Daily and Alerts are lists of their own)
-      const kind = projects?.on() && !projects.rec(c.id) ? 'list' : 'tag';
-      grid.push({ key: '#' + c.id, kind, emoji: f.emoji, label: f.label || f.title || c.name, unread, at: latest(mine) });
+      grid.push({ key: '#' + c.id, kind: 'tag', emoji: f.emoji, label: f.label || f.title || c.name, unread, at: latest(mine) });
     }
     const main = AGS?.()?.defaultId?.() || 'hermes';
     for (const a of (typeof chanAgentsList === 'function' ? chanAgentsList() : [])) {
@@ -760,7 +755,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     }
     grid.sort((a, b) => Number(b.kind === 'agent') - Number(a.kind === 'agent') || b.at - a.at || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
     // (Inbox and Sent, wizard-ux issue 2483: Archived is only Sent's last row)
-    return { cur: csView(w), base: (projects?.on() ? [{ key: 'tags', label: 'Projects' }] : []).concat([{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }], topTabs.ist?.() ? [] : [{ key: 'archived', label: 'Archived' }], chatTab(w) ? [{ key: 'chat', label: 'Chat' }] : []), grid };
+    return { cur: csView(w), base: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }].concat(topTabs.ist?.() ? [] : [{ key: 'archived', label: 'Archived' }], chatTab(w) ? [{ key: 'chat', label: 'Chat' }] : []), grid };
   }
   // Show a view in the main list; false when it is gone (a tag deleted on another device).
   function csGo(w, key) {
@@ -769,7 +764,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     const o = W[owner(w.id)] || w; ch(w.id).agentArch = '';
     if (w.thread && typeof chatsBack === 'function') chatsBack(w);
     // (Tags and Working: the pills of Chats left, Apps right, wizard-os issue 1341)
-    const two = ((key === 'tags' || key === 'working') && topTabs.two()) || (key === 'tags' && !!projects?.on());
+    const two = (key === 'tags' || key === 'working') && topTabs.two();
     if (key === 'inbox' || key === 'sent' || two) {
       if (o.chan) { const prev = o.chan.prev || null; o.chan = null; setFocus(w, prev); }
       ch(w.id).sentWorking = key === 'working';
@@ -780,9 +775,7 @@ window.WizCore.chatsParts.sent = function ({ actUndo, agentName, agentRec, ago, 
     if (!id) return false;
     // Archived has no search field or filter (wizard-ux issue 1998): a search or filter left from Inbox must not narrow it.
     if (key === 'archived') { const c = ch(w.id); c.q = ''; c.filter = ''; c.tsearch = false; c.sheet = false; window.WizCore?.chatSearch?.cancel?.(w.id); }
-    // (with Projects on: a project opens as its conversation; Back from one of the other lists is the Projects home)
-    if (projects?.open(w, id)) { projects.chosen(); if (ch(w.id).sent || chatVars.chanView !== 'channels') { ch(w.id).sent = false; chatVars.chanView = 'channels'; rerenderList(w); } return true; }
-    ch(w.id).sent = false; chatVars.chanView = projects?.on() && key !== 'archived' && !id.startsWith(CHAN_AGENT) ? 'channels' : 'activity'; // Back from it goes to Inbox
+    ch(w.id).sent = false; chatVars.chanView = 'activity'; // Back from it goes to Inbox
     try { localStorage.setItem(CHAN_VIEW_KEY, chatVars.chanView); } catch (_) {}
     return !!openChannel(w, id);
   }

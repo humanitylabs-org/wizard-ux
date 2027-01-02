@@ -6,7 +6,7 @@
  * in front and the pins) stay in desktop.js; this code reads and writes them as aadVars.<name>, its get/set accessors
  * on the same variables, so every read and write is live. desktop.js's own imports are imported here again from the
  * same modules. The body below keeps desktop.js's indentation so `git log -L` and patches port over. */
-import { colourOf, glyphOf } from '../orb/shared.js';
+import { colourOf, sigilClass } from '../orb/shared.js';
 import { CHATS } from '../apps/chrome.js';
 import { appMask } from './parts.js';
 export function homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs, desks, el, FEED, feedOn, field, findBtn, loading, newBtn, panes, rFind, rNew, rSet, scroll, setBtn, setSearch, unpeek }) {
@@ -46,7 +46,7 @@ export function homePart({ aadVars, api, appName, cancelBtn, closeMenu, closeWs,
     if (mask === undefined) mask = appMask(api, id);
     const a = metaOf(id), t = el('span', cls, { 'aria-hidden': 'true' });
     t.style.setProperty('--c', colourOf(a));
-    const g = el('i', `sgi sg-${glyphOf(a)}`, { 'aria-hidden': 'true' }); if (mask) g.style.setProperty('--sg', mask);
+    const g = el('i', sigilClass(a), { 'aria-hidden': 'true' }); if (mask) g.style.setProperty('--sg', mask);
     t.append(g);
     if (mask) return t;
     api.apps.logo(id).then(url => {
