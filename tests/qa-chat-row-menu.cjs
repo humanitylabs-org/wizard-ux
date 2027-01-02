@@ -1,16 +1,12 @@
-// Long-press (or right-click) a Chats row: a read-only peek of the thread's latest messages above the row's own actions
-// (wizard-ux issue 3181, James, on for everyone). A real browser and a disposable synthetic box only (every write answered
-// locally). Phone 390x844 (touch hold), desktop 1440x900 and 900x800 (right-click), Nebula and a light skin.
-// Each case: the hold/right-click shows .ch-peek with the newest reply above .ch-sheet-b holding the row's actions;
-// the card is at most ~50% of the viewport and the actions stay on screen; the lift is never a tap; closing it (Back on
-// the phone, Esc on the desktop, a tap outside) leaves the row unread and writes no thread-seen for it; a tap on the card
-// opens the thread; a 5 s slow history read still paints the card at once (the list's latest message) and fills it in;
-// a channel row keeps its plain menu. Kick-back (James, 21 Dec 2026, "no preview"): an alert row (an app's note) and
-// a waiting task's row peek too, peeking an alert sends no mark, on a short phone (390x640) with the whole menu the
-// card still shows its newest message while the actions scroll, and Android's early long-press orders (contextmenu /
-// pointercancel at 400 ms) still open the card once. QA_EXPECT=broken (a build before issue 3181) asserts
-// no peek shows; QA_EXPECT=kickback (main before the kick-back fix) asserts the alert row shows no card.
-// QA_SKINS / QA_SIZES pick cases; QA_OUT keeps screenshots.
+// Holding (or right-clicking) an AI Chats row opens that row's own menu and nothing else: no preview of the chat
+// (wizard-os issue 1875: the hold preview belongs to Messages, not to AI Chats). A real browser and a disposable synthetic
+// box only (every write answered locally). Phone 390x844 and 390x640 (touch hold), desktop 1440x900 and 900x800
+// (right-click), Nebula and a light skin. Each case: a thread, an alert and a waiting task's row open their menu with
+// their title and actions and no message text; the lift is never a tap; Back (phone), Esc (desktop) and a tap outside
+// close it; the row stays unread and nothing is written; a plain tap still opens the thread; Android's early long-press
+// orders (contextmenu / pointercancel at 400 ms) still open the menu once.
+// QA_EXPECT=broken (a build before issue 1875) asserts the preview card shows.
+// QA_SKINS / QA_SIZES pick cases; QA_OUT keeps screenshots; QA_WEB serves another build's web/.
 // QA_PART=lift (issue 3356) runs only this, on a 412x892 phone with full lists: Inbox and Sent rows held at many heights
 // and for several times, with real touches; the menu stays and nothing is picked, and a new tap then picks an action.
 'use strict';
@@ -18,11 +14,11 @@ const assert = require('node:assert/strict');
 const { chromium } = require('../tools/qa-playwright.cjs');
 const { ownerRead } = require('../tools/qa-desktop-frame-fixture.cjs');
 const fs = require('node:fs'), path = require('node:path');
-const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-row-peek-3181.test', prefix = '/wizard-os-home/';
-const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-row-peek-evidence');
+const repo = path.resolve(__dirname, '..'), origin = process.env.QA_ORIGIN || 'https://chat-row-menu-1875.test', prefix = '/wizard-os-home/';
+const web = process.env.QA_WEB || path.join(repo, 'web'), out = process.env.QA_OUT || path.join(repo, 'chat-row-menu-evidence');
 const LIFT = process.env.QA_PART === 'lift';
 const SKINS = (process.env.QA_SKINS || 'nebula,obsidian-light').split(','), SIZES = (process.env.QA_SIZES || (LIFT ? 'phone-lift' : 'phone,phone-short,1440x900,900x800')).split(',');
-const broken = process.env.QA_EXPECT === 'broken', kickback = process.env.QA_EXPECT === 'kickback';
+const broken = process.env.QA_EXPECT === 'broken';
 fs.mkdirSync(out, { recursive: true });
 const now = Date.now(), iso = t => new Date(t).toISOString(), nap = ms => new Promise(r => setTimeout(r, ms)), M = 60e3, D = 864e5;
 const REC = 'inbox_' + 'b'.repeat(24), TODAY = new Date(now).toISOString().slice(0, 10);
@@ -63,7 +59,7 @@ const report = { origin, web, cases: [] };
   try {
     for (const skin of SKINS) for (const size of SIZES) {
       const isPhone = size.startsWith('phone'), [vw, vh] = size === 'phone' ? [390, 844] : size === 'phone-short' ? [390, 640] : size === 'phone-lift' ? [412, 892] : size.split('x').map(Number), stem = `${size}-${skin}`;
-      const entry = { stem, errors: [], refused: [], writes: [], reads: [], slow: 0 }; report.cases.push(entry);
+      const entry = { stem, errors: [], refused: [], writes: [] }; report.cases.push(entry);
       THREADS = fresh(); BOX = boxFresh(); NOTES = notesFresh();
       const context = await browser.newContext({ viewport: { width: vw, height: vh }, isMobile: isPhone, hasTouch: isPhone, serviceWorkers: 'block', ...(isPhone ? { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' } : {}) });
       try {
@@ -122,7 +118,6 @@ const report = { origin, web, cases: [] };
             const m = /^\/wizard\/hermes\/api\/sessions\/([^/]+)(\/messages)?$/.exec(p);
             if (m) {
               const sid = decodeURIComponent(m[1]);
-              if (m[2]) { entry.reads.push(sid); if (entry.slow) await nap(entry.slow); }
               if (sid === 'qa-bg') return r.fulfill({ json: m[2] ? { messages: [{ role: 'user', content: 'Renew the parking permit', timestamp: now / 1000 - 3 * 3600 }, { role: 'assistant', content: 'The council site asked for a login; I stopped there.', timestamp: now / 1000 - 1800 }] } : { session: { ...raw('qa-bg', { title: 'Renew the parking permit', at: now - 30 * M, msgs: [['user', 'x', 0], ['assistant', 'y', 1]] }), hidden: true } } });
               const s = THREADS[sid]; if (!s) return r.fulfill({ status: 404, json: { error: 'missing' } });
               const t0 = s.at / 1000 - 600;
@@ -143,18 +138,32 @@ const report = { origin, web, cases: [] };
         await nap(1200);
         const unread = () => page.evaluate(() => window.WizLive?.isNew?.(window.WizLive.session('qa-new')) ?? null);
         entry.unreadBefore = await unread();
-        // Hold (touch, CDP: the pointer events a finger makes) or right-click; returns ms from the press to the card.
+        // Hold (touch, CDP: the pointer events a finger makes) or right-click; the row's menu follows.
         const press = async (id, end = size === 'phone-short' ? 'touchCancel' : 'touchEnd') => { // (short: the menu covers the row; this emulation's lift would tap it)
           await row(id).evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300);
           const b = await row(id).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
           if (!isPhone) { await row(id).click({ button: 'right' }); return; }
           const c = await context.newCDPSession(page);
           await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await nap(560);
-          entry.atHold = await page.evaluate(() => { const p = [...document.querySelectorAll('.ch-peek')].find(n => n.getClientRects().length); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
           await nap(500); await c.send('Input.dispatchTouchEvent', { type: end, touchPoints: [] }); await c.detach();
         };
-        const peekText = () => page.evaluate(() => { const p = [...document.querySelectorAll('.ch-peek')].find(n => n.getClientRects().length); return p ? p.textContent.replace(/\s+/g, ' ').trim() : null; });
-        const acts = () => page.evaluate(() => [...document.querySelectorAll('.ch-sheet .ch-sheet-b button')].filter(n => n.getClientRects().length).map(n => n.textContent.trim()));
+        // What the open menu shows: its title, its buttons, and everything drawn in its sheet (a preview would be there).
+        const menu = () => page.evaluate(() => {
+          const seen = n => n.getClientRects().length > 0, sheets = [...document.querySelectorAll('.ch-sheet')].filter(seen), sh = sheets[0];
+          if (!sh) return null;
+          const t = [...sh.querySelectorAll('.ch-sheet-t')].find(seen);
+          return { sheets: sheets.length, title: t ? t.textContent.trim() : '', acts: [...sh.querySelectorAll('.ch-sheet-b button')].filter(seen).map(n => n.textContent.trim()), text: sh.textContent.replace(/\s+/g, ' ').trim(), parts: [...sh.children].filter(seen).length };
+        });
+        const close = async () => { if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape'); await nap(600); };
+        const closed = async why => assert.equal(await page.locator('.ch-sheet').filter({ visible: true }).count(), 0, why);
+        const plain = (m, title, act, message) => {
+          assert.ok(m, 'the row menu opens');
+          assert.equal(m.sheets, 1, 'one menu');
+          assert.equal(m.parts, 1, 'the menu alone, nothing above it');
+          assert.ok(m.title.includes(title), `the menu names the row: ${JSON.stringify(m)}`);
+          assert.ok(m.acts.some(t => act.test(t)), `the menu keeps its actions: ${JSON.stringify(m.acts)}`);
+          assert.doesNotMatch(m.text, message, 'no message of the chat is shown');
+        };
         if (LIFT) {
           const cdp = await context.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
           const ROW = '[data-chopen], .ch-notif-row[data-chnotif], [data-chsent], [data-chibrecrow]';
@@ -187,111 +196,59 @@ const report = { origin, web, cases: [] };
           assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; ')); entry.pass = true; continue;
         }
         await press('qa-new'); await nap(500);
-        entry.sheet = await page.locator('.ch-sheet').filter({ visible: true }).count();
-        entry.acts = await acts(); entry.peek = await peekText();
-        await shot('1-peek');
-        if (broken) { assert.equal(entry.peek, null, 'before the fix no peek shows'); assert.ok(entry.sheet, 'the plain row menu shows'); entry.pass = true; continue; }
-        assert.ok(entry.sheet, 'the row sheet opens');
-        assert.ok(entry.peek && entry.peek.includes('Sunny, 18 °C'), 'the peek shows the newest reply: ' + entry.peek);
-        assert.ok(entry.peek.includes('Weather tomorrow'), 'the peek names the thread');
-        for (const want of ['Rename', 'Archive']) assert.ok(entry.acts.some(t => t.includes(want)), `the actions keep ${want}: ${JSON.stringify(entry.acts)}`);
-        entry.geo = await page.evaluate(() => { const p = [...document.querySelectorAll('.ch-peek')].find(n => n.getClientRects().length), a = p.closest('.ch-sheet').querySelector('.ch-sheet-b'), pr = p.getBoundingClientRect(), ar = a.getBoundingClientRect(), cs = getComputedStyle(p);
-          return { peekH: pr.height, peekTop: pr.top, peekBottom: pr.bottom, actTop: ar.top, actBottom: ar.bottom, vh: innerHeight, vw: innerWidth, left: pr.left, right: pr.right, select: cs.userSelect || cs.webkitUserSelect, bg: cs.backgroundColor, overflowY: cs.overflowY }; });
-        assert.ok(entry.geo.peekH <= entry.geo.vh * 0.55, 'the card is capped near half the screen ' + JSON.stringify(entry.geo));
-        assert.ok(entry.geo.peekH >= 110, 'the card keeps room for its newest message, also above a long menu on a short screen ' + JSON.stringify(entry.geo));
-        assert.ok(entry.geo.peekBottom <= entry.geo.actTop + 1, 'the card sits above the actions');
-        assert.ok(entry.geo.actBottom <= entry.geo.vh + 1 && entry.geo.peekTop >= 0, 'card and actions on screen');
-        assert.equal(entry.geo.select, 'none', 'its text cannot be selected');
-        assert.ok(!/rgba\(.*, 0\)|transparent/.test(entry.geo.bg), 'an opaque panel: ' + entry.geo.bg);
-        // The lift of the hold was not a tap: the sheet is still there and no thread opened.
-        assert.ok(await page.locator('.ch-peek').filter({ visible: true }).count(), 'the lift kept the peek open');
-        // Close: Back (phone) / Esc (desktop), one layer: Chats stays.
-        if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape');
-        await nap(600);
-        assert.equal(await page.locator('.ch-sheet').filter({ visible: true }).count(), 0, 'closed');
+        entry.menu = await menu();
+        await shot('1-menu');
+        if (broken) { assert.match(entry.menu?.text || '', /Sunny, 18 °C/, 'before the fix the hold shows the chat\'s messages'); entry.pass = true; continue; }
+        plain(entry.menu, 'Weather tomorrow', /Archive/, /Sunny|Lisbon/);
+        assert.ok(entry.menu.acts.some(t => t.includes('Rename')), 'Rename is there too');
+        await close(); await closed('Back/Esc closes the menu');
         assert.ok(await row('qa-new').isVisible(), 'still on the Chats list');
-        entry.unreadAfter = await unread();
-        assert.equal(entry.unreadAfter, entry.unreadBefore, 'peeking left the unread state as it was');
-        const seenWrites = () => entry.writes.filter(x => x.path === '/wizard/thread-seen' && /qa-new/.test(x.body || ''));
-        assert.equal(seenWrites().length, 0, 'no thread-seen write for the peeked thread');
-        // Tap outside closes too.
         await press('qa-new'); await nap(500);
         const sb = await page.evaluate(() => { const r = [...document.querySelectorAll('.ch-sheet')].find(n => n.getClientRects().length).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 6 }; });
         await page.mouse.click(sb.x, sb.y); await nap(500);
-        assert.equal(await page.locator('.ch-sheet').filter({ visible: true }).count(), 0, 'a tap outside closes it');
-        assert.equal(await unread(), entry.unreadBefore, 'still unread');
-        // A tap on the card opens the thread.
-        await press('qa-new'); await nap(900);
-        await vis('.ch-peek').click(); await nap(1200);
-        entry.opened = await page.evaluate(() => [...document.querySelectorAll('.ch-thread .msg')].filter(n => n.getClientRects().length).map(n => n.textContent).join(' ').includes('Sunny, 18'));
-        assert.ok(entry.opened, 'tapping the card opens the thread');
-        await shot('2-opened');
-        // A channel row keeps its plain menu (desktop: the Tags tab's rows; phone: skip, its tags live in the switcher).
-        // A slow box: the card paints at once from the list and fills in when the history lands.
-        if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape');
-        await nap(800);
-        if (!isPhone) { await vis(LIST + ' > .ch-tabbar [data-chtab="inbox"]').click().catch(() => {}); await nap(600); }
-        entry.slow = 5000;
-        await page.evaluate(() => { try { indexedDB.deleteDatabase('wos-thread-cache'); } catch (e) {} });
-        // (its row sits under the actions: in this emulation the lift taps whatever is under it, on main too, so the touch is cancelled)
-        const t0 = Date.now(); await press('qa-read', 'touchCancel');
-        await page.locator('.ch-peek').filter({ visible: true }).first().waitFor({ timeout: 1500 });
-        entry.slowFirst = { ms: Date.now() - t0, text: await peekText() };
-        await shot('3-slow-first');
-        assert.ok(/Tomatoes/.test(entry.slowFirst.text || ''), 'the first paint shows the list\'s latest message: ' + entry.slowFirst.text);
-        await page.waitForFunction(() => !document.querySelector('.ch-peek[aria-busy="true"]'), null, { timeout: 9000 });
-        entry.slowFilled = await peekText();
-        assert.ok(/Plan the garden beds/.test(entry.slowFilled), 'filled in with the thread once the read lands: ' + entry.slowFilled);
-        await shot('4-slow-filled');
-        if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape');
-        entry.slow = 0;
-        await nap(600);
-        // An alert row (an app's note): its message in the card above its own actions; peeking marks nothing.
-        const noteRow = vis(LIST + ' .ch-notif-row[data-chnotif="qa-note"]');
-        await noteRow.waitFor({ timeout: 8000 });
-        const holdEl = async (loc) => {
+        await closed('a tap outside closes it');
+        assert.equal(await unread(), entry.unreadBefore, 'the row is as unread as it was');
+        assert.equal(entry.writes.filter(x => x.path === '/wizard/thread-seen' && /qa-new/.test(x.body || '')).length, 0, 'no thread-seen write for the held thread');
+        // An alert row (an app's note) and a waiting task's row: their own menus, the same way.
+        const holdEl = async loc => {
           if (!isPhone) { await loc.click({ button: 'right' }); return; }
           await loc.evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300);
           const b = await loc.boundingBox(), c = await context.newCDPSession(page);
           await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 60, y: b.y + b.height / 2 }] }); await nap(1000);
           await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await c.detach();
         };
+        const noteRow = vis(LIST + ' .ch-notif-row[data-chnotif="qa-note"]');
+        await noteRow.waitFor({ timeout: 8000 });
         const marksBefore = (entry.marks || []).length;
         await holdEl(noteRow); await nap(500);
-        entry.notePeek = await peekText(); entry.noteActs = await acts();
-        await shot('5-alert-peek');
-        if (kickback) { assert.equal(entry.notePeek, null, 'before the kick-back fix an alert row shows no card'); entry.pass = true; continue; }
-        assert.ok(/dinner at eight/.test(entry.notePeek || ''), 'the alert row peeks at its message: ' + entry.notePeek);
-        assert.ok(entry.noteActs.some(t => /Snooze|Archive|Done/.test(t)), 'the alert keeps its own actions: ' + JSON.stringify(entry.noteActs));
-        if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape');
-        await nap(600);
-        assert.equal(await page.locator('.ch-sheet').filter({ visible: true }).count(), 0, 'Back/Esc closed the alert peek');
-        assert.equal((entry.marks || []).length, marksBefore, 'peeking an alert marks nothing read: ' + JSON.stringify(entry.marks));
-        assert.ok(await noteRow.isVisible(), 'the alert row is still in the list');
-        // A waiting task's row: its task's thread.
+        entry.noteMenu = await menu(); await shot('2-alert-menu');
+        plain(entry.noteMenu, 'Anna', /Snooze|Archive|Done/, /dinner at eight/);
+        await close(); await closed('Back/Esc closes the alert menu');
+        assert.equal((entry.marks || []).length, marksBefore, 'holding an alert marks nothing read: ' + JSON.stringify(entry.marks));
         const recRow = vis(LIST + ` [data-chibrecrow="${REC}"]`);
         if (await recRow.count()) {
-          await holdEl(recRow); await nap(400);
-          await page.waitForFunction(() => /asked for a login/.test([...document.querySelectorAll('.ch-peek')].find(n => n.getClientRects().length)?.textContent || ''), null, { timeout: 5000 });
-          entry.recPeek = await peekText(); entry.recActs = await acts();
-          assert.ok(entry.recActs.some(t => /Archive/.test(t)), 'the task keeps its Archive: ' + JSON.stringify(entry.recActs));
-          await shot('6-task-peek');
-          if (isPhone) await page.goBack().catch(() => {}); else await page.keyboard.press('Escape');
-          await nap(500);
-        } else entry.recPeek = 'no task row in this layout';
+          await holdEl(recRow); await nap(900);
+          entry.recMenu = await menu(); await shot('3-task-menu');
+          plain(entry.recMenu, 'Renew the parking permit', /Archive/, /I stopped there/);
+          await close(); await closed('Back/Esc closes the task menu');
+        } else entry.recMenu = 'no task row in this layout';
         // Android's own long-press (~400 ms, before the 480 ms timer) ends the touch with contextmenu and/or
-        // pointercancel (the Android WebView order the filer replayed): each order still opens the card, once.
+        // pointercancel (wizard-ux issue 3181): each order still opens the menu, once.
         if (isPhone) for (const order of [['contextmenu', 'pointercancel'], ['pointercancel'], ['pointercancel', 'contextmenu']]) {
           const loc = row('qa-read'); await loc.evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(300);
           const b = await loc.boundingBox(), c = await context.newCDPSession(page);
           await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 60, y: b.y + b.height / 2 }] }); await nap(400);
           await loc.evaluate((n, order) => { for (const t of order) n.dispatchEvent(t === 'contextmenu' ? new MouseEvent('contextmenu', { bubbles: true, cancelable: true }) : new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' })); }, order);
           await nap(300); await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await c.detach(); await nap(300);
-          const got = await peekText(), sheets = await page.locator('.ch-sheet').filter({ visible: true }).count(), cards = await page.locator('.ch-peek').filter({ visible: true }).count();
-          (entry.androidOrders ||= []).push({ order: order.join('+'), sheets, cards });
-          assert.ok(/Tomatoes|garden/i.test(got || '') && sheets === 1 && cards === 1, `Android order ${order.join(' + ')} opens the card once: ${got} (${sheets} sheets, ${cards} cards)`);
-          await page.goBack().catch(() => {}); await nap(500);
+          const got = await menu(); (entry.androidOrders ||= []).push({ order: order.join('+'), menu: got });
+          plain(got, 'Garden plan', /Archive/, /Tomatoes/);
+          await close();
         }
+        // A plain tap still opens the thread.
+        await row('qa-new').evaluate(n => n.scrollIntoView({ block: 'center' })); await nap(800);
+        await row('qa-new').click(); await nap(1200);
+        assert.ok(await page.evaluate(() => [...document.querySelectorAll('.ch-thread .msg')].filter(n => n.getClientRects().length).map(n => n.textContent).join(' ').includes('Sunny, 18')), 'a tap opens the thread');
+        await shot('4-opened');
         assert.equal(entry.errors.length, 0, 'browser errors: ' + entry.errors.join('; '));
         assert.equal(entry.refused.filter(x => x.reason === 'unexpected-write').length, 0, 'unexpected writes: ' + JSON.stringify(entry.refused));
         entry.pass = true;
