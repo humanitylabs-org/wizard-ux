@@ -38,6 +38,7 @@
     "wizard/disk-space",
     "wizard/external-drive",
     "wizard/access-levels",
+    "wizard/separate-history",
     "wizard/usb-phone",
     "wizard/box-status"
   ],

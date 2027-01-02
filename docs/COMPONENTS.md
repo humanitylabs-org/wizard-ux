@@ -79,7 +79,7 @@ Back: `WizEscapeBack`,`WosBack`,`WizEdgeBack` (iOS); `WizChatsHost.registerBack`
 | Settings in both shells | `WosSettings.register` (`settings.js`: Skin/Colors, Background/Mode, About updates (tabs), package `hasSystem`), `focus(id)`; `refresh()` no-op; Home/AI rehost ([more](component-contract-details.md)); `WosFeatures`; `WizConfig.responseStyle`; Try new features |
 | Agent identity, hue; default route (`routeAgent`); app agents (`appAgents`) | `WosAgents` (`agents.js`) |
 | Store | `storeKind,sourceLabel,parseInstallLink,removeInstalledApp,githubSheet` |
-| App agent routing, private-app note + setup (incl. Store); private mode (Settings › Privacy) | `WosAppRoute` (`app-route.js`, `openAgents`); `WosPrivacy`, `WosPrivateRoute`; `WosAccessLevels` |
+| App agent routing, private-app note + setup; private mode (Settings › Privacy) | `WosAppRoute` (`app-route.js`, `openAgents`); `WosPrivacy`, `WosPrivateRoute`; `WosAccessLevels`, `WosHistoryAccess` |
 | App icons, logos | `WizSigil` (`sigils.js`, `sigils.css`): aliases, registry/HOUSE glyphs first; unbranded fallback; `orb(node)` white glyphs; contain-fit pins. Tests: `app-icon-*.test.mjs` |
 | Launcher | `WizLauncher`, `WizLauncherDefaults`; 1s boot; `renderLauncher`: unique ids; `WizCore`: native path gate, `whenOpenable`, `installs` |
 | App tiles | `WosAppKinds` |
