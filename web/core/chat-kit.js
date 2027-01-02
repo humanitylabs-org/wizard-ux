@@ -282,7 +282,7 @@
           const st = note ? note.text : steerText(raw);
           const stTaps = note ? [] : tapsOf(raw).taps; // reply-button taps that steered a running reply (issue 1889)
           if (waiting && !cur) { newTurn(null); cur.at = at; }
-          if (st && cur && !cur.steers.some(x => x.text === st && !x.waiting === !waiting)) cur.steers.push(note ? { text: st, at, files: [], note: true, from: note.from } : { ...identity, text: st, at, files: chipFiles(raw), ...(stTaps.length ? { taps: stTaps } : {}), ...(waiting ? { waiting: true } : {}) });
+          if (st && cur && (waiting || !cur.steers.some(x => x.text === st && !x.waiting))) cur.steers.push(note ? { text: st, at, files: [], note: true, from: note.from } : { ...identity, text: st, at, files: chipFiles(raw), ...(stTaps.length ? { taps: stTaps } : {}), ...(waiting ? { waiting: true } : {}) });
           if (cur && !waiting) cur.steps++;
           continue;
         }
@@ -353,7 +353,7 @@
     }
     // Hermes' own row takes the place of the waiting copy, also when it carries several steers (issue 3461).
     const read = out.flatMap(t => t.steers.filter(s => !s.waiting));
-    for (const t of out) if (t.steers.some(s => s.waiting)) t.steers = t.steers.filter(s => !s.waiting || !read.some(r => !(r.at < s.at - 10e3) && steerHas(r.text, s.text)));
+    for (const t of out) if (t.steers.some(s => s.waiting)) t.steers = t.steers.filter(s => !s.waiting || !read.some(r => !(r.at < s.at - 10e3) && steerHas(r.text, s.text) && s.files.every(f => r.files.some(x => x.id === f.id))));
     for (const t of out) { liftAnswer(t); delete t.said; }
     // 26 Nov 2026: a saved retry or a resend of the same words after a turn that never finished is one request, not
     // two. The copy shows as a quiet "Sent again" line, not a second bubble.

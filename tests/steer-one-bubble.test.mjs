@@ -39,6 +39,13 @@ test('a steer still waiting stays beside one already read', () => {
   assert.deepEqual(steers(parse([start, taken('yes', T + 20), copy('yes', T + 60)])), [['yes', false], ['yes', true]], 'the same word again, later');
 });
 
+test('two photos sent with the same words both stay until each is read', () => {
+  const chip = id => `Check this\n\n[WIZARD_FILE_CHIPS_V1]\n${JSON.stringify([{ id, filename: 'a.jpg', mime: 'image/jpeg', bytes: 1 }])}\n[/WIZARD_FILE_CHIPS_V1]`;
+  const ids = rows => plain(parse(rows).flatMap(t => t.steers.map(s => [s.files[0].id, !!s.waiting])));
+  assert.deepEqual(ids([start, copy(chip('drop_1'), T + 10), copy(chip('drop_2'), T + 12)]), [['drop_1', true], ['drop_2', true]]);
+  assert.deepEqual(ids([start, copy(chip('drop_1'), T + 10), copy(chip('drop_2'), T + 12), taken(chip('drop_1'), T + 14)]), [['drop_2', true], ['drop_1', false]]);
+});
+
 test('this device\'s own copy never doubles the steer: waiting, read minutes later, or read together with another', () => {
   for (const [rows, want] of [
     [[start, ...work(2, T + 5)], [[A, true]]],

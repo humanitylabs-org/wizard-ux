@@ -11,8 +11,12 @@ const QA_ROOT = require('node:path').resolve(__dirname, '../..'); // repo root (
 //      the one bubble.
 //   7. Zero writes reach a real Wizard.
 // Usage: node tools/qa-origin.cjs 9371 &  then  [QA_SHELL=desktop] [QA_WIDTH=] QA_WEB_DIR=<worktree> node qa/scripts/qa-steer-receipt.cjs [url]
+// QA_AGENT=host-profile|container|restricted runs the same steps in that kind of agent's thread (the Agent Service adds
+// its own copy of a steer to the main agent's threads only). Default: the main agent.
 // QA_AGENT_SERVICE=<wizard-agent-service checkout, npm ci done> serves history through its real projection.
 const { chromium } = require('../../tools/qa-playwright.cjs');
+const KIND = process.env.QA_AGENT || '', AGENT = KIND ? `qa-${KIND}` : '';
+if (KIND && !['host-profile', 'container', 'restricted'].includes(KIND)) throw Error('QA_AGENT is host-profile, container or restricted');
 const fs = require('fs'), path = require('path');
 const DESKTOP = process.env.QA_SHELL === 'desktop', WIDTH = +(process.env.QA_WIDTH || (DESKTOP ? 1440 : 412));
 const URL_ = process.argv[2] || `http://127.0.0.1:9371/wizard-os-home/${DESKTOP ? 'desktop.html' : ''}`;
@@ -39,7 +43,7 @@ let project = null; // the Agent Service's real projection (QA_AGENT_SERVICE)
 // beside Hermes' own row. A current one drops it once Hermes' row is there; the shell shows one bubble either way.
 function history(id) {
   const f = S[id], rows = f.rows.map(x => ({ ...x, session_id: id }));
-  if (f.status !== 'running' || !f.serveSteers) return rows;
+  if (AGENT || f.status !== 'running' || !f.serveSteers) return rows;
   if (project) return JSON.parse(project(Buffer.from(JSON.stringify({ data: rows })), { queuedForSession: () => [], acceptedSteersForSession: () => f.steers.map(s => ({ publicRunId: f.run, ...s, status: 'running' })) }, id)).data;
   return rows.concat(f.steers.map(s => ({ id: `queue-${f.run}-${Math.round(s.at * 1000)}`, session_id: id, role: 'user', timestamp: s.at, content: s.text, wizard_queue: { status: 'steered', reason: '', public_run_id: `${f.run}-${Math.round(s.at * 1000)}` } })))
     .sort((a, b) => a.timestamp - b.timestamp);
@@ -47,7 +51,7 @@ function history(id) {
 function sess(id) {
   const f = S[id], last = f.rows[f.rows.length - 1], lastU = [...f.rows].reverse().find(r => r.role === 'user' && !r.display_kind);
   const t = Math.max(...f.rows.map(r => r.timestamp));
-  return { id, source: 'wizard-mobile', model: 'fixture-model', provider: 'fixture', title: f.title, status: f.status, archived: false, hidden: false, message_count: f.rows.length,
+  return { id, source: 'wizard-mobile', model: 'fixture-model', provider: 'fixture', ...(AGENT ? { agent: AGENT } : {}), title: f.title, status: f.status, archived: false, hidden: false, message_count: f.rows.length,
     started_at: now - 600, last_active: t, wizard_last_user_at: lastU.timestamp, wizard_last_assistant_at: t, wizard_activity_at: t,
     wizard_run_id: ['running', 'queued'].includes(f.status) ? f.run : '',
     latest_message: { role: last.role, content: String(typeof last.content === 'string' ? last.content : '').slice(0, 200), timestamp: last.timestamp },
@@ -67,7 +71,7 @@ function sess(id) {
     const json = (status, body) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (m !== 'GET' && m !== 'HEAD') {
       const body = q.postData() || '';
-      writes.push({ m, p: u.pathname, body });
+      writes.push({ m, p: u.pathname, body, agent: u.searchParams.get('agent') || '' });
       const st = u.pathname.match(/\/wizard\/hermes\/v1\/runs\/([^/]+)\/steer$/);
       if (st) {
         await sleep(700); // long enough to see "Steering…"
@@ -80,6 +84,9 @@ function sess(id) {
       return json(200, {});
     }
     if (u.pathname === '/wizard/hermes/api/model/options') return json(200, { model: 'fixture-model', provider: 'fixture', providers: [{ slug: 'fixture', name: 'Synthetic fixture route', authenticated: true, is_current: true, models: ['fixture-model'] }] });
+    if (AGENT && u.pathname === '/wizard/v1/agents') return json(200, { agents: [{ id: 'hermes', label: 'Wizard', route: 'main', harness: 'hermes', privacy: 'standard', status: 'running', main: true }, { id: AGENT, label: 'Synthetic', route: KIND, harness: 'hermes', privacy: KIND === 'restricted' ? 'private' : 'standard', status: 'running', model: 'fixture-model', provider: 'fixture' }] });
+    if (AGENT && u.pathname === '/wizard/hermes/api/sessions') return json(200, { data: u.searchParams.get('agent') === AGENT && (u.searchParams.get('offset') || '0') === '0' ? Object.keys(S).map(sess) : [], has_more: false });
+    if (AGENT && /\/api\/sessions\/qa_steer/.test(u.pathname) && u.searchParams.get('agent') !== AGENT) return json(404, { error: 'not_here' });
     if (u.pathname === '/wizard/hermes/api/sessions' && (u.searchParams.get('offset') || '0') === '0') {
       const res = await r.fetch().catch(() => null); const p = res ? await res.json().catch(() => ({ data: [] })) : { data: [] };
       p.data = Object.keys(S).map(sess).concat(p.data || []);
@@ -132,6 +139,7 @@ function sess(id) {
   await one(A, DELIVERED, 'accepted: one steer bubble, "Delivered"');
   const sw = writes.find(w => /qa-run-steer\/steer$/.test(w.p));
   ok(sw && JSON.parse(sw.body).input === A, 'posted to /v1/runs/:id/steer with the text', sw);
+  ok(sw?.agent === AGENT, 'the steer went to the thread\'s own agent', sw?.agent);
   live.serveSteers = true; await settle();
   await one(A, DELIVERED, 'the Agent Service serves its copy: still one steer bubble, still "Delivered"');
   await shot('1-delivered', A);
