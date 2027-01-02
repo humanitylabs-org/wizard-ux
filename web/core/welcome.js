@@ -103,7 +103,7 @@
   // offered: this Welcome shows the Private AI step (decided when it opens); solo: opened for that step alone (Settings).
   // skipped: Skip for now with nothing connected; linked: providers connected in this Welcome.
   let offered = false, solo = false, skipped = false, offerBusy = '', offerError = '';
-  const linked = new Set();
+  const linked = new Set(); let assistant = '', picking = ''; // assistant: the AI picked for it here (access levels); picking: the one being set
   const offerDue = () => sfFirst() && !pf?.private_agent && !pf?.offer;
   async function offerPost(choice) {
     const r = await fetch(PF_STATE, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ offer: choice }), signal: tsig(8000) });
@@ -297,11 +297,25 @@
     return `${brand()}${dots()}<header class="wl-head wl-row"><button type="button" class="wl-back" data-wl="back" aria-label="Back">‹</button><h2 tabindex="-1">Sign in to ${esc(p.name)}</h2></header>
       ${away ? `<p class="wl-status err" role="alert">${esc(p.name)}\u2019s page can\u2019t open here: this Wizard put it on an address of its own (${esc(away)}) instead of this Wizard\u2019s address, and a Wizard window can only show this Wizard\u2019s address. Run <code>wam doctor</code> on the box to see what is in the way.</p>`
         : `<div class="wl-frame"><iframe src="${esc(signinUrl(a.url))}"${sbx(signinUrl(a.url), provider)} allow="geolocation 'none'" title="${esc(p.name)} sign-in"></iframe></div>`}
-      ${away && !connected ? '' : `<p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`}`;
+      ${away && !connected ? '' : `<p class="wl-status${connected ? ' ok' : ''}" role="status">${connected ? `${esc(p.name)} is connected.${picking === p.app ? ' Making it your assistant’s AI. This can take a minute.' : ''}` : `${privateFirst() && reconnect && p.app !== PRIVATE ? esc(extraNote(p)) + ' ' : ''}This continues by itself once you are signed in.`}</p>`}`;
   }
 
   // Standard first's Connect your AI: Claude and ChatGPT on the standard agent; Skip for now (no model yet) is allowed.
+  /* Access levels (wizard-agent-service issue 1089, switch wizard/access-levels, off by default; core/access-levels.js):
+   * the same step asks which AI is the assistant's, a private one first, and says what its company could receive. The
+   * other two levels start on this AI; Settings › AI changes each. */
+  const levels = () => { const L = window.WosAccessLevels; return !reconnect && L?.on?.() ? L : null; };
+  const levelAi = p => ({ id: p.app.replace('wizard-', ''), name: p.name, private: p.app === PRIVATE });
+  function paintLevelAI(L) {
+    const all = PROVIDERS.filter(p => p.app === PRIVATE).concat(PROVIDERS.filter(p => p.app !== PRIVATE));
+    const choice = p => { const done = linked.has(p.app), busy = installing === p.app, mine = assistant === p.app;
+      return `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing || mine ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">${esc(p.name)}${mine ? ' <span class="wl-tag soft">Your assistant</span>' : done ? ' <span class="wl-tag soft">Connected</span>' : p.app === PRIVATE ? ' <span class="wl-tag">Recommended</span>' : ''}<span class="wl-sub">${esc(busy ? 'Installing…' : L.sees('app-access', levelAi(p)))}</span></span></button>`; };
+    return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1" data-wl-levels>Which AI should be your assistant?</h2><p>Your assistant works with your apps. You can switch its AI any time in Settings › AI.</p></header>
+      <div class="wl-choices">${all.map(choice).join('')}</div>
+      ${installError ? `<p class="wl-status err" role="alert">${esc(installError)}</p>` : ''}${linked.size ? '<button type="button" class="wl-primary" data-wl="next">Continue</button>' : '<button type="button" class="wl-skip" data-wl="skip-ai">Skip for now</button>'}`;
+  }
   function paintStandardAI() {
+    const L = levels(); if (L) return paintLevelAI(L);
     const choice = p => { const done = linked.has(p.app);
       return `<button type="button" class="wl-choice" data-wl="provider" data-app="${esc(p.app)}"${installing || done ? ' disabled' : ''}><span class="wl-mark"><img src="brand/apps/${esc(p.mark)}.svg" alt=""></span><span class="wl-name">Sign in with ${esc(p.name)}</span>${done ? '<span class="wl-tag soft">Connected</span>' : installing === p.app ? '<span class="wl-sub">Installing…</span>' : ''}</button>`; };
     return `${brand()}${dots()}<header class="wl-head"><h2 tabindex="-1">Connect your AI</h2><p>Sign in with the AI you already pay for. We recommend at least one; you can add more later.</p></header>
@@ -506,10 +520,10 @@
       // provider sign-in alone). A box that is not fresh never gets a default private agent recorded (wizard-agent-service
       // server/private-first.mjs), so a sign-in seen for PF_GRACE polls without one goes on; an older Agent Service
       // (no answer) keeps the sign-in rule.
-      const priv = privateFirst() && chosen === PRIVATE;
+      const priv = privateFirst() && chosen === PRIVATE; let own = false; // own: the private agent is there
       if (priv && el === mine) {
         const s = await pfRead();
-        if (s?.private_agent) ok = true;
+        if (s?.private_agent) ok = own = true;
         else if (s && ok === true) { pfSeen++; ok = pfSeen >= PF_GRACE ? true : null; }
       }
       if (!el || el !== mine || step !== at || provider !== chosen) return;
@@ -519,6 +533,18 @@
         const M = window.WosModels; if (M?.load) M.load(true).then(() => window.dispatchEvent?.(new Event('wos:models'))).catch(() => {});
         // Reconnect: this Wizard is set up already, so connected is the end; it closes by itself a moment later.
         if (reconnect) { connected = true; write('done'); log('reconnected'); paint(false); setTimeout(() => { if (el === mine && step === 'ai' && provider === chosen) close(); }, 1200); return; }
+        // Access levels: the AI just picked becomes the assistant's before the Welcome goes on; when the box refuses, the
+        // question is back with why. A private agent of its own (private first) stays as it is. A box without levels goes on.
+        const L = at === 'ai' && !own ? levels() : null;
+        if (L) {
+          connected = true; linked.add(chosen); picking = chosen; paint(false); // signed in, whatever becomes of the pick
+          let failed = null; try { await L.pick('app-access', levelAi({ app: chosen }).id); if (el === mine) assistant = chosen; } catch (e) { failed = L.absent(e) ? null : e || {}; }
+          if (picking === chosen) picking = '';
+          if (el && el === mine && step === at && !provider) { if (failed) installError = L.why(failed); paint(false); } // gone Back meanwhile: the list says which AI it is, or why not
+          if (!el || el !== mine || step !== at || provider !== chosen) return;
+          log('assistant:' + (failed ? failed.code || 'failed' : chosen));
+          if (failed) { connected = false; provider = null; installError = L.why(failed); paint(); return; }
+        }
         connected = true; if (!solo) write('ai'); linked.add(chosen); log('connected'); paint(false);
         // Standard first's Set up private AI: the private agent is ready, so the Welcome goes on (Settings: it closes).
         if (at === 'private') { setTimeout(() => { if (el === mine && step === at && provider === chosen) offerDone(); }, 1200); return; }
@@ -536,7 +562,7 @@
     // Standard first: the Private AI step on its own (Settings › Privacy), or once after Connect your AI. A box whose AI
     // was connected before the Welcome (a Mac's setup) starts at it instead of the skin.
     solo = at === 'private';
-    offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear();
+    offered = solo || offerDue(); skipped = false; offerBusy = ''; offerError = ''; linked.clear(); assistant = picking = '';
     // A first-run Welcome (Connect your AI first, too) arms the private-data watch: the offer follows the first private data.
     if (!reconnect && !solo && H) privateDataWatch(H, true);
     asked = !reconnect && !solo && unnamed(); after = at; saving = false; nameError = ''; prefill = agent();
@@ -553,7 +579,9 @@
     el.addEventListener('submit', onSubmit);
     // The switches can land a moment after the Welcome opens (or change on another device): only the dots follow, so
     // a sign-in page or a typed name is never repainted away.
-    try { const mine = el; tweakObs = new MutationObserver(() => { const d = mine.querySelector('.wl-dots'); if (el === mine && d) d.outerHTML = dots(); });
+    try { const mine = el; tweakObs = new MutationObserver(() => { const d = mine.querySelector('.wl-dots'); if (el === mine && d) d.outerHTML = dots();
+        // The switches can land after the first paint: Connect your AI then shows the question that goes with them.
+        if (el === mine && step === 'ai' && !provider && !!levels() !== !!mine.querySelector('[data-wl-levels]')) paint(false); });
       tweakObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tweaks'] }); } catch (e) { tweakObs = null; }
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey && e.target.matches('textarea')) { e.preventDefault(); el.querySelector('form')?.requestSubmit(); }

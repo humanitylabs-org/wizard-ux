@@ -379,7 +379,7 @@
       "where": "Settings › Try new features › USB phone"
     },
     "wizard/scheduled-app-checks": {
-      "help": "Reads one app on a timer, no agent run. Only the owner approves one.",
+      "help": "Timed read of one app. You approve.",
       "where": "Settings › Schedules › App checks"
     },
     "miguel/send-and-go": {
@@ -454,6 +454,10 @@
       "help": "They lapse.",
       "where": "Settings › Try new features › Ignored offers stop asking"
     },
+    "wizard/access-levels": {
+      "help": "One AI for each.",
+      "where": "Settings › Try new features › Pick an AI per kind of work"
+    },
     "wizard/chat-secret-requests": {
       "help": "Keys by card.",
       "where": "Settings › Try new features › Secure credential cards"
@@ -487,7 +491,7 @@
       "where": "Settings › Try new features › Phone steps in Devices"
     },
     "wizard/app-files-lock": {
-      "help": "Can the agent edit app files.",
+      "help": "Agent edits app files?",
       "where": "Settings › Privacy"
     },
     "wizard/app-links": {
