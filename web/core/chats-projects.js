@@ -394,7 +394,7 @@ window.WizCore.chatsParts.projects = function ({ ago, AGS, attOf, CH, ch, chanAt
     const part = k => (v.pjAll === c.id || k !== 'done' ? by[k] : by[k].slice(0, DONE_SHOWN)), rows = k => part(k).map(s => row(s, k)).join('');
     const more = () => (part('done').length < by.done.length ? `<button type="button" class="ch-more" data-pjall>Show all ${by.done.length} done</button>` : '');
     const group = ([k, t]) => (by[k]?.length ? `<div class="ch-pjg" data-pjgroup="${k}"><h4>${t}<small>${by[k].length}</small></h4>${rows(k)}</div>` : '');
-    // Smart inbox on: one quiet line each, closed until he opens it here (the Inbox's Done row, core/chats-inboxrows.js ibFold).
+    // Smart inbox on: one quiet line each, closed until he opens it here (core/chats-inboxrows.js ibFold draws Other's).
     const fold = ([k, t]) => { const n = by[k].length, open = !!v.pjFold?.[`${c.id}:${k}`]; return n ? `<div class="ch-pjg ch-pjf${open ? ' open' : ''}" data-pjgroup="${k}"><button type="button" class="ch-pjo-h" data-pjfold="${k}" aria-expanded="${open}" aria-label="${t}, ${n} chat${n === 1 ? '' : 's'}"><span>${t} · ${n}</span><i aria-hidden="true"></i></button>${open ? rows(k) + (k === 'done' ? more() : '') : ''}</div>` : ''; };
     const body = [['needs', 'Needs you'], ['running', 'Running'], ['news', 'Updates'], ['draft', 'Draft']].map(group).join('') + (order ? [['done', 'Done'], ['snoozed', 'Snoozed']].map(fold).join('') : group(['done', 'Done']) + more());
     return `<section class="ch-pjt" data-pjpart="threads"><header><h3>Threads</h3><button type="button" data-pjchat aria-label="New chat in this project">${PLUS}<span>New chat</span></button></header>`

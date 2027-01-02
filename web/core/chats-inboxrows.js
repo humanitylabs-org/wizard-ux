@@ -620,18 +620,11 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const open = chatVars.secOpen?.inboxWorking !== false;
     return `<section class="ch-sec ch-act ch-ib ch-sr ch-st ch-ib-work${open ? ' open' : ''}" data-sec="inboxWorking"><button class="ch-sec-h" data-sectoggle="inboxWorking" aria-expanded="${open}"><span>Working</span><small>${rows.length}</small><i aria-hidden="true"></i></button>${open ? `<div class="ch-sec-b">${rows.join('')}</div>` : ''}</section>`;
   }
-  /* Done as one quiet row (humanitylabs-org/wizard-ux#3394, switch wizard/done-collapsed, off by default; Miguel, 31 Dec
-   * 2026: "Everything that's done should be minimized or collapsed."). On, Inbox's finished chats leave its list for a
-   * "Done · N" fold under Working, closed until he opens it (chatVars.secOpen.inboxDone, per device). Finished: the run
-   * is over and its status line is Done, FYI or none. Not finished: a chat that needs him, asks his call, failed, could
-   * not start (queued for AI access) or waits on a follow-up, a pinned or snoozed one, and one he put in Inbox himself. Off: false for every row. */
-  const doneFoldOn = () => { try { return (document.documentElement.dataset.tweaks || '').split(' ').includes('wizard/done-collapsed'); } catch (_) { return false; } };
-  // The quiet row itself: "Done · N", its chats under it once opened.
+  // A project's quiet fold (chats-projects.js, Other): "Done · N", its chats under it once opened.
   const ibFold = (key, word, n, open, inner) => `<section class="ch-sec ch-act ch-ib${open ? ' open' : ''}" data-sec="${key}"><button class="ch-sec-h" data-sectoggle="${key}" aria-expanded="${open}" aria-label="${word}, ${n} chat${n === 1 ? '' : 's'}"><span>${word} · ${n}</span><i aria-hidden="true"></i></button>${open ? inner() : ''}</section>`;
-  function ibDone(x, place, asleep) {
-    return !!x.s && !(x.r || x.n || x.att || x.pin || asleep.has(x.s.id)) && ibFinished(x.s, place);
-  }
-  // The chat itself is finished (the rule above), wherever it is listed: a project's own lists ask this too (chats-projects.js inOrder).
+  /* The chat itself is finished: the run is over and its status line is Done, FYI or none. Not finished: a chat that needs
+   * him, asks his call, failed, could not start (queued for AI access) or waits on a follow-up, and one he put in Inbox
+   * himself. A project's lists ask this (chats-projects.js inOrder). */
   function ibFinished(s, place) {
     const M = window.WizChatsListModel;
     if (actNeeds(s) || isWorking(s) || M.isRunWorking?.(s) || M.followUpWaiting?.(s)) return false;
@@ -695,15 +688,14 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     ibDrawn = new Set();
     // The open chat stays put (core/chats-ready.js chatStay): in Inbox, at the place it had when he opened it.
     const stay = window.WizCore.chatStay || null, ibAt = L.stayAt ? L.stayAt(chanAt, stay) : chanAt;
-    const place = window.WizCore.inboxPlace?.() || null;
-    const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place, stay });
+    const g = L.activityGroups(LIVE.workGroups(rows), { needs: actNeeds, unread: actUnread, at: chanAt }, { order, now: Date.now(), inbox: fx, place: window.WizCore.inboxPlace?.() || null, stay });
     // One-tap Snooze (humanitylabs-org/wizard-ux#2665): snoozed chats (g.asleep) stay at the bottom of Inbox, after every sort.
     const asleep = new Set((g.asleep || []).map(s => s.id));
     const items = g.ready.filter(s => !asleep.has(s.id)).map(s => ({ id: s.id, s, at: ibAt(s), needs: actNeeds(s), pin: fx.pin(s) }))
       .concat(ibRecs(w, rows).map(r => (ibDrawn.add(r.id), ibKicked.delete(r.id), { id: 'ibrec:' + r.id, r, at: r.updatedAt, needs: true, pin: 0 })))
       .concat((nt?.awake || []).map(v => ({ id: 'notif:' + v.id, n: v, at: noteAt(v), needs: L.notificationRow(v).rank === 1, pin: 0 })));
     const sorted = L.activitySort(items.filter(x => !x.pin), order, { at: x => x.at, needs: x => x.needs });
-    let inbox = items.filter(x => x.pin).sort((a, b) => a.pin - b.pin).concat(sorted, (g.asleep || []).map(s => ({ id: s.id, s, at: chanAt(s), needs: false, pin: 0 })));
+    const inbox = items.filter(x => x.pin).sort((a, b) => a.pin - b.pin).concat(sorted, (g.asleep || []).map(s => ({ id: s.id, s, at: chanAt(s), needs: false, pin: 0 })));
     // Attention triage (wizard-ux issue 2195, switch wizard/attention-triage, off): the same rows as one list in the
     // box's rank order, drawn as the top 3, "N more waiting" and the quiet feed (attBody). Null: drawn as today.
     const att = ibAttPlan(w, inbox);
@@ -734,14 +726,7 @@ window.WizCore.chatsParts.inboxrows = function ({ actNeeds, actUnread, AGS, agen
     const archived = noArchive ? [] : g.archive;
     const readyInner = () => page('ready', inbox);
     // (Working at the bottom of Inbox, humanitylabs-org/wizard-ux#2799: '' while its switch is off)
-    let tail = workTail(w, rows);
-    // (Done as one quiet row, humanitylabs-org/wizard-ux#3394: after the counts above, so they stay as they are)
-    const done = doneFoldOn() ? (att ? att.list : inbox).filter(x => ibDone(x, place, asleep)) : [];
-    if (done.length) {
-      const live = list => list.filter(x => !done.includes(x)), open = !!chatVars.secOpen.inboxDone;
-      if (att) att.list = live(att.list); else inbox = live(inbox);
-      tail += ibFold('inboxDone', 'Done', done.length, open, () => `<div class="ch-sec-b">${page('inboxDone', done)}</div>`);
-    }
+    const tail = workTail(w, rows);
     if (att) return (work.length ? sec('working', 'Working', work.length, () => work.map(s => ibThreadRow(s, 0)).join(''), chatVars.secOpen.working !== false, false) : '')
       + (att.list.length || att.feed.length ? sec('ready', 'Inbox', inboxN, () => (att.list.length ? '' : empty) + attBody(c, att, row), chatVars.secOpen.ready !== false) : drafts ? '' : empty) + tail
       + (snoozed.length ? sec('snoozed', 'Snoozed', snoozed.length, () => page('snoozed', snoozed), !!chatVars.secOpen.snoozed) : '')
