@@ -155,7 +155,7 @@ const summary = (name, list) => {
       const files = box.state.hits.map(h => h.split('?')[0]), count = new Map(); for (const f of files) count.set(f, (count.get(f) || 0) + 1);
       first.requests = files.length; first.twice = [...count].filter(([f, n]) => n > 1 && f !== 'sw.js' && f !== 'ux-version.txt').map(([f, n]) => `${f} x${n}`); cold.push(first);
       if (ONLY.includes('warm')) { await reload(v); await nap(1500);
-        if (PROFILE && !i) { await v.cdp.send('Profiler.enable'); await v.cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await v.cdp.send('Performance.enable'); await v.cdp.send('Profiler.start'); }
+        if (PROFILE && !i) { await v.cdp.send('Profiler.enable'); await v.cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await v.cdp.send('Profiler.start'); }
         const traced = !i && process.env.QA_TRACE;
         if (traced) await browser.startTracing(v.page, { path: traced, categories: ['devtools.timeline', 'blink.user_timing', 'loading', 'toplevel', 'cc', 'viz', 'gpu', 'blink', 'disabled-by-default-devtools.timeline'] });
         const m = PROFILE || traced ? await reload(v) : await calmReload(v); warm.push(m);

@@ -955,7 +955,14 @@
     seenRecord(s) { return this.seen?.threads?.[seenKeyOf(s)]; },
     // The box's snooze record for a thread (thread-dispositions), also for one the list never carries (issue 1928).
     dispositionOf(s) { return (s && this.deferred?.[seenKeyOf(s)]) || null; },
-    workGroups(sessions, now) { return groupWork(sessions || this.unified(), now); },
+    workGroups(sessions, now) {
+      const rows = sessions || this.unified(); if (!this.look || now) return groupWork(rows, now);
+      // Within one repaint (oneLook) the same rows come several times: grouped once, each caller its own lists.
+      const seen = this.look.get('groups') || []; this.look.set('groups', seen);
+      let hit = seen.find(x => x.rows.length === rows.length && x.rows.every((s, i) => s === rows[i]));
+      if (!hit) seen.push(hit = { rows: rows.slice(), groups: groupWork(rows) });
+      return Object.fromEntries(Object.entries(hit.groups).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
+    },
     readyByPriority: byPriority,
     readyRank,
     readyByOldest: byOldest,
@@ -1025,7 +1032,7 @@
         const st = Object.fromEntries(Object.entries(this.agentStatus || {}).map(([k, v]) => [k, [v?.ok, v?.error]]));
         return JSON.stringify([this.ok, this.error, this.errorAt || 0, this.cached, this.sessions, this.deferred, this.seen, this.agentSessions, st, this.windows]);
       } catch (_) { return ''; } };
-      let shown = sig(), shownTicks = this.ticks;
+      let shown = this.cached ? '' : sig(), shownTicks = this.ticks;
       const emitIfChanged = () => {
         const s = sig();
         // (held back by quietBoot: painted since, with exactly this)

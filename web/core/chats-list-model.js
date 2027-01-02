@@ -266,10 +266,12 @@ const activityMark = ({ working, needs, unread }) => working ? 'working' : needs
 const msOf = v => typeof v === 'number' ? v : Date.parse(v ?? '') || 0;
 /** Rows in the view's order. at(r) and needs(r) read a row (raw session or projected row); ties by id. A projected row's
  * stayAt (the open chat staying put, activityList) is its place in the list; its at stays the time it shows. */
-function activitySort(rows, order, { at = r => msOf(r?.stayAt ?? r?.at), needs = r => r?.mark === 'needs' } = {}) {
-  const o = activitySortOf(order), id = r => String(r?.id ?? '');
+function activitySort(rows, order, { at: at0 = r => msOf(r?.stayAt ?? r?.at), needs = r => r?.mark === 'needs' } = {}) {
+  const o = activitySortOf(order), id = r => String(r?.id ?? ''), list = (rows || []).slice();
+  // Each row's time is read once, not at every comparison (a long list: some ten thousand of them, wizard-ux issue 3459).
+  const times = new Map(); for (const r of list) times.set(r, at0(r)); const at = r => times.get(r);
   const t = (a, b) => (o === 'oldest' ? at(a) - at(b) : at(b) - at(a)) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
-  return (rows || []).slice().sort(o === 'priority' ? (a, b) => Number(!!needs(b)) - Number(!!needs(a)) || t(a, b) : t);
+  return list.sort(o === 'priority' ? (a, b) => Number(!!needs(b)) - Number(!!needs(a)) || t(a, b) : t);
 }
 /** The sections from the shell's groups (LIVE.workGroups) and its facts: needs(s), unread(s), at(s) in ms.
  * { working, ready (the Inbox), recent and older (always empty and 0 since issue 1810), snoozed, archive }. Pure. */
