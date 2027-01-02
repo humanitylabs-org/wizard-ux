@@ -43,6 +43,10 @@
 .wdl-open:disabled, .wdl-act:disabled { opacity: .7; }
 .wdl-act.ghost { background: transparent; color: var(--wdl-ink-2); border: 1px solid var(--wdl-line); font-weight: 600; }
 .wdl-act.ghost:active { background: var(--wdl-soft); }
+/* running: the name gives way, never the number */
+.wdl-run { display: flex; min-width: 0; }
+.wdl-run .wdl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wdl-run .wdl-pct { flex: 0 0 auto; white-space: pre; font-variant-numeric: tabular-nums; }
 
 /* desktop-width: top-right corner, under the top bar, never over the content centre */
 html[data-shell="desktop"] .wdl-banner { left: auto; right: 14px; top: 44px; bottom: auto; width: 380px; margin: 0; translate: 0 -8px; }

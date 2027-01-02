@@ -37,7 +37,8 @@ anything else never reaches native. Native events (`start | done | failed | sync
 `{"v":1,"event":{...}}` (no `id`), posted through the reply proxy of the last admitted main-frame message and only while the
 shell is the top page in the same page load. There is no global entry point: an earlier version had `window.__wosDownloads`,
 which a hosted app could call to make the shell read the native list and paint the real name of any id it guessed
-(PR #1143 review). The first `list` the module sends at load is what tells native which document to post to.
+(PR #1143 review). On `start` the shell shows a live progress banner read from the list; Android's tray shows the same
+progress (`DownloadsPolicy.trayVisibility`), without Android's "complete" pop-up while the shell listens (issues 3473, 1342). The first `list` the module sends at load is what tells native which document to post to.
 
 ## What the tests do and do not prove
 

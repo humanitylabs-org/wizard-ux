@@ -2,7 +2,9 @@
  *
  * Android's download manager only drops a quiet notification in the tray. On the Android app the shell now tells
  * the page when a download finishes (an event on the private wizardDownloadsPort, posted by MainActivity) and this module shows:
- *   1. a banner INSIDE Wizard: "Downloaded · name · size · Open" (one tap opens the file in the app that handles
+ *   0. from the start a banner INSIDE Wizard: "Downloading · name · n%", live until the download ends (wizard-ux issue
+ *      3473); a tap opens the sheet, a swipe or Hide puts it away while the download goes on;
+ *   1. when it ends, a banner: "Downloaded · name · size · Open" (one tap opens the file in the app that handles
  *      it, e.g. a PDF viewer). Auto-dismisses after ~6 s; tapping the banner opens the sheet;
  *   2. the Downloads sheet: recent downloads, progress for in-flight ones, Open for finished ones.
  * Reopen later: Settings → Downloads (WosSettings.register) or the banner.
@@ -84,6 +86,8 @@
   const nextFrame = fn => (window.requestAnimationFrame || (f => setTimeout(f, 16)))(fn);
 
   let items = [], loaded = false, seenAt = 0, sheet = null, bannerEl = null, bannerId = '', rowItem = new WeakMap(), bannerTimer = 0, poll = 0, opening = new Set();
+  let runEl = null, runId = '', runPoll = 0;                // the progress banner of a running download
+  const hidden = new Set(), told = new Set();               // ids whose progress was put away · whose end the poll announced before the event
   try { seenAt = Number(localStorage.getItem(SEEN)) || 0; } catch (_) {}
   const markSeen = at => { if (at > seenAt) { seenAt = at; try { localStorage.setItem(SEEN, String(at)); } catch (_) {} } };
 
@@ -103,7 +107,7 @@
   }
   async function refresh() {
     const l = await read(), before = rowSummary();   // compared after the await: concurrent refreshes must not both count as a change
-    if (l) { items = l; loaded = true; if (rowSummary() !== before) settingsChanged(); }
+    if (l) { items = l; loaded = true; if (rowSummary() !== before) settingsChanged(); follow(); }
     return items;
   }
   // Settings shows only a count line. Repaint it only when THAT changes: a growing byte count must not repaint the row, because
@@ -127,6 +131,7 @@
     return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
   const pct = it => (it.size > 0 ? Math.max(0, Math.min(100, Math.floor((it.got / it.size) * 100))) : -1);
+  const stateText = it => (it.status === 'paused' ? 'Paused' : it.status === 'pending' && !(it.got > 0) ? 'Starting…' : 'Downloading…');
   const ICON = {
     file: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>',
     down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20h14"/></svg>',
@@ -183,16 +188,17 @@
   const swipeOn = () => { try { return document.documentElement.dataset.shell !== 'desktop'; } catch (_) { return false; } };
   // Each returns a check for the click handler: true once for the click that ends a drag (a drag is never also a tap).
   // Any press on the banner stops its auto-hide, as before (also on the desktop).
-  const bannerSwipe = el => SWIPE ? SWIPE(el, { x: true, y: 'up', enabled: swipeOn, prop: 'transform', dragClass: 'wdl-dragging', eatClick: false,
-    onPress: () => { clearTimeout(bannerTimer); bannerTimer = 0; }, onDismiss: () => { if (bannerEl === el) hideBanner(); } }) : () => false;
+  const bannerSwipe = (el, dismiss) => SWIPE ? SWIPE(el, { x: true, y: 'up', enabled: swipeOn, prop: 'transform', dragClass: 'wdl-dragging', eatClick: false,
+    onPress: () => { clearTimeout(bannerTimer); bannerTimer = 0; }, onDismiss: dismiss }) : () => false;
   const sheetSwipe = (el, onPress) => SWIPE ? SWIPE.pull(el, { panel: el.querySelector('.wdl-panel'), scrim: el.querySelector('.wdl-scrim'), enabled: swipeOn,
     handle: t => !!t?.closest?.('.wdl-grip, .wdl-title'), dragClass: 'wdl-dragging', onPress, onDismiss: () => { if (sheet === el) hide(); } }) : () => false;
   /* ---- banner ---- */
-  function hideBanner() {
+  function fadeOut(el) { el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 180); }
+  function clearBanner() {
     clearTimeout(bannerTimer); bannerTimer = 0;
-    const el = bannerEl; bannerEl = null; if (!el) return;
-    el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 180);
+    const el = bannerEl; bannerEl = null; if (el) fadeOut(el);
   }
+  function hideBanner() { clearBanner(); follow(); }        // another download may still be running
   // Lift above the composer when the shell's own chat composer is showing; a hosted app's composer sits in its
   // frame, so keep clear of a typical one there. Desktop shells place it top-right (CSS).
   function lift() {
@@ -208,25 +214,59 @@
     if (it.status === 'failed') { toast('!', `Couldn’t download ${it.name}`, 3200); return true; }
     if (it.status !== 'done') return false;
     if (sheet) { markSeen(it.finished || Date.now()); return true; } // the sheet is already showing it
-    hideBanner(); markSeen(it.finished || Date.now());
-    const el = document.createElement('div');
-    el.className = 'wdl wdl-banner'; bannerId = it.id; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.style.setProperty('--wdl-lift', lift() + 'px');
+    clearBanner(); clearRun(); markSeen(it.finished || Date.now());
     const size = fmtSize(it.size);
-    el.innerHTML = `<button type="button" class="wdl-main" aria-label="Downloads"><span class="wdl-ic">${ICON.file}</span><span class="wdl-tx"><b>Downloaded</b><small>${esc(it.name)}${size ? ' · ' + esc(size) : ''}</small></span></button><button type="button" class="wdl-open">Open</button>`;
-    const openBtn = el.querySelector('.wdl-open'), mainBtn = el.querySelector('.wdl-main');   // the shell's own buttons, held here
-    const swiped = bannerSwipe(el);                         // phone only; inert on desktop
+    const el = card(ICON.file, `<b>Downloaded</b><small>${esc(it.name)}${size ? ' · ' + esc(size) : ''}</small>`,
+      '<button type="button" class="wdl-open">Open</button>', '.wdl-open', btn => openTap(btn, it.id), () => { if (bannerEl === el) hideBanner(); });
+    bannerEl = el; bannerId = it.id;
+    bannerTimer = setTimeout(() => { if (bannerEl === el) hideBanner(); }, BANNER_MS);
+    return true;
+  }
+  // One floating banner: its text (a tap opens the sheet) and one button beside it. Used by "Downloading" and "Downloaded".
+  function card(icon, text, button, buttonSel, onButton, dismiss) {
+    const el = document.createElement('div');
+    el.className = 'wdl wdl-banner'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.style.setProperty('--wdl-lift', lift() + 'px');
+    el.innerHTML = `<button type="button" class="wdl-main" aria-label="Downloads"><span class="wdl-ic">${icon}</span><span class="wdl-tx">${text}</span></button>${button}`;
+    const sideBtn = el.querySelector(buttonSel), mainBtn = el.querySelector('.wdl-main');   // the shell's own buttons, held here
+    const swiped = bannerSwipe(el, dismiss);                // phone only; inert on desktop
     el.addEventListener('click', e => {
       if (!trusted(e)) return;                              // only a real tap: never a script's dispatchEvent / click()
       if (swiped()) return;                                 // the release of a drag is not a tap
       const b = e.target?.closest?.('button'); if (!b) return;
-      if (b === openBtn) return openTap(b, it.id);
-      if (b === mainBtn) { hideBanner(); show(); }
+      if (b === sideBtn) return onButton(b);
+      if (b === mainBtn) show();
     });
-    document.body.appendChild(el); bannerEl = el;
+    document.body.appendChild(el);
     nextFrame(() => el.classList.add('on'));
-    bannerTimer = setTimeout(() => { if (bannerEl === el) hideBanner(); }, BANNER_MS);
-    return true;
+    return el;
+  }
+
+  /* ---- progress banner (wizard-ux issue 3473) ---- */
+  function clearRun() {
+    clearInterval(runPoll); runPoll = 0; runId = '';
+    const el = runEl; runEl = null; if (el) fadeOut(el);
+  }
+  function hideRun() { items.filter(inFlight).forEach(i => hidden.add(i.id)); clearRun(); }   // the downloads go on; their end is still announced
+  // Runs after every list read: shows the newest running download, moves its number, and hands over to the end banner.
+  function follow() {
+    const was = runId && items.find(i => i.id === runId);
+    if (was && !inFlight(was)) { clearRun(); told.add(was.id); banner(was); }   // the list knew before the event did
+    const it = sheet || bannerEl ? null : items.find(i => inFlight(i) && !hidden.has(i.id));
+    if (!it) return clearRun();
+    if (!runEl) {
+      // The changing number is not read out each second: a screen reader hears the name once, and the bar carries the value.
+      runEl = card(ICON.down, '<b></b><small class="wdl-run"><span class="wdl-name"></span><span class="wdl-pct" aria-hidden="true"></span></small><span class="wdl-bar" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100"><i></i></span>',
+        '<button type="button" class="wdl-act ghost wdl-hide">Hide</button>', '.wdl-hide', hideRun, hideRun);
+      runPoll = setInterval(refresh, POLL_MS);
+    }
+    runId = it.id;
+    const p = pct(it), part = sel => runEl.querySelector(sel), put = (sel, t) => { const n = part(sel); if (n.textContent !== t) n.textContent = t; };
+    put('b', stateText(it)); put('.wdl-name', it.name); put('.wdl-pct', p >= 0 ? ` · ${p}%` : '');
+    const bar = part('.wdl-bar'); bar.classList.toggle('indet', p < 0);
+    if (p >= 0) bar.setAttribute('aria-valuenow', p); else bar.removeAttribute('aria-valuenow');
+    part('.wdl-bar i').style.width = (p < 0 ? 40 : p) + '%';
+    runEl.style.setProperty('--wdl-lift', lift() + 'px');   // it stays long enough for a chat to open under it
   }
 
   /* ---- sheet ---- */
@@ -235,7 +275,7 @@
     let meta, act, ic = ICON.file, extra = '';
     if (inFlight(it)) {
       ic = ICON.down;
-      meta = it.status === 'paused' ? 'Paused' : it.status === 'pending' && !(it.got > 0) ? 'Starting…' : `Downloading…${p >= 0 ? ' ' + p + '%' : ''}`;
+      meta = stateText(it); if (p >= 0 && meta === 'Downloading…') meta += ` ${p}%`;
       extra = `<span class="wdl-bar${p < 0 ? ' indet' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${p >= 0 ? ` aria-valuenow="${p}"` : ''}><i style="width:${p < 0 ? 40 : p}%"></i></span>`;
       act = `<button type="button" class="wdl-act ghost" data-wdl="cancel">Cancel</button>`;
     } else if (it.status === 'done') {
@@ -269,7 +309,7 @@
   function show() {
     if (!native()) return false;
     if (sheet) return true;
-    hideBanner();
+    clearBanner(); clearRun();
     const el = document.createElement('div');
     el.className = 'wdl wdl-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Downloads');
     el.innerHTML = '<div class="wdl-scrim"></div><div class="wdl-panel"><div class="wdl-grip"></div><h2 class="wdl-title">Downloads</h2><div class="wdl-list"></div></div>';
@@ -303,6 +343,7 @@
     if (!sheet) return false;
     const el = sheet; sheet = null; clearInterval(poll); poll = 0;
     el.classList.remove('on'); el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 180);
+    follow();                                               // still running: back to the banner
     return true;
   }
   const back = () => (hide() ? 'downloads' : null); // Back / Esc: one layer, never leaves the app
@@ -320,9 +361,9 @@
     if (!native()) return true;
     if (ev.type === 'done' || ev.type === 'failed') {
       const want = String(ev.item?.id ?? '');
-      refresh().then(() => { if (sheet) paint(); const it = items.find(i => i.id === want); if (it) banner(it); });
+      refresh().then(() => { if (sheet) paint(); const it = items.find(i => i.id === want); if (it && !told.delete(want)) banner(it); });
     }
-    else if (ev.type === 'start') refresh().then(() => { if (sheet) paint(); });
+    else if (ev.type === 'start') refresh().then(() => { if (sheet) paint(); });   // refresh() shows the progress banner
     else if (ev.type === 'sync') refresh().then(() => { if (sheet) paint(); const f = freshUnseen(); if (f) banner(f); });
     return true;
   }

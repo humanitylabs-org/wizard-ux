@@ -18,6 +18,8 @@ public final class DownloadsPolicy {
     public static final int MAX_NAME = 120;
     // DownloadManager.STATUS_* (compile-time constants, repeated here so this class stays pure Java).
     static final int DM_PENDING = 1, DM_RUNNING = 2, DM_PAUSED = 4, DM_SUCCESSFUL = 8, DM_FAILED = 16;
+    // DownloadManager.Request.VISIBILITY_*
+    static final int DM_VISIBLE = 0, DM_VISIBLE_NOTIFY_COMPLETED = 1;
 
     private DownloadsPolicy() {}
 
@@ -31,7 +33,7 @@ public final class DownloadsPolicy {
         public String status = "pending";
         public long started;      // ms epoch
         public long finished;     // ms epoch, 0 while in flight
-        public boolean quiet;     // started without Android's own notification (Wizard's banner showed it): kept, never sent to the page
+        public boolean quiet;     // Android's tray says nothing when it ends (Wizard's banner does): kept, never sent to the page
 
         public boolean inFlight() { return "pending".equals(status) || "running".equals(status) || "paused".equals(status); }
 
@@ -119,7 +121,16 @@ public final class DownloadsPolicy {
     }
 
     /**
-     * A quiet download (no Android notification) that ends while no Wizard page is listening (the app is in the
+     * What Android's tray shows of a download: always its progress (wizard-ux issue 3473). Its "complete" pop-up only when no
+     * shell is listening ({@code shellShows} false): Wizard's own banner says it otherwise (issue 1342).
+     */
+    public static int trayVisibility(boolean shellShows) { return shellShows ? DM_VISIBLE : DM_VISIBLE_NOTIFY_COMPLETED; }
+
+    /** Android refused to start the download: it goes to the browser instead, and the owner is told. */
+    public static String refusedText(String name) { return "Couldn't download " + name + " in Wizard · opening your browser"; }
+
+    /**
+     * A quiet download (Android's tray shows only its progress) that ends while no Wizard page is listening (the app is in the
      * background) gets Wizard's own quiet tray note, so its finish is never silent. One the page heard needs none.
      */
     public static boolean awayNotice(Item it, boolean pageListening) {

@@ -53,7 +53,7 @@ public final class Downloads {
     /** A new download was just enqueued. */
     public static synchronized void track(Context c, long id, String name, String mime) { track(c, id, name, mime, false); }
 
-    /** {@code quiet}: enqueued with VISIBILITY_HIDDEN because Wizard's own banner shows it (issue 1342). */
+    /** {@code quiet}: Android's tray shows only its progress; Wizard says it finished (issue 1342). */
     public static synchronized void track(Context c, long id, String name, String mime, boolean quiet) {
         List<DownloadsPolicy.Item> items = load(c);
         items.removeIf(i -> i.id == id);

@@ -68,9 +68,10 @@ function fakePort(){
    };
    const tap=async(x,y)=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
    const rect=s=>pg.evaluate(s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height,cx:r.left+r.width/2,cy:r.top+r.height/2};},s);
-   const banner=()=>pg.evaluate(()=>!!document.querySelector('.wdl-banner.on'));
+   // The fixture also has a running file: its own progress banner (wizard-ux issue 3473) is not the one meant here.
+   const banner=()=>pg.evaluate(()=>!!document.querySelector('.wdl-banner.on:has(.wdl-open)'));
    const sheetOpen=()=>pg.evaluate(()=>!!window.WosDownloads?.isOpen?.());
-   const showBanner=async()=>{await pg.evaluate(()=>window.__dlPush({type:'done',item:{id:'12'}}));await pg.waitForSelector('.wdl-banner.on',{timeout:5000});await pg.waitForTimeout(250);};
+   const showBanner=async()=>{await pg.evaluate(()=>window.__dlPush({type:'done',item:{id:'12'}}));await pg.waitForSelector('.wdl-banner.on:has(.wdl-open)',{timeout:5000});await pg.waitForTimeout(250);};
    const calls=()=>pg.evaluate(()=>window.__dlCalls.slice());
    await pg.goto(origin+prefix);
    await pg.waitForFunction(()=>window.WosDownloads?.available?.()&&(window.__wos||window.__wux));
@@ -80,9 +81,9 @@ function fakePort(){
    const r={variant:label};
    // 1. Banner: swipe up.
    await showBanner();
-   const b0=await rect('.wdl-banner');
+   const b0=await rect('.wdl-banner.on:has(.wdl-open)');
    if(out)await pg.screenshot({path:path.join(out,`download-swipe-${skin}-${on?'on':'off'}-banner.png`)});
-   const midUp=await swipe(b0.x+60,b0.cy,0,-140,{probe:'.wdl-banner',shot:`download-swipe-${skin}-${on?'on':'off'}-banner-mid.png`});
+   const midUp=await swipe(b0.x+60,b0.cy,0,-140,{probe:'.wdl-banner:has(.wdl-open)',shot:`download-swipe-${skin}-${on?'on':'off'}-banner-mid.png`});
    r.upFollowed=midUp&&Math.round(b0.y-midUp.y);
    await pg.waitForTimeout(450);
    r.upGone=!(await banner());
@@ -91,16 +92,16 @@ function fakePort(){
    await pg.evaluate(()=>document.querySelectorAll('.wdl-banner').forEach(e=>e.remove()));
    // 2. Banner: swipe sideways (left and right).
    for(const dir of [-1,1]){
-    await showBanner();const b=await rect('.wdl-banner');
+    await showBanner();const b=await rect('.wdl-banner.on:has(.wdl-open)');
     await swipe(b.x+(dir<0?260:60),b.cy,dir*230,6);await pg.waitForTimeout(450);
     r['side'+dir]=!(await banner());
     assert.equal(r['side'+dir],works,`${label}: a sideways swipe (${dir}) dismisses the banner only when on`);
     await pg.evaluate(()=>document.querySelectorAll('.wdl-banner').forEach(e=>e.remove()));
    }
    // 3. Short drag snaps back, then a plain tap on the banner opens the sheet.
-   await showBanner();const b1=await rect('.wdl-banner');
+   await showBanner();const b1=await rect('.wdl-banner.on:has(.wdl-open)');
    await swipe(b1.x+60,b1.cy,0,-24,{steps:4});await pg.waitForTimeout(400);
-   const b2=await rect('.wdl-banner');
+   const b2=await rect('.wdl-banner.on:has(.wdl-open)');
    r.snapBack=!!b2&&Math.abs(b2.y-b1.y)<2&&await banner();
    assert.ok(r.snapBack,`${label}: a short drag leaves the banner where it was ${JSON.stringify({b1,b2})}`);
    await tap(b1.x+60,b1.cy);await pg.waitForTimeout(400);

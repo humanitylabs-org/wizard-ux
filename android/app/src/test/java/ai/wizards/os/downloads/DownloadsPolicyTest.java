@@ -66,12 +66,10 @@ public class DownloadsPolicyTest {
         assertEquals("download", DownloadsPolicy.saveName(null));
     }
 
-    @Test public void downloadsSkipAndroidsPopUpWhenWizardShowsThem() throws Exception { // issue 1342
-        String main = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/ai/wizards/os/MainActivity.java")), "UTF-8");
-        assertTrue(main.contains("shellShows ? android.app.DownloadManager.Request.VISIBILITY_HIDDEN"));
-        assertTrue(main.contains("DownloadsPolicy.dispositionName(disposition)"));
-        String manifest = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/AndroidManifest.xml")), "UTF-8");
-        assertTrue(manifest.contains("android.permission.DOWNLOAD_WITHOUT_NOTIFICATION")); // VISIBILITY_HIDDEN throws without it
+    @Test public void theTrayAlwaysShowsProgressAndAndroidsPopUpStaysOut() { // issues 3473 and 1342
+        assertEquals(android.app.DownloadManager.Request.VISIBILITY_VISIBLE, DownloadsPolicy.trayVisibility(true));
+        assertEquals(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED, DownloadsPolicy.trayVisibility(false));
+        assertTrue(DownloadsPolicy.refusedText("a.zip").startsWith("Couldn't download a.zip"));
     }
 
     @Test public void namesAreSafeToShow() {
