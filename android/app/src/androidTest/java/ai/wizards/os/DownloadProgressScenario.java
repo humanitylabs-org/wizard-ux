@@ -33,11 +33,11 @@ import static org.junit.Assert.*;
  * runs the shell's real web/core/downloads.js, and the download links sit in a frame sandboxed the way Pages does it (no
  * same-origin), sent without a name or a real type. A tap reaches Android's download manager; while the file comes in, Wizard's banner shows the number and
  * Android's tray holds the progress; when it is in, Wizard says Downloaded and Android adds no "complete" of its own; a
- * file the box refuses says it couldn't be downloaded. Run by {@link DeviceBridgeE2eTest}.
+ * file the box refuses, or doesn't have, says it couldn't be downloaded. Run by {@link DeviceBridgeE2eTest}.
  */
 final class DownloadProgressScenario {
     private DownloadProgressScenario() { }
-    private static final String TAG = "WizardDownloadQa", FILE = "keyboard-3473.apk", REFUSED = "refused-3473.bin";
+    private static final String TAG = "WizardDownloadQa", FILE = "keyboard-3473.apk", REFUSED = "refused-3473.bin", GONE = "gone-3473.apk";
     private static final int CHUNK = 64 * 1024, CHUNKS = 60; // one chunk each 400 ms: about 24 s
 
     static void run() throws Exception {
@@ -53,8 +53,8 @@ final class DownloadProgressScenario {
             c.startActivity(new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             assertNotNull("the page is up; the box saw " + box.seen, waitPage(device, "Downloads ready", 60_000));
 
-            // The frame is the top of the page: the big link fills its upper half, the refused one its lower half.
-            tap(device, 0.15f);
+            // The frame is the top 60% of the page, three links of a third each: the big file, the refused one, the missing one.
+            tap(device, 0.10f);
             assertNotNull("Wizard says the download runs; the box saw " + box.seen, waitPage(device, "%", 30_000));
             assertNotNull("with its name", waitPage(device, FILE, 2_000));
             assertTrue("Android's tray holds its progress", waitTray(true, 10_000));
@@ -68,7 +68,7 @@ final class DownloadProgressScenario {
             assertTrue("Android adds no \"complete\" notification of its own", waitTray(false, 10_000));
 
             // Cancelled from Android's side (its tray's Cancel): Wizard's banner goes, and nothing calls it a failure.
-            tap(device, 0.15f);
+            tap(device, 0.10f);
             assertNotNull("the second download runs; the box saw " + box.seen, waitPage(device, "%", 40_000));
             removeRunning(c);
             long end = SystemClock.uptimeMillis() + 10_000;
@@ -76,9 +76,17 @@ final class DownloadProgressScenario {
             assertNull("the banner of a cancelled download goes", shown("%"));
             assertNull("a cancelled download is not a failed one", waitPage(device, "Couldn’t download", 2_000));
 
-            tap(device, 0.45f);
+            tap(device, 0.30f);
             assertNotNull("a refused file says so; the box saw " + box.seen, waitPage(device, "Couldn’t download " + REFUSED, 60_000));
             QaShot.log(device, c, TAG, "refused");
+
+            // A link to a file that isn't there never becomes a download: the app itself says so.
+            String gone = ai.wizards.os.downloads.DownloadsPolicy.failedText(GONE);
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().executeAndWaitForEvent(() -> {
+                try { tap(device, 0.50f); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            }, e -> e.getEventType() == android.view.accessibility.AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+                    && String.valueOf(e.getText()).contains(gone), 20_000);
+            QaShot.log(device, c, TAG, "missing");
             Log.i(TAG, "download scenario passed; the box saw " + box.seen);
         } finally {
             DownloadManager dm = c.getSystemService(DownloadManager.class);
@@ -211,8 +219,8 @@ final class DownloadProgressScenario {
                     return;
                 }
                 String status = "200 OK", out;
-                if (request.startsWith("GET /pages/p/ ")) out = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}a{display:grid;place-items:center;height:50vh;font:20px sans-serif}</style>"
-                        + "<a href='" + FILE + "' download>Download keyboard</a><a href='" + REFUSED + "' download>Download refused</a>";
+                if (request.startsWith("GET /pages/p/ ")) out = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}a{display:grid;place-items:center;height:33vh;font:20px sans-serif}</style>"
+                        + "<a href='" + FILE + "' download>Download keyboard</a><a href='" + REFUSED + "' download>Download refused</a><a href='" + GONE + "' download>Download missing</a>";
                 else if (request.startsWith("GET /wizard-os-home/shell-health")) out = "{\"ok\":true}";
                 else if (request.startsWith("GET /wizard-os-home/")) out = page;
                 else { status = refuse ? "403 Forbidden" : "404 Not Found"; out = "{}"; }
