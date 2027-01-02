@@ -22,11 +22,11 @@ const MEMBERS = { run: ['trip'], hostRun: ['ops'], hostAsk: ['ops'], inb: ['trip
 const ROWS = () => [row('run', 0.3, { status: 'running' }), row('inb', 1), row('sent', 2), row('arch', 9, { archived: true }), row('snz', 3, { deferred: true, deferredAt: iso(NOW) }), row('other', 0.5),
   row('host1', 4, { agent: 'host-ops' }), row('box1', 5, { agent: 'box' }), row('lock1', 6, { agent: 'locked' }), row('hostTrip', 0.2, { agent: 'host-ops' }), row('hid', 0.1, { hidden: true }), row('hostRun', 0.4, { agent: 'host-ops', status: 'running' }), row('hostAsk', 0.6, { agent: 'host-ops', needs: true })];
 
-function part({ tweaks = '', inbox = ['inb'], isNew = () => false, chans = [] } = {}) {
+function part({ tweaks = '', inbox = ['inb'], isNew = () => false, chans = [], order = null } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout });
   ctx.window = ctx; ctx.globalThis = ctx;
   ctx.document = { documentElement: { dataset: { tweaks } } };
-  ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(inbox), projectsOn: () => ` ${tweaks} `.includes(` ${ID} `) };
+  ctx.WizChatsListModel = M; ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(inbox), projectsOn: () => ` ${tweaks} `.includes(` ${ID} `), projectOrder: order };
   vm.runInContext(read('web/core/chats-inboxrows.js'), ctx);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const AG = { ready: true, list: [{ id: 'hermes', is_default: true }], sigil: a => `<span class="ag-sig">${a.id}</span>`, defaultId: () => 'hermes', onChange: () => () => {} };
@@ -50,10 +50,10 @@ const rowsOf = html => [...html.matchAll(/data-chopen="([^"]+)"[\s\S]*?<span cla
 // The real core/chats-projects.js over the same rows: `boxOf` a routed agent's own lists, `chans` the box's store.
 const FACE = n => { const m = /^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u.exec(n); return m ? { emoji: m[1], label: m[2], title: n, own: true } : { emoji: '💬', label: n, title: '💬 ' + n, own: false }; };
 const CHAN = (id, extra = {}) => ({ id, agent: SPACES[id].agent, name: SPACES[id].name, createdAt: iso(NOW - 99 * H), ...extra });
-function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('trip', { coordinator: 'coord' })], rows = ROWS(), agent = '', width = 390, shell = 'phone', ibNeeds = s => !!s.needs, ibLine = () => '' } = {}) {
+function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('trip', { coordinator: 'coord' })], rows = ROWS(), agent = '', width = 390, shell = 'phone', ibNeeds = s => !!s.needs, ibLine = () => '', attOf = () => null, core = {}, tweaks = '' } = {}) {
   const ctx = vm.createContext({ console, Date, Promise, String, Number, Set, Map, Array, Object, JSON, setTimeout, WeakSet });
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.document = { documentElement: { dataset: { shell } } }; ctx.WizChatsListModel = M;
-  ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => t0.on };
+  ctx.window = ctx; ctx.globalThis = ctx; ctx.document = { documentElement: { dataset: { shell, tweaks } } }; ctx.WizChatsListModel = M;
+  ctx.WizCore = { chatsParts: {}, inboxIds: () => new Set(['inb']), projectsOn: () => t0.on, ...core };
   vm.runInContext(read('web/core/chats-projects.js'), ctx);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const rowAgent = s => s.agent || 'hermes', CH = {}, calls = [], t0 = { rec: '', on, chat: null, n: 0 }, chatVars = { chanView: 'activity' }, W = { w: { id: 'w', agent } };
@@ -67,7 +67,7 @@ function projects({ kept = { drafts: {} }, sent = {}, on = true, chans = [CHAN('
   const openIt = (id, sid) => { W[id].thread = sid; const d = KIT.drafts.get(keyOf(W[id])); Object.assign(CH[id] ||= {}, { draftFor: keyOf(W[id]), draft: d.text, files: d.files, readNav: (CH[id]?.readNav || 0) + 1 }); };
   ctx.WosModels = { selections: new Map() };
   const P = ctx.WizCore.chatsParts.projects({
-    ibNeeds, ibLine, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf: () => null, ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
+    ibNeeds, ibLine, ago: () => '1h', AGS: () => ({ defaultId: () => 'hermes', isOther: a => !!a && a !== 'hermes' }), attOf, ibFinished: s => part().ibFinished(s, null), ch: id => (CH[id] ||= {}), chanAt: s => s.at, chanElsewhere: () => false, chanFace: c => FACE(c.name ?? c),
     chanFeedRows: (c, all) => { calls.push(['feed', c.id]); return all.filter(s => inChannel(c, s)); }, chanModelEmoji: async () => {}, chanOpen: () => null, channelsFor: (w, { archived = false } = {}) => chans.filter(c => !!c.archived === archived).map(c => ({ id: c.id, name: c.name })), chatsBack: w => { calls.push(['back', w.id]); w.thread = null; }, renderChatList: () => {}, chanStore: () => ({ channels: chans }), CHAN_STORE_MAX: 40, chatVars,
     clip: (s, n) => String(s).slice(0, n), closeSpacePicker: () => {}, elOf: () => ({ clientWidth: width, querySelector: () => null }), esc, ibTagFace: () => ({ ti: ' ch-ti-1', av: '<i></i>' }), H: { recordingFor: () => t0.rec }, pinMark: () => '<i class="ch-ib-pin"></i>', ibThreadRow: s => `<a data-chopen="${s.id}"></a>`, inChannel,
     isWorking: s => !s.archived && s.status === 'running', LIVE: { pinAgent: (sid, a) => calls.push(['pin', sid, a]), session: sid => rows.find(s => s.id === sid) || null, sessionsFor: a => rows.filter(s => a ? s.agent === a : true), chanStore: { chat: async (id, sid, route) => { calls.push(['chat', id, sid, route]); if (t0.chat) return t0.chat(id, sid); const to = sid || `n${++t0.n}`; MEMBERS[to] = [id]; return to; }, editNote: async (id, change) => { const c = chans.find(x => x.id === id), note = change(c.note || ''); if (note === null) return { ok: false, changed: true }; c.note = note; return { ok: true }; }, patch: async b => { calls.push(['patch', b]); return { ok: true }; }, coordinator: async id => { calls.push(['coordinator', id]); return 'made-' + id; } } }, norm: s => String(s).toLowerCase(),
@@ -108,6 +108,34 @@ test('#3379 Needs you in a project is the Inbox row\'s yellow dot, by the same r
     assert.equal(look({ status: 'running', attention: ask, lastUserAt: iso(NOW) })[0], 'running', 'answered: at work on it');
     assert.equal(look({ needs: true, archived: true })[0], 'done'); assert.deepEqual(look({ status: 'failed' }), ['done', 'Didn’t finish · open it to retry'], 'a failed run says so, as its Inbox row does');
   }
+});
+
+const SMART = { tweaks: 'wizard/projects wizard/smart-inbox', attOf: s => s.attention || null };
+// One of each, newest first: what stands on top is the oldest here, so time alone never gives this order.
+const mix = (agent, tag) => { const r = (id, h, extra) => { MEMBERS[tag + id] = tag ? [tag] : []; return row(tag + id, h, { ...agent, ...extra }); };
+  return [r('done1', 0.1), r('done2', 0.2, { attention: { state: 'done' } }), r('snz2', 0.3, { deferred: true, deferredAt: iso(NOW) }), r('pin', 0.4), r('fail', 1, { status: 'failed' }), r('fyi', 2, { attention: { state: 'fyi' } }), r('run2', 3, { status: 'running' }), r('ask', 4, { needs: true }), r('old', 5), r('put', 6, { archived: true })]; };
+const ruled = { autoArchived: s => /old$/.test(s.id), inboxRowsFacts: () => ({ pin: s => (/pin$/.test(s.id) ? 1 : 0) }) };
+test('#3443 Smart inbox on: a project sorts as Inbox does, Done is one closed line, archived and auto-archived chats are in Archived (every agent kind)', () => {
+  for (const [id, agent] of [['trip', {}], ['ops', { agent: 'host-ops' }], ['boxed', { agent: 'box' }], ['locked', { agent: 'locked' }]]) {
+    const rows = mix(agent, id), t = projects({ ...SMART, core: ruled, rows, chans: [CHAN(id, { coordinator: 'c-' + id })] }), side = () => t.page('c-' + id).side, n = l => l.map(x => id + x);
+    assert.deepEqual(groups(side()).map(g => [g.head, g.ids]), [['Needs you', n(['ask'])], ['Running', n(['run2'])], ['Updates', n(['pin', 'fail', 'fyi'])]], id);
+    assert.match(side(), /data-pjfold="done" aria-expanded="false" aria-label="Done, 2 chats"><span>Done · 2<[\s\S]*data-pjfold="snoozed"[\s\S]*Snoozed · 1</);
+    assert.doesNotMatch(side(), new RegExp(`data-pjthread="${id}(done1|done2|snz2|old|put)"`), 'folded away or in Archived');
+    const tap = k => t.P.click({ target: { closest: s => (s === '[data-pjfold]' ? { dataset: { pjfold: k } } : null) } }, 'w', { id: 'w', thread: 'c-' + id });
+    assert.equal(tap('done'), true); assert.match(side(), new RegExp(`aria-expanded="true"[\\s\\S]*data-pjthread="${id}done1"[\\s\\S]*data-pjthread="${id}done2"`)); assert.doesNotMatch(side(), /snz2|old"|put"/);
+    tap('done'); assert.doesNotMatch(side(), /done1/);
+    // Smart inbox off: as it was, every finished chat in the list
+    const was = groups(projects({ rows, chans: [CHAN(id, { coordinator: 'c-' + id })], core: ruled }).page('c-' + id).side); assert.deepEqual(was.map(g => [g.state, g.n]), [['needs', 1], ['running', 1], ['done', 8]]);
+  }
+  const gone = projects({ ...SMART, core: ruled, rows: [row('inb', 9, { archived: true })] }).page().side; assert.match(gone, /finished chats are in Archived/); assert.doesNotMatch(gone, /data-pjgroup/);
+  const read = projects({ ...SMART, core: ruled, rows: [row('inb', 1, { attention: { state: 'fyi' } })] }); assert.match(read.page().side, /Updates/);
+});
+
+test('#3443 Other follows the same order; Smart inbox or Projects off it is the plain list', () => {
+  const rows = mix({}, ''), feed = { id: '__general__', general: true, agent: 'hermes' }, ids = html => [...html.matchAll(/data-chopen="([^"]+)"/g)].map(m => m[1]);
+  const html = on => part({ tweaks: ID, order: projects({ ...SMART, core: ruled, rows, ...on }).ctx.WizCore.projectOrder }).tagRowsBody({ id: 'w' }, feed, rows);
+  const on = html({}); assert.deepEqual(ids(on), ['ask', 'run2', 'pin', 'fail', 'fyi']); assert.match(on, /data-sectoggle="otherDone" aria-expanded="false"[^>]*><span>Done · 2<[\s\S]*Snoozed · 1</);
+  for (const off of [{ tweaks: ID }, { on: false }]) assert.deepEqual(ids(html(off)), rows.map(s => s.id), 'newest first, everything');
 });
 
 test('#3379 the project\'s own chat keeps Archive and Snooze while it has a result in Inbox or a question', () => {

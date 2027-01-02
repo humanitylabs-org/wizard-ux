@@ -127,6 +127,7 @@ const report = { web, on: ON, cases: [] };
           // The project itself: the same three under Threads.
           await tap('.ch-list .ch-ppill[data-chpill="tags"]'); await tap('.ch-pjc[data-chchan="trip"]');
           if (await seen('[data-pjtab="threads"]').count()) await tap('[data-pjtab="threads"]');
+          if (await seen('[data-pjfold="done"]').count()) await tap('[data-pjfold="done"]'); // (with Smart inbox on, Done is one closed line, wizard-ux#3443)
           S.threads = await seen('[data-pjthread]').evaluateAll(l => l.map(n => n.dataset.pjthread).sort()); await shot('4-project-threads');
           assert.deepEqual(S.threads, THREE, `${stem}: the project lists them too`);
           // A result of its own in the project's chat, then a decision (also on a reply that recaps): ordinary Inbox rows.
