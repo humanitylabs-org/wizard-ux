@@ -8,11 +8,20 @@ import vm from 'node:vm';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
+// core/shell.js, the page's first script of the two: picks the shell, and takes safe=1 out of the address.
+function shellStart(search, { hash = '', state = null } = {}) {
+  const at = [], window = {}, location = { search, hash, pathname: '/wizard-os-home/', protocol: 'https:', href: 'https://wizard.test/wizard-os-home/' + search + hash, replace: u => at.push('moved ' + u) };
+  const store = new Map([['wux.shell', 'phone']]);
+  vm.runInNewContext(read('web/core/shell.js'), { window, location, navigator: { userAgent: '' }, URL, URLSearchParams, matchMedia: () => ({ matches: false }), document: { documentElement: { dataset: { shell: 'phone' }, style: {} } },
+    history: { state, replaceState: (s, _t, u) => at.push([s, u]) }, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) } });
+  return { at, safe: window.WIZ_SAFE };
+}
+
 async function loaded(search) {
   const storage = new Map([['wos.skin', 'obsidian'], ['wos.channel.v1', 'latest'],
     ['wos.skin-tweaks.v1', JSON.stringify({ version: 1, off: {}, preset: 'none', mix: { 'miguel/send-and-go': true }, defaultsMigrated: true, miguelLayoutMoved: true })]]);
   let active = null;
-  const window = { WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active || []; }, loadTweaks: async ids => { active = ids; } },
+  const window = { WIZ_SAFE: shellStart(search).safe, WosSkin: { current: 'obsidian', families: [], familyOf: () => 'mizel' }, WosSkinHost: { personalState: { ready: false }, get tweakState() { return active || []; }, loadTweaks: async ids => { active = ids; } },
     addEventListener() {}, dispatchEvent() {} };
   vm.runInNewContext(read('web/core/experience.js'), { window, setTimeout, location: { search }, document: { baseURI: 'https://wizard.test/wizard-os-home/', addEventListener() {} }, Event, URL, URLSearchParams, AbortSignal, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
@@ -31,4 +40,12 @@ test('safe mode (?safe=1) loads no Try new features switch, only the release-wid
   assert.ok(safe.active.every(id => normal.active.includes(id)), 'safe mode only ever drops switches, never adds one');
   assert.ok(safe.active.length < normal.active.length);
   assert.equal(JSON.parse(safe.storage.get('wos.skin-tweaks.v1')).mix['miguel/send-and-go'], true, 'the saved choice is kept for the next normal open');
+});
+
+test('safe mode is one load: the address loses safe=1 (and nothing else) as the page starts (wizard-ux issue 3463)', () => {
+  assert.deepEqual(shellStart('?safe=1'), { at: [[null, '/wizard-os-home/']], safe: true });
+  assert.deepEqual(shellStart('?open=wizard-music&safe=1', { hash: '#x', state: { wos: 'guard' } }), { at: [[{ wos: 'guard' }, '/wizard-os-home/?open=wizard-music#x']], safe: true });
+  for (const normal of ['', '?open=wizard-music', '?safe=0', '?unsafe=1']) assert.deepEqual(shellStart(normal), { at: [], safe: false }, normal);
+  assert.match(read('web/index.html'), /core\/shell\.js[\s\S]*core\/experience\.js/); assert.match(read('web/desktop.html'), /core\/shell\.js[\s\S]*core\/experience\.js/);
+  const moved = shellStart('?safe=1&shell=desktop').at; assert.equal(moved.length, 1); assert.match(moved[0], /^moved .*desktop\.html\?safe=1$/, 'the other shell still opens in safe mode');
 });

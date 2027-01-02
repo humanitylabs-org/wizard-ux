@@ -107,6 +107,20 @@ final class HungShellScenario {
             assertTrue("recovered within " + LIMIT_MS + " ms (took " + took + ")", took <= LIMIT_MS);
             assertTrue("the safe shell runs its script", box.waitFor("GET /wizard-os-home/ran", 5000));
             Log.i(TAG, "hung shell scenario passed in " + took + " ms");
+            // 2b. Wizard-ux issue 3463: safe mode lasts for that one load. Android recreates the window (this fake shell keeps
+            //     ?safe=1 in its address, as the real one did): the normal shell is asked for, never safe mode again.
+            box.mode = "slow";
+            int normal = box.count("GET /wizard-os-home/ ");
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                for (android.app.Activity a : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED))
+                    if (a instanceof MainActivity && !(a instanceof AppSessionActivity)) { a.recreate(); return; }
+                fail("the main window isn't in front");
+            });
+            long r0 = SystemClock.uptimeMillis();
+            while (box.count("GET /wizard-os-home/ ") == normal && SystemClock.uptimeMillis() - r0 < 30_000) SystemClock.sleep(250);
+            assertTrue("the recreated window asks for the normal shell; the box saw " + box.seen, box.count("GET /wizard-os-home/ ") > normal);
+            assertTrue("and paints it; the box saw " + box.seen, device.wait(Until.hasObject(By.text("Slow shell")), 30_000) || pageShows("Slow shell") != null);
+            assertEquals("and never for safe mode again; the box saw " + box.seen, 1, box.count("GET /wizard-os-home/?safe=1"));
             // 3. Wizard-ux issue 2347: the shell paints, then a tap freezes its page (the tap's own script never returns)
             //    while the box answers. Android may never report the stuck page, so the app's own check after the tap
             //    ends it and loads the shell again by itself: no can't-reach screen, no swipe away.

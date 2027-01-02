@@ -1500,6 +1500,7 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
         if (freshLoad) { freshLoad = false; if (web != null) web.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT); }
         if (safeLoad) {
             safeLoad = false;
+            wantUrl = ReachPolicy.withoutSafe(wantUrl); // a later retry loads the normal shell (wizard-ux issue 3463)
             android.util.Log.w("WizardOSReach", "safe mode shell painted");
             Toast.makeText(this, ReachPolicy.SAFE_MODE_NOTE, Toast.LENGTH_LONG).show();
         }
@@ -2159,7 +2160,8 @@ public class MainActivity extends androidx.fragment.app.FragmentActivity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        if (web != null) web.saveState(out);
+        // A safe-mode page is not kept (wizard-ux issue 3463): a recreated window then loads the normal shell.
+        if (web != null && !ReachPolicy.isSafeUrl(web.getUrl())) web.saveState(out);
         out.putString("serverOrigin", ai.wizards.os.device.AppState.origin(this));
     }
 
